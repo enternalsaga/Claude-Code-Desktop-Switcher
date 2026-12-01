@@ -2105,7 +2105,7 @@ function Invoke-SignInRouter {
         # Not a sign-in: the account OpenLinksIn names, else the account whose window was used
         # most recently (a connector's sign-in returns to the account that started it), else Default.
         $shape = Get-LinkShape -Link $Link
-        $other = $null; $reason = 'OpenLinksIn'
+        $other = $null; $reason = 'OpenLinksIn'; $why = 'no Claude window was found'
         try { $other = Get-OtherLinkTarget } catch { }
         if (-not $other) {
             try {
@@ -2113,11 +2113,13 @@ function Invoke-SignInRouter {
                 $front = Get-FrontmostPid -ProcessIds @($profiles | Where-Object { $_.Pid } | ForEach-Object { [int]$_.Pid })
                 $other = Select-RecentLinkTarget -Profiles $profiles -FrontmostPid $front
                 $reason = 'its window was used most recently'
-            } catch { $other = $null }
+                $last = @($profiles | Where-Object { $front -and $_.Pid -eq $front }) | Select-Object -First 1
+                if ($last) { $why = "the Claude window used most recently was '$($last.Name)'" }
+            } catch { $other = $null; $why = "the open accounts could not be read: $($_.Exception.Message)" }
         }
         if (-not $other) {
             Start-ClaudeWithLink -Link $Link
-            Write-RouterLog "Not a sign-in link ($shape); passed to Default."
+            Write-RouterLog "Not a sign-in link ($shape); passed to Default ($why)."
             return
         }
         try {

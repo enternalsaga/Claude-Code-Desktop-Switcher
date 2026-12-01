@@ -121,7 +121,7 @@ Invoke-SignInRouter -Link 'claude://claude.ai/mcp/auth_callback?code=x'
 Assert ($script:Launched[-1].Target -eq 'Work' -and $script:Log[-1] -like '*used most recently*' -and $script:Log[-1] -notlike '*code=*') 'A connector callback did not follow the account used most recently'
 $script:Front = 10
 Invoke-SignInRouter -Link 'claude://claude.ai/mcp/auth_callback?code=x'
-Assert ($script:Launched[-1].Target -eq 'Default') 'Default in front did not keep a link in Default'
+Assert ($script:Launched[-1].Target -eq 'Default' -and $script:Log[-1] -like "*used most recently was 'Default'*") "Default in front did not keep a link in Default: $($script:Log[-1])"
 $script:Front = 0
 $script:Settings = @{ SignInRouting = $true; OpenLinksIn = 'Work' }
 Invoke-SignInRouter -Link 'claude://claude.ai/epitaxy/local_1'
