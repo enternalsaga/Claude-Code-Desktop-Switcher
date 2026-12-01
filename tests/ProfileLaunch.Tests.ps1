@@ -83,7 +83,7 @@ Assert (-not (Test-SafeLink -Link 'claude://claude.ai/new" --remote-debugging-po
 
 # The router itself, with every launch recorded instead of started and nothing touching
 # the registry: where each kind of link goes.
-foreach ($name in @('Invoke-SignInRouter', 'Test-SignInLink', 'Select-SignInTarget')) {
+foreach ($name in @('Invoke-SignInRouter', 'Test-SignInLink', 'Select-SignInTarget', 'Select-RecentLinkTarget', 'Get-LinkShape')) {
     $node = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name}, $true)
     if (-not $node) { throw "Missing function: $name" }
     . ([scriptblock]::Create($node.Extent.Text))
@@ -104,7 +104,8 @@ function Get-ProfileList {
 }
 function Get-ProfileDataPath { param($Target) return $Target.Path }
 function Test-ProfileSignedIn { param($Path) return $false }
-function Get-FrontmostPid { param($ProcessIds) return 0 }
+$script:Front = 0
+function Get-FrontmostPid { param($ProcessIds) return $script:Front }
 $script:Pending = $null
 function Get-PendingSignIn { return $script:Pending }
 function Clear-PendingSignIn { $script:Pending = $null }
@@ -114,7 +115,14 @@ Invoke-SignInRouter -Link 'claude://claude.ai/epitaxy/local_1'
 Assert ($script:Launched[-1].Target -eq 'Default' -and $script:Log[-1] -like 'Routing is off*') 'With routing off a link should pass to Default'
 $script:Settings = @{ SignInRouting = $true }
 Invoke-SignInRouter -Link 'claude://claude.ai/epitaxy/local_1'
-Assert ($script:Launched[-1].Target -eq 'Default' -and $script:Log[-1] -like 'Not a sign-in link; passed to Default*') 'Without OpenLinksIn an other link should go to Default'
+Assert ($script:Launched[-1].Target -eq 'Default' -and $script:Log[-1] -like 'Not a sign-in link (claude://claude.ai/epitaxy); passed to Default*') 'Without OpenLinksIn an other link should go to Default'
+$script:Front = 20
+Invoke-SignInRouter -Link 'claude://claude.ai/mcp/auth_callback?code=x'
+Assert ($script:Launched[-1].Target -eq 'Work' -and $script:Log[-1] -like '*used most recently*' -and $script:Log[-1] -notlike '*code=*') 'A connector callback did not follow the account used most recently'
+$script:Front = 10
+Invoke-SignInRouter -Link 'claude://claude.ai/mcp/auth_callback?code=x'
+Assert ($script:Launched[-1].Target -eq 'Default') 'Default in front did not keep a link in Default'
+$script:Front = 0
 $script:Settings = @{ SignInRouting = $true; OpenLinksIn = 'Work' }
 Invoke-SignInRouter -Link 'claude://claude.ai/epitaxy/local_1'
 Assert ($script:Launched[-1].Target -eq 'Work' -and $script:Launched[-1].Link -eq 'claude://claude.ai/epitaxy/local_1') 'Other link not sent to the OpenLinksIn account'
@@ -129,4 +137,4 @@ $before = $script:Launched.Count
 Invoke-SignInRouter -Link 'claude://claude.ai/new" -Revert'
 Assert ($script:Launched.Count -eq $before -and $script:Log[-1] -like 'Refused*') 'An unsafe link was launched'
 
-Write-Output 'PASS: environment per account (set, skipped, restored, not leaked, failed launch), flags per account (string, array, line breaks), launch line order, OpenLinksIn by id and label with Default and missing profiles, link check, router with routing off, other links with and without OpenLinksIn, sign-ins, unsafe links.'
+Write-Output 'PASS: environment per account (set, skipped, restored, not leaked, failed launch), flags per account (string, array, line breaks), launch line order, OpenLinksIn by id and label with Default and missing profiles, link check, router with routing off, other links with and without OpenLinksIn, other links to the account used most recently, sign-ins, unsafe links.'

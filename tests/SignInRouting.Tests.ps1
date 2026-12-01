@@ -7,7 +7,7 @@ foreach ($name in @('Get-Setting','Test-SignInRoutingOn','Test-SafeLink','Test-S
                     'Set-PendingSignIn','Get-PendingSignIn','Clear-PendingSignIn','Select-SignInTarget','Get-LauncherScript',
                     'Get-RouterCommand','Get-RegistryDefault','Set-RegistryValue','Get-RouterRegistryPath','Test-RouterRegistered',
                     'Register-SignInRouter','Test-RouterChosen','Unregister-SignInRouter','Set-Setting','Write-RouterLog',
-                    'Disable-SignInRouting','Test-HandleLinkAlone')) {
+                    'Disable-SignInRouting','Test-HandleLinkAlone','Select-RecentLinkTarget','Get-LinkShape')) {
     $node = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name}, $true)
     if (-not $node) { throw "Missing function: $name" }
     . ([scriptblock]::Create($node.Extent.Text))
@@ -66,6 +66,14 @@ try {
     Assert ($null -eq (Select-SignInTarget -Profiles $all -FrontmostPid 10)) 'Default in front did not keep the sign-in in Default'
     Assert ($null -eq (Select-SignInTarget -Profiles $all)) 'Guessed between two signed-out profiles'
     Assert ($null -eq (Select-SignInTarget -Profiles @($default, $closed) -FrontmostPid 10)) 'No open extra profile, yet not Default'
+    # Links that are not sign-ins (a connector's OAuth callback): the account used most recently.
+    Assert ((Select-RecentLinkTarget -Profiles $all -FrontmostPid 20).Id -eq 'Work') 'Recently used account not chosen for a link'
+    Assert ($null -eq (Select-RecentLinkTarget -Profiles $all -FrontmostPid 10)) 'Default in front did not keep the link in Default'
+    Assert ($null -eq (Select-RecentLinkTarget -Profiles $all -FrontmostPid 0)) 'Guessed an account with no window in front'
+    Assert ($null -eq (Select-RecentLinkTarget -Profiles $all -FrontmostPid 99)) 'Unknown window taken for an account'
+    Assert ((Get-LinkShape -Link 'claude://claude.ai/mcp/auth_callback?code=SECRET&state=x') -eq 'claude://claude.ai/mcp') 'Link shape kept more than host and first segment'
+    Assert ((Get-LinkShape -Link 'claude://claude.ai/new#SECRET') -eq 'claude://claude.ai/new') 'Link shape kept the fragment'
+    Assert ((Get-LinkShape -Link ('claude://' + ('a' * 100))).Length -eq 60) 'Link shape not capped'
 
     # Signed-in detection reads key presence and length only.
     $cases = [ordered]@{

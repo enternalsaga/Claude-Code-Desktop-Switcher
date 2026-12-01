@@ -1755,6 +1755,25 @@ function Select-SignInTarget {
     return $null
 }
 
+# A link that is not a sign-in goes to the open extra account whose window was used most
+# recently, or $null to leave it to Default (also when Default's window was the last one used).
+function Select-RecentLinkTarget {
+    param([object[]]$Profiles, [int]$FrontmostPid)
+    if (-not $FrontmostPid) { return $null }
+    return (@($Profiles | Where-Object { $_.Pid -eq $FrontmostPid -and -not $_.IsDefault }) | Select-Object -First 1)
+}
+
+# What the router log may say about a link: host and first path segment, never the query,
+# fragment or later segments, which can carry a code.
+function Get-LinkShape {
+    param([string]$Link)
+    $rest = ($Link -replace '^claude://', '') -replace '[?#].*\z', ''
+    $parts = @($rest -split '/' | Select-Object -First 2)
+    $shape = 'claude://' + ($parts -join '/')
+    if ($shape.Length -gt 60) { $shape = $shape.Substring(0, 60) }
+    return $shape
+}
+
 function Get-FrontmostPid {
     # Top-level windows are enumerated front to back, so the first visible, unowned, titled
     # one belonging to these processes is the one used most recently. The browser is in
@@ -2083,17 +2102,27 @@ function Invoke-SignInRouter {
         return
     }
     if (-not (Test-SignInLink -Link $Link)) {
-        # Not a sign-in: the account OpenLinksIn names, otherwise Default as before.
-        $other = $null
+        # Not a sign-in: the account OpenLinksIn names, else the account whose window was used
+        # most recently (a connector's sign-in returns to the account that started it), else Default.
+        $shape = Get-LinkShape -Link $Link
+        $other = $null; $reason = 'OpenLinksIn'
         try { $other = Get-OtherLinkTarget } catch { }
         if (-not $other) {
+            try {
+                $profiles = @(Get-ProfileList)
+                $front = Get-FrontmostPid -ProcessIds @($profiles | Where-Object { $_.Pid } | ForEach-Object { [int]$_.Pid })
+                $other = Select-RecentLinkTarget -Profiles $profiles -FrontmostPid $front
+                $reason = 'its window was used most recently'
+            } catch { $other = $null }
+        }
+        if (-not $other) {
             Start-ClaudeWithLink -Link $Link
-            Write-RouterLog 'Not a sign-in link; passed to Default.'
+            Write-RouterLog "Not a sign-in link ($shape); passed to Default."
             return
         }
         try {
             Start-ClaudeWithLink -Link $Link -Target $other
-            Write-RouterLog "Not a sign-in link; opened in '$($other.Name)' (OpenLinksIn)."
+            Write-RouterLog "Not a sign-in link ($shape); opened in '$($other.Name)' ($reason)."
             Wait-LaunchedIdentity -Target $other
         } catch {
             Write-RouterLog "Could not open a link in '$($other.Name)', passed to Default: $($_.Exception.Message)"
