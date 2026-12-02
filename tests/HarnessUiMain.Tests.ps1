@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
 
 # ---- fakes for what ClaudeSwitcher.ps1 and the harness layer give the window --------------------------------------------
 $script:Store = @{}
@@ -22,6 +22,8 @@ function Get-SyncCatalog { param($Root, $Key) return $script:FakeCatalog }
 function Get-SyncState { return $script:FakeState }
 function Get-SyncPathRoots { return @{ Work = 'D:\Work' } }
 $script:Harnesses = @()
+$script:FakeTargets = @([pscustomobject]@{ Harness = 'claude'; Id = 'Default'; Name = 'Default' }, [pscustomobject]@{ Harness = 'claude'; Id = 'Work2'; Name = 'Work2' }, [pscustomobject]@{ Harness = 'codex'; Id = 'Default'; Name = 'Default' })
+function Get-HarnessTransferTargets { return $script:FakeTargets }
 function Get-Harnesses { return $script:Harnesses }
 function Get-Harness { param($Name) return ($script:Harnesses | Where-Object { $_.Name -eq $Name } | Select-Object -First 1) }
 function New-FakeHarness($name, $installed, $chats, [switch]$NoNew) {
@@ -129,6 +131,10 @@ Assert ((& $shape (Get-ChatTreeRows -Rows $treeRows -Collapsed @{ o = $true })) 
 Assert ((@(Get-ChatTreeRows -Rows $treeRows -Collapsed @{ o = $true })[0]).Collapsed) 'the closed parent is marked closed'
 Assert ((@(Get-ChatBranchIds -Rows $treeRows -ChatId 'o') | Sort-Object) -join ',' -eq 'f,o,w1,w2') 'a branch is the chat and everything under it'
 Assert ((@(Get-ChatBranchIds -Rows $treeRows -ChatId 'x')) -join ',' -eq 'x') 'a chat without children is a branch of one'
+Assert ((@(Get-ChatGroupIds -Rows $treeRows -ChatId 'f') | Sort-Object) -join ',' -eq 'f,g,o,w1,w2') 'a project is every chat of its folder: the trees of D:\A, children included, whichever chat you start from'
+Assert ((@(Get-ChatGroupIds -Rows $treeRows -ChatId 'x')) -join ',' -eq 'x' -and (@(Get-ChatGroupIds -Rows $treeRows -ChatId 'nope')).Count -eq 0) 'another project is left out; an unknown chat has no project'
+$noFolder = @((& $node 's' 'C:\d\scratch-workspaces\a\1' $null $null), (& $node 's2' 'C:\d\scratch-workspaces\b\2' $null $null), (& $node 's3' 'C:\d\scratch-workspaces\a\1' 's' $null), (& $node 'n' '' $null $null))
+Assert ((@(Get-ChatGroupIds -Rows $noFolder -ChatId 's') | Sort-Object) -join ',' -eq 's,s3' -and (@(Get-ChatGroupIds -Rows $noFolder -ChatId 's2')) -join ',' -eq 's2' -and (@(Get-ChatGroupIds -Rows $noFolder -ChatId 'n')) -join ',' -eq 'n') 'chats without a project (no folder, scratch folder) are not one project: only the chat and its children'
 Assert (@(Get-ChatTreeRows -Rows @()).Count -eq 0) 'no rows, no tree'
 Assert ((& $shape (Get-ChatTreeRows -Rows @((& $node 'me' 'D:\A' 'me' $null), (& $node 'k' 'D:\A' 'me' $null)))) -eq 'me,.k') 'a chat that names itself as parent is a top chat'
 Assert ((& $shape (Get-ChatTreeRows -Rows @((& $node 'a' 'D:\A' 'b' $null), (& $node 'b' 'D:\A' 'a' $null)) -Collapsed @{ a = $true })) -eq 'a') 'a closed chat in a cycle hides the rest of the cycle once'
@@ -198,7 +204,7 @@ Assert ($t.Harness -eq 'codex') 'pull target: the harness of the row'
 $mt = @(
     [pscustomobject]@{ Harness = 'claude'; Id = 'Default'; Name = 'Default' }, [pscustomobject]@{ Harness = 'claude'; Id = 'Work2'; Name = 'Work2' },
     [pscustomobject]@{ Harness = 'codex'; Id = 'Default'; Name = 'Default' })
-. (Import-TestFunctions -Files @((Join-Path $root 'src\Ui.Harness.ps1')) -Names @('Get-HarnessMoveTargets', 'Get-HarnessMoveBlock'))
+. (Import-TestFunctions -Files @((Join-Path $root 'src\Ui.Harness.ps1'), (Join-Path $root 'src\Harness.Core.ps1')) -Names @('Get-HarnessMoveTargets', 'Get-HarnessMoveBlock', 'Get-HarnessMoveHint', 'Resolve-TransferMode'))
 Assert ($null -eq (Get-HarnessMoveBlock -Mode 'handoff' -Count 1)) 'move block: one chat may hand off'
 Assert ((Get-HarnessMoveBlock -Mode 'handoff' -Count 3) -like '*one chat at a time*') 'move block: several chats cannot hand off'
 Assert ($null -eq (Get-HarnessMoveBlock -Mode 'native' -Count 3) -and $null -eq (Get-HarnessMoveBlock -Mode 'codex-import' -Count 3)) 'move block: native copy and Codex import take several'
@@ -206,6 +212,41 @@ $mc = [pscustomobject]@{ ChatId = 'a'; Profile = [pscustomobject]@{ Id = 'Defaul
 $left = @(Get-HarnessMoveTargets -Chat $mc -SourceHarness 'claude' -Targets $mt)
 Assert ($left.Count -eq 2 -and -not ($left | Where-Object { $_.Harness -eq 'claude' -and $_.Id -eq 'Default' })) 'the source profile is not a target (same id in another harness stays)'
 Assert (@(Get-HarnessMoveTargets -Chat ([pscustomobject]@{ ChatId = 'a' }) -SourceHarness 'claude' -Targets $mt).Count -eq 3) 'a chat without profile keeps every target'
+
+# the "To" box next to Move: its texts, its first choice and the "In target" status of a chat
+. (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Test-TitleNeedsSync', 'Get-SessionActivity', 'Read-ChatJson'))
+$script:Harnesses = @((New-FakeHarness 'claude' $true @()), (New-FakeHarness 'codex' $true @()))
+Assert ((Get-ChatTargetLabel -Target $mt[1]) -eq 'Claude / Work2' -and (Get-ChatTargetLabel -Target $mt[2]) -eq 'Codex / Default') 'target text: <Harness> / <Profile>'
+Assert ((Get-ChatTargetKey -Target $mt[1]) -eq 'claude|Work2') 'target key: harness|id'
+Assert ((Select-ChatTargetDefault -Targets $mt -Remembered 'codex|Default') -eq 2) 'the remembered target is chosen when it is still listed'
+Assert ((Select-ChatTargetDefault -Targets $mt -Remembered 'claude|Gone') -eq 0 -and (Select-ChatTargetDefault -Targets $mt -Remembered '') -eq 0) 'an unknown or missing remembered target falls back to the first'
+Assert ((Select-ChatTargetDefault -Targets @() -Remembered 'x|y') -eq -1) 'no target: nothing chosen'
+$srcChat = [pscustomobject]@{ ChatId = 'local_a'; Title = 'Plan'; Activity = 2000 }
+$idx = @{
+    'local_older' = [pscustomobject]@{ At = 1000; Title = 'Plan'; Previous = $null }
+    'local_newer' = [pscustomobject]@{ At = 3000; Title = 'Plan'; Previous = $null }
+    'local_same'  = [pscustomobject]@{ At = 2000; Title = 'Plan'; Previous = $null }
+    'local_ren'   = [pscustomobject]@{ At = 2000; Title = 'Plan B'; Previous = @('Old') }
+    'local_back'  = [pscustomobject]@{ At = 2000; Title = 'Plan B'; Previous = @('Plan') }
+    'local_newren' = [pscustomobject]@{ At = 3000; Title = 'Plan B'; Previous = @('Old') }
+    'local_newback' = [pscustomobject]@{ At = 3000; Title = 'Plan B'; Previous = @('Plan') } }
+$st = { param($id) Get-ChatTargetStatus -Chat ([pscustomobject]@{ ChatId = $id; Title = 'Plan'; Activity = 2000 }) -Index $idx }
+Assert ((& $st 'local_none') -eq '') 'In target: not there is empty'
+Assert ((& $st 'local_older') -eq 'older' -and (& $st 'local_newer') -eq 'newer') 'In target: older and newer copies'
+Assert ((& $st 'local_same') -eq 'up to date' -and (& $st 'local_ren') -eq 'renamed') 'In target: same time is up to date, or renamed when only the title differs'
+Assert ((& $st 'local_back') -eq 'up to date') 'In target: a title the target renamed itself afterwards is kept (up to date)'
+Assert ((& $st 'local_newren') -eq 'renamed' -and (& $st 'local_newback') -eq 'newer') 'In target: a newer copy with another title is still renamed by Move (as Copy-CodeSession does), unless the target renamed it last'
+Assert ((Get-ChatTargetStatus -Chat $srcChat -Index $null) -eq '') 'In target: no index (handoff target) is empty'
+$tdir = Join-Path ([IO.Path]::GetTempPath()) ('target-index-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tdir | Out-Null
+[IO.File]::WriteAllText((Join-Path $tdir 'local_x.json'), '{"title":"Hello","lastActivityAt":5000,"previousTitles":["Hi"]}')
+[IO.File]::WriteAllText((Join-Path $tdir 'other.json'), '{"title":"Not a chat"}')
+function Get-CodeSessionStore { param($Target) return (Get-Item -LiteralPath $tdir) }
+$ti = Read-ChatTargetIndex -Target $mt[1]
+Assert ($ti.Count -eq 1 -and $ti['local_x'].At -eq 5000 -and $ti['local_x'].Title -eq 'Hello' -and $ti['local_x'].Previous -contains 'Hi') 'the target store is read once into ChatId -> activity, title, old titles'
+Assert ((Read-ChatTargetIndex -Target $mt[2]).Count -eq 0) 'a Codex target has no index (not read)'
+function Get-CodeSessionStore { param($Target) return $null }
+Assert ((Read-ChatTargetIndex -Target $mt[1]).Count -eq 0) 'a profile without a chat store has an empty index'
+Remove-Item Function:\Get-CodeSessionStore; Remove-Item -LiteralPath $tdir -Recurse -Force
 
 # several selected chats: a button is on when it fits at least one of them; Choose folder only for one
 $sv = { param($sync, [bool]$missing = $false, $rollout = $null) $c = [pscustomobject]@{ ChatId = [guid]::NewGuid(); Title = 't' }; if ($null -ne $rollout) { $c | Add-Member HasRollout $rollout }; [pscustomobject]@{ Chat = $c; Status = [pscustomobject]@{ Sync = $sync }; CwdMissing = $missing } }
@@ -293,7 +334,7 @@ Update-ChatPanel -Ctx $ctx -Load
 $items = @($ctx.List.Items)
 Assert ($items.Count -eq 3) "three chats listed, got $($items.Count)"
 $byTitle = @{}; foreach ($i in $items) { $byTitle[$i.Text] = $i }
-Assert (@($ctx.List.Columns | ForEach-Object { $_.Text }) -join '|' -eq ('Title|Folder|Last active ' + [char]0x25BC + '|Drive|Mirror')) 'columns, newest first by default'
+Assert (@($ctx.List.Columns | ForEach-Object { $_.Text }) -join '|' -eq ('Title|Folder|Last active ' + [char]0x25BC + '|Drive|In target|Mirror')) 'columns, newest first by default'
 Assert ($byTitle['Same'].SubItems[3].Text -like 'On Drive*' -and $byTitle['Same'].ImageKey -eq 'ok') "Same: $($byTitle['Same'].SubItems[3].Text)"
 Assert ($byTitle['Newer'].SubItems[3].Text -eq 'Newer on Drive (from LAPTOP)' -and $byTitle['Newer'].ImageKey -eq 'down') 'Newer'
 Assert ($byTitle['Alone'].SubItems[3].Text -eq 'Not on Drive' -and $byTitle['Alone'].SubItems[1].Text -like '*(not found)') 'Alone: not on Drive, folder missing'
@@ -311,6 +352,103 @@ $byTitle['Newer'].Selected = $true
 Update-ChatButtons -Ctx $ctx
 Assert ($ctx.List.SelectedItems.Count -eq 2 -and $ctx.Buttons.Pull.Enabled -and $ctx.Buttons.Push.Enabled -and -not $ctx.Buttons.Choose.Enabled) 'two chats: Pull fits Newer, Choose folder is off'
 $byTitle['Newer'].Selected = $false
+$ctx.List.SelectedItems.Clear()
+
+# the To box next to Move: the other profiles, remembered; Move goes straight to the chosen one
+$savedHarnesses = $script:Harnesses
+$script:Harnesses = @($savedHarnesses[0], (New-FakeHarness 'codex' $true @()), (New-FakeHarness 'antigravity' $true @() -NoNew))
+$script:Harnesses[0].Adapter['ImportNative'] = { }; $script:Harnesses[1].Adapter['ImportExternalClaude'] = { }
+Update-ChatButtons -Ctx $ctx   # the tooltip is worked out from the adapters as they are now
+Assert (@($ctx.TargetBox.Items) -join '|' -eq 'Claude / Work2|Codex / Default') "the To box lists the other profiles, not the panel's own: $(@($ctx.TargetBox.Items) -join '|')"
+Assert ((Get-ChatTargetSelected -Ctx $ctx).Id -eq 'Work2') 'the first profile is chosen'
+Assert ($ctx.Buttons.Move.Text -eq 'Move' -and $ctx.TargetBox.Left -ge $ctx.Buttons.Move.Right -and $ctx.Buttons.Push.Left -ge $ctx.TargetBox.Right) 'the box sits between Move and Push'
+Assert ($ctx.TargetTip.GetToolTip($ctx.Buttons.Move) -like '*Claude / Work2*Native copy*') "Move's tooltip names the target: $($ctx.TargetTip.GetToolTip($ctx.Buttons.Move))"
+$tdir2 = Join-Path ([IO.Path]::GetTempPath()) ('target-store-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tdir2 | Out-Null
+[IO.File]::WriteAllText((Join-Path $tdir2 'local_a.json'), '{"title":"Same","lastActivityAt":500}')
+$script:StoreReads = 0
+function Get-CodeSessionStore { param($Target) $script:StoreReads++; return (Get-Item -LiteralPath $tdir2) }
+$lc = [pscustomobject]@{ ChatId = 'local_a'; Title = 'Same'; Activity = 1000 }
+$ctx.TargetIndexFor = ''   # the list was drawn before, with no store to read: forget that read
+Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older' -and (Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older' -and $script:StoreReads -eq 1) "In target reads the target once, not per row: $script:StoreReads"
+$ctx.TargetBox.SelectedIndex = 1
+Assert ((Get-Setting 'Ui.ChatTarget.claude') -eq 'codex|Default' -and (Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq '' -and $script:StoreReads -eq 1) 'a Codex target: the choice is remembered, In target stays empty, nothing is read'
+Assert ($ctx.TargetTip.GetToolTip($ctx.Buttons.Move) -like '*Codex / Default*Codex''s own importer*') 'the tooltip follows the target'
+$ctx.TargetBox.SelectedIndex = 0
+Assert (@($ctx.List.Items | ForEach-Object { $_.SubItems[4].Text } | Select-Object -Unique) -join '' -eq '' -and $script:StoreReads -eq 2) 'back to Claude: the store is read again once, the column is empty for chats the target lacks'
+$ctx.TargetIndex = @{ b = [pscustomobject]@{ At = 900; Title = 'Newer'; Previous = $null }; a = [pscustomobject]@{ At = 100; Title = 'Same'; Previous = $null } }
+$ctx.TargetCheckedAt = [Environment]::TickCount
+Update-ChatPanel -Ctx $ctx
+Assert (@($ctx.List.Items | Where-Object { $_.Text -eq 'Newer' })[0].SubItems[4].Text -eq 'newer' -and @($ctx.List.Items | Where-Object { $_.Text -eq 'Same' })[0].SubItems[4].Text -eq 'older' -and $script:StoreReads -eq 2) 'the In target column shows newer / older per chat, and filtering redraws without reading'
+Assert ($ctx.List.Items[0].SubItems.Count -eq 6 -and (@($ctx.List.Items | ForEach-Object { $_.SubItems[5].Text }) -join '') -eq '') 'Mirror is still the last column'
+$ctx2 = New-HarnessChatPanel -Harness $script:Harnesses[0] -GetProfile { $prof }.GetNewClosure()
+Set-Setting 'Ui.ChatTarget.claude' 'codex|Default'
+Update-ChatPanel -Ctx $ctx2
+Assert ((Get-ChatTargetSelected -Ctx $ctx2).Harness -eq 'codex') 'a new panel starts on the remembered target'
+$ctx2.Panel.Dispose()
+Set-Setting 'Ui.ChatTarget.claude' 'claude|Work2'
+$script:Moved = @(); $script:Asked = @(); $script:Answer = 'Yes'
+function Show-Message { param($Text, $Title, $Buttons, $Icon) $script:Asked += $Text; return $script:Answer }
+function Invoke-HarnessTransfer { param($Chat, $SourceHarness, $Target, $BundleDir) if ($Chat.ChatId -eq 'z') { throw 'disk full' }; $script:Moved += ('{0}>{1}/{2}' -f $Chat.ChatId, $Target.Harness, $Target.Id); [pscustomobject]@{ Status = 'copied'; Prompt = $null } }
+function Get-HarnessTransferMessage { param($Result, $Target) "Copied into $($Target.Name)." }
+function Get-SyncErrorMessage { param($Message) $Message }
+$ctx.TargetBox.SelectedIndex = 0
+$mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)
+Assert (($script:Moved -join ',') -eq 'a>claude/Work2,b>claude/Work2' -and $mv.Target.Id -eq 'Work2' -and $mv.Items.Count -eq 2) "Move sends every chat to the box's target: $($script:Moved -join ',')"
+Assert ($script:Asked.Count -eq 1 -and $script:Asked[0] -eq 'Move 2 chats to Claude / Work2?') "several chats ask once: $($script:Asked -join '|')"
+$script:Moved = @(); $script:Asked = @()
+$mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1)
+Assert ($script:Asked.Count -eq 0 -and $script:Moved.Count -eq 1) 'one chat moves without a question'
+$script:Moved = @(); $script:Answer = 'No'
+Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -and $script:Moved.Count -eq 0) 'No leaves everything as it is'
+$script:Answer = 'Yes'
+$mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c3)
+Assert ($mv.Items[0].Result.Kind -eq 'message' -and $mv.Items[1].Result.Kind -eq 'error' -and $mv.Items[1].Result.Text -like '*disk full*') 'a failed chat is kept in its item, the others still move'
+$script:FakeTargets = @($script:FakeTargets + [pscustomobject]@{ Harness = 'antigravity'; Id = 'Default'; Name = 'Default' })
+Update-ChatTargetChoices -Ctx $ctx -Force
+$ctx.TargetBox.SelectedIndex = 2
+$script:Moved = @(); $script:Asked = @()
+Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -and $script:Moved.Count -eq 0 -and $ctx.Status.Text -like '*one chat at a time*') 'a handoff of several chats is refused with the reason'
+$ctx.TargetBox.SelectedIndex = 0
+$ctx.List.Items | Where-Object { $_.Text -eq 'Same' } | ForEach-Object { $_.Selected = $true }
+Invoke-ChatPanelAction -Ctx $ctx -Name 'Move'
+Assert (($script:Moved -join ',') -eq 'a>claude/Work2' -and $ctx.Status.Text -eq 'Copied into Work2.') "the Move button moves the selected chat to the box's target and shows the answer: $($ctx.Status.Text)"
+$ctx.List.SelectedItems.Clear(); $script:Moved = @()
+$ctx.Search.Text = 'Same'
+Assert ($ctx.List.Items.Count -eq 1) 'the search shows only Same, its project mate Newer is hidden'
+$ctx.List.Items[0].Selected = $true
+Invoke-ChatMoveWholeProject -Ctx $ctx
+Assert (($script:Moved -join ',') -eq 'a>claude/Work2,b>claude/Work2') "Move whole project takes the chats the filter hides too: $($script:Moved -join ',')"
+$ctx.Search.Text = ''; $ctx.List.SelectedItems.Clear()
+# No to the question leaves the selection and the closed branches as they were
+$script:Moved = @(); $script:Answer = 'No'; $ctx.Collapsed['b'] = $true
+Update-ChatPanel -Ctx $ctx
+@($ctx.List.Items | Where-Object { $_.Text -eq 'Same' })[0].Selected = $true
+Invoke-ChatMoveWholeProject -Ctx $ctx
+Assert ($script:Moved.Count -eq 0 -and @($ctx.List.SelectedItems).Count -eq 1 -and $ctx.List.SelectedItems[0].Text -eq 'Same' -and $ctx.Collapsed.Count -eq 1 -and $ctx.Collapsed['b']) 'Move whole project answered No: nothing moved, selection and closed branches unchanged'
+$ctx.Collapsed.Remove('b'); $script:Answer = 'Yes'; $ctx.List.SelectedItems.Clear()
+$script:FakeTargets = @($script:FakeTargets | Where-Object { $_.Harness -eq 'claude' -and $_.Id -eq 'Default' })
+Update-ChatTargetChoices -Ctx $ctx -Force
+$ctx.List.Items | Where-Object { $_.Text -eq 'Same' } | ForEach-Object { $_.Selected = $true }
+Update-ChatButtons -Ctx $ctx
+Assert (-not $ctx.Buttons.Move.Enabled -and $null -eq (Get-ChatTargetSelected -Ctx $ctx) -and $ctx.TargetTip.GetToolTip($ctx.Buttons.Move) -like 'No other profile*') 'no other profile: Move is off and says why'
+Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1)) -and $ctx.Status.Text -like '*To box*') 'Move with no target asks for one'
+$ctx.List.SelectedItems.Clear()
+$script:FakeTargets = @([pscustomobject]@{ Harness = 'claude'; Id = 'Default'; Name = 'Default' }, [pscustomobject]@{ Harness = 'claude'; Id = 'Work2'; Name = 'Work2' }, [pscustomobject]@{ Harness = 'codex'; Id = 'Default'; Name = 'Default' })
+Update-ChatTargetChoices -Ctx $ctx -Force
+# In target follows the target store between Loads: unchanged files are not read again, a rewritten file is
+$ctx.TargetIndexFor = ''
+Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older') 'stale check: first read'
+$firstIndex = $ctx.TargetIndex
+$ctx.TargetCheckedAt = 0
+Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older' -and [object]::ReferenceEquals($firstIndex, $ctx.TargetIndex)) 'stale check: nothing changed, the index is kept'
+[IO.File]::WriteAllText((Join-Path $tdir2 'local_a.json'), '{"title":"Same","lastActivityAt":5000}')
+(Get-Item -LiteralPath (Join-Path $tdir2 'local_a.json')).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(5)
+$ctx.TargetCheckedAt = [Environment]::TickCount
+Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older') 'stale check: within a second nothing is looked at'
+$ctx.TargetCheckedAt = 0
+Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'newer') 'stale check: the target file changed, so the column is read again'
+Remove-Item Function:\Get-CodeSessionStore, Function:\Invoke-HarnessTransfer, Function:\Get-HarnessTransferMessage, Function:\Get-SyncErrorMessage, Function:\Show-Message; Remove-Item -LiteralPath $tdir2 -Recurse -Force
+$script:Harnesses[0].Adapter.Remove('ImportNative'); $script:Harnesses = $savedHarnesses
 
 # Push runs on a runspace of its own, so the window keeps drawing; the job registers its own harnesses first
 $realPush = ${function:Invoke-ChatPush}
@@ -335,6 +473,9 @@ Assert (-not $ctx.Busy -and $ctx.Status.Text -eq $done.Text -and $ctx.List.Items
 Assert ($job.Runspace.RunspaceStateInfo.State -in 'Closed', 'Closing', 'Broken' -or $job.Runspace.RunspaceAvailability -eq 'None') "the job runspace is freed: $($job.Runspace.RunspaceStateInfo.State)"
 Remove-Item Function:\Register-Harnesses
 Set-Item -Path Function:\Invoke-ChatPush -Value $realPush
+$gm = @($ctx.List.ContextMenuStrip.Items | Where-Object { $_.Text -eq 'Move whole project' })
+Assert ($gm.Count -eq 1) 'the right-click menu has Move whole project'
+$ctx.List.SelectedItems.Clear()
 $ctx.Search.Text = 'alo'
 Update-ChatPanel -Ctx $ctx
 Assert ($ctx.List.Items.Count -eq 1 -and $ctx.List.Items[0].Text -eq 'Alone') 'the search box filters the loaded list'
@@ -429,7 +570,7 @@ Assert ($form2.Text -eq 'Claude Profile Switcher') 'old title restored'
 Assert ($script:Logged.Count -ge 1 -and ($script:Logged -join ' ') -like '*boom*') 'the failure is logged'
 
 # ---- V4: nothing is read until a button is pressed ---------------------------------------------------------------------------
-foreach ($f in 'Ui.MainChats', 'Ui.MainChatActions') { . (Join-Path $root "src\$f.ps1") }   # the earlier tests replaced some of their functions with fakes
+foreach ($f in 'Ui.MainChats', 'Ui.ChatTarget', 'Ui.MainChatActions') { . (Join-Path $root "src\$f.ps1") }   # the earlier tests replaced some of their functions with fakes
 $flag = { param($c) [bool][System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance', $null, [Type[]]@([int]), $null).Invoke($c, @(2)) }
 $counter = @{ Calls = (New-Object Collections.ArrayList) }
 function New-CountingHarness($name, $profiles, $chatsById) {
@@ -567,7 +708,7 @@ function Get-OutOfBounds($c) {
         Get-OutOfBounds $k
     }
 }
-foreach ($size in @(@(900, 820), @(1200, 900))) {
+foreach ($size in @(@(820, 620), @(900, 820), @(1200, 900))) {
     $fl = New-FakeSwitcherForm
     [void]$fl.Handle
     Convert-SwitcherToTabs -Form $fl -RefreshClaude { }
@@ -578,6 +719,13 @@ foreach ($size in @(@(900, 820), @(1200, 900))) {
     Invoke-DeepLayout $fl
     $bad = @(Get-OutOfBounds $fl)
     Assert ($bad.Count -eq 0) "controls outside their parent at $($size -join 'x'):`n$($bad -join "`n")"
+    # the buttons, the To box and the MCP bridge button of a chat panel never lie on top of each other
+    $overlaps = @(foreach ($pn in $stl.Panels.Values) {
+        if (-not $pn.ButtonBar) { continue }
+        $kids = @($pn.ButtonBar.Controls | Where-Object { $_.Visible })
+        for ($i = 0; $i -lt $kids.Count; $i++) { for ($j = $i + 1; $j -lt $kids.Count; $j++) { if ($kids[$i].Bounds.IntersectsWith($kids[$j].Bounds)) { '"{0}" over "{1}"' -f $kids[$i].Text, $kids[$j].Text } } }
+    })
+    Assert ($overlaps.Count -eq 0) "bar controls overlap at $($size -join 'x'): $($overlaps -join '; ')"
     $fl.Dispose()
 }
 

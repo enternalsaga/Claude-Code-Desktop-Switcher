@@ -243,7 +243,7 @@ function New-HarnessChatPanel {
     $list = New-Object System.Windows.Forms.ListView
     $list.View = 'Details'; $list.FullRowSelect = $true; $list.MultiSelect = $true; $list.HideSelection = $false; $list.ShowItemToolTips = $true
     $list.Dock = 'Fill'; $list.BackColor = [System.Drawing.Color]::White; $list.ForeColor = $s.Ink; $list.SmallImageList = (New-ChatStatusImages)
-    foreach ($c in @(@('Title', 300), @('Folder', 150), @('Last active', 90), @('Drive', 280), @('Mirror', 180))) { [void]$list.Columns.Add((Get-ChatColumnHeader -Name $c[0] -SortColumn $view.sortColumn -Descending $view.descending), $c[1]) }
+    foreach ($c in @(@('Title', 250), @('Folder', 120), @('Last active', 90), @('Drive', 200), @('In target', 90), @('Mirror', 180))) { [void]$list.Columns.Add((Get-ChatColumnHeader -Name $c[0] -SortColumn $view.sortColumn -Descending $view.descending), $c[1]) }
     $load = New-MainButton -Text 'Load chats' -X 0 -Width 140; $load.Size = New-Object System.Drawing.Size(140, 36); $load.BackColor = $s.Accent; $load.ForeColor = [System.Drawing.Color]::White
     $list.Controls.Add($load)
     $panel.Controls.Add($list)
@@ -254,7 +254,7 @@ function New-HarnessChatPanel {
     $bar.Dock = 'Bottom'; $bar.Height = 42
     $buttons = @{}
     $x = 8
-    foreach ($b in @(@('Continue', 'Continue here', 120), @('Move', 'Move to...', 100), @('Push', 'Push to Drive', 116), @('Pull', 'Pull from Drive', 124), @('Choose', 'Choose folder...', 124))) {
+    foreach ($b in @(@('Continue', 'Continue here', 108), @('Move', 'Move', 64), @('Push', 'Push to Drive', 104), @('Pull', 'Pull from Drive', 116), @('Choose', 'Choose folder...', 116))) {
         $buttons[$b[0]] = New-MainButton -Text $b[1] -X $x -Width $b[2]; $bar.Controls.Add($buttons[$b[0]]); $x += $b[2] + 8
     }
     $panel.Controls.Add($bar)
@@ -277,6 +277,7 @@ function New-HarnessChatPanel {
 
     $ctx = @{ Harness = $Harness; GetProfile = $GetProfile; Panel = $panel; List = $list; Search = $search; Status = $status; Title = $title; Buttons = $buttons; ButtonBar = $bar; Refresh = $refresh
               LoadButton = $load; ShowBox = $showBox; View = $view; Profile = $null; Views = @(); Busy = $false; Collapsed = @{}; Tree = @{} }
+    Add-ChatTargetControls -Ctx $ctx
     $list.Add_SelectedIndexChanged({ Update-ChatButtons -Ctx $ctx }.GetNewClosure())
     # The triangle in front of a parent chat opens or closes its children; so do Left and Right on the selected chat.
     # Only a left click on the triangle itself; the double click that may follow it does not also continue the chat.
@@ -314,6 +315,9 @@ function New-HarnessChatPanel {
     $miBranch.Add_Click({ Select-ChatBranch -Ctx $ctx }.GetNewClosure())
     if ($list.ContextMenuStrip.Items.Count) { [void]$list.ContextMenuStrip.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) }
     [void]$list.ContextMenuStrip.Items.Add($miBranch)
+    $miGroup = New-Object System.Windows.Forms.ToolStripMenuItem('Move whole project')
+    $miGroup.Add_Click({ Invoke-ChatMoveWholeProject -Ctx $ctx }.GetNewClosure())
+    [void]$list.ContextMenuStrip.Items.Add($miGroup)
     return $ctx
 }
 
@@ -354,6 +358,7 @@ function Update-ChatPanel {
     $st = Get-MainState
     $p = & $Ctx.GetProfile
     $Ctx.Profile = $p
+    Update-ChatTargetChoices -Ctx $Ctx -Force:$Load
     $Ctx.Title.Text = $(if ($p) { 'Chats of {0}' -f $p.Name } else { 'Chats' })
     if ($Load -and $p) { Update-MainCatalog; Read-ChatPanelChats -Ctx $Ctx -Profile $p }
     $entry = $(if ($p) { $st.Cache[(Get-MainCacheKey -Harness $Ctx.Harness.Name -Profile $p)] } else { $null })
@@ -386,13 +391,13 @@ function Update-ChatPanel {
         $it.ImageKey = $v.ImageKey; $it.Tag = $v; $it.UseItemStyleForSubItems = $false; $it.IndentCount = $n.Depth
         $it.Group = $groups[$n.Group.ToLowerInvariant()].Group
         $mirrorText = $(if (Get-Command Get-MirrorChatStatusText -ErrorAction SilentlyContinue) { Get-MirrorChatStatusText -Harness $Ctx.Harness.Name -Chat $v.Chat } else { '' })
-        foreach ($t in $v.Folder, $v.When, $v.DriveText, $mirrorText) { [void]$it.SubItems.Add($t) }
+        foreach ($t in $v.Folder, $v.When, $v.DriveText, (Get-ChatTargetCellText -Ctx $Ctx -Chat $v.Chat), $mirrorText) { [void]$it.SubItems.Add($t) }
         if ($v.CwdMissing) { $it.SubItems[1].ForeColor = [System.Drawing.Color]::FromArgb(200, 100, 10); $it.ToolTipText = $v.Tooltip }
         [void]$Ctx.List.Items.Add($it)
         if ($keep.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
     }
     $i = 0
-    foreach ($n in 'Title', 'Folder', 'Last active', 'Drive', 'Mirror') { $Ctx.List.Columns[$i].Text = Get-ChatColumnHeader -Name $n -SortColumn $Ctx.View.sortColumn -Descending $Ctx.View.descending; $i++ }
+    foreach ($n in 'Title', 'Folder', 'Last active', 'Drive', 'In target', 'Mirror') { $Ctx.List.Columns[$i].Text = Get-ChatColumnHeader -Name $n -SortColumn $Ctx.View.sortColumn -Descending $Ctx.View.descending; $i++ }
     $Ctx.List.EndUpdate()
     Update-ChatButtons -Ctx $Ctx
 }
@@ -453,6 +458,7 @@ function Update-ChatButtons {
         $b.BackColor = $(if ($lit) { $s.Accent } else { [System.Drawing.Color]::White })
         $b.ForeColor = $(if ($lit) { [System.Drawing.Color]::White } else { $s.Ink })
     }
+    Set-ChatTargetMoveState -Ctx $Ctx
 }
 
 # Shows the answer of an action in the status line; only errors get a message box.

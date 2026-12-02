@@ -84,6 +84,18 @@ function Get-ChatBranchIds {
     return @($seen.Keys)
 }
 
+# The ids of every chat of the project a chat belongs to (all the trees of that folder, children included, open or closed).
+# Empty when the chat is not among $Rows.
+function Get-ChatGroupIds {
+    param([array]$Rows, [Parameter(Mandatory)][string]$ChatId)
+    $nodes = @(Get-ChatTreeRows -Rows $Rows)
+    $me = $nodes | Where-Object { [string]$_.Row.Chat.ChatId -eq $ChatId } | Select-Object -First 1
+    if (-not $me) { return @() }
+    # No folder (or a scratch folder) is no project: each such chat is its own group, so only it and its children.
+    if (-not $me.Group) { return @(Get-ChatBranchIds -Rows $Rows -ChatId $ChatId) }
+    return @($nodes | Where-Object { $_.Group -ieq $me.Group } | ForEach-Object { [string]$_.Row.Chat.ChatId })
+}
+
 # The header of a project group: the folder's name and how many chats are shown under it.
 function Get-ChatGroupHeader {
     param([string]$Cwd, [int]$Count)

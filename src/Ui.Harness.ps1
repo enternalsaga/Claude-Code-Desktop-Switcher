@@ -1,4 +1,4 @@
-# Ui.Harness.ps1 - handoff files, moving a chat between profiles, and the two small dialogs of the chat list (move, diverged).
+# Ui.Harness.ps1 - handoff files, moving a chat between profiles, and the small dialog of the chat list (diverged).
 # The functions at the top are plain file work (tested without a window); the dialogs at the end are the only WinForms code.
 # Uses $script:SwitcherHome and the colours/fonts of ClaudeSwitcher.ps1. Needs Harness.Core.ps1.
 # This file stays ASCII-only like the rest of the script, so the opening prompt is in English.
@@ -170,7 +170,7 @@ function Get-HarnessTransferMessage {
 
 # ---- dialogs of lane V3 (phase 5) ---------------------------------------------------------------------------------------
 
-# One sentence under the target list of the move dialog: what will happen to the chat (Resolve-TransferMode's answer).
+# One sentence in the tooltip of Move: what will happen to the chat (Resolve-TransferMode's answer).
 function Get-HarnessMoveHint {
     param([Parameter(Mandatory)][string]$Mode, [Parameter(Mandatory)][string]$TargetName)
     switch ($Mode) {
@@ -228,7 +228,7 @@ function Show-SyncDivergedDialog {
     } finally { $f.Form.Dispose() }
 }
 
-# The profiles a chat can move to: every profile except the one it is in.
+# The profiles a chat can move to (the To box of the chat panel): every profile except the one it is in.
 function Get-HarnessMoveTargets {
     param([Parameter(Mandatory)]$Chat, [Parameter(Mandatory)][string]$SourceHarness, [array]$Targets = @())
     $own = $(if ($Chat.PSObject.Properties['Profile'] -and $Chat.Profile) { [string]$Chat.Profile.Id } else { '' })
@@ -241,64 +241,4 @@ function Get-HarnessMoveBlock {
     param([Parameter(Mandatory)][string]$Mode, [int]$Count)
     if ($Count -gt 1 -and $Mode -notin 'native', 'codex-import') { return 'A handoff moves one chat at a time: select a single chat to move it to this profile.' }
     return $null
-}
-
-# Move one or more chats (all from the same profile) to one profile of any installed harness. Returns
-# @{ Target; Items = @(@{ Chat; Result = @{ Kind; Text; Prompt } }) }, or $null when the user cancels. With one chat a
-# failed transfer is shown here and the window stays open; with several each failure is kept in its item.
-function Show-HarnessMoveDialog {
-    param([Parameter(Mandatory)][array]$Chats, [Parameter(Mandatory)][string]$SourceHarness)
-    Add-Type -AssemblyName System.Windows.Forms
-    $targets = @(Get-HarnessMoveTargets -Chat $Chats[0] -SourceHarness $SourceHarness -Targets @(Get-HarnessTransferTargets))
-    $dlg = New-Object System.Windows.Forms.Form
-    $dlg.Text = $(if ($Chats.Count -gt 1) { 'Move {0} chats to...' -f $Chats.Count } else { 'Move to...' }); $dlg.Size = New-Object System.Drawing.Size(520, 400); $dlg.FormBorderStyle = 'FixedDialog'
-    $dlg.StartPosition = 'CenterParent'; $dlg.ShowInTaskbar = $false; $dlg.MinimizeBox = $false; $dlg.MaximizeBox = $false
-    $dlg.BackColor = $bg; $dlg.Font = $fontUI
-    $list = New-Object System.Windows.Forms.ListBox
-    $list.Location = New-Object System.Drawing.Point(16, 16); $list.Size = New-Object System.Drawing.Size(470, 230); $list.Anchor = 'Top,Left,Right,Bottom'
-    foreach ($t in $targets) { [void]$list.Items.Add(('{0} / {1}' -f (Get-HarnessDisplayName (Get-Harness -Name $t.Harness)), $t.Name)) }
-    $dlg.Controls.Add($list)
-    $hint = New-Object System.Windows.Forms.Label
-    $hint.ForeColor = $ink; $hint.Location = New-Object System.Drawing.Point(16, 256); $hint.Size = New-Object System.Drawing.Size(470, 50); $hint.Anchor = 'Left,Right,Bottom'
-    $dlg.Controls.Add($hint)
-    $go = New-Object System.Windows.Forms.Button
-    $go.Text = 'Move'; $go.Location = New-Object System.Drawing.Point(16, 318); $go.Size = New-Object System.Drawing.Size(108, 34); $go.Anchor = 'Left,Bottom'; $go.Enabled = $false
-    $dlg.Controls.Add($go)
-    $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = 'Cancel'; $cancel.DialogResult = 'Cancel'; $dlg.CancelButton = $cancel
-    $cancel.Location = New-Object System.Drawing.Point(132, 318); $cancel.Size = New-Object System.Drawing.Size(108, 34); $cancel.Anchor = 'Left,Bottom'
-    $dlg.Controls.Add($cancel)
-
-    $out = @{ Value = $null }
-    $list.Add_SelectedIndexChanged({
-        $go.Enabled = $false
-        if ($list.SelectedIndex -lt 0) { $hint.Text = ''; return }
-        $mode = Resolve-TransferMode -Source $SourceHarness -Target $targets[$list.SelectedIndex].Harness
-        $block = Get-HarnessMoveBlock -Mode $mode -Count $Chats.Count
-        $hint.Text = $(if ($block) { $block } else { Get-HarnessMoveHint -Mode $mode -TargetName $list.SelectedItem })
-        $go.Enabled = -not $block
-    })
-    $go.Add_Click({
-        $t = $targets[$list.SelectedIndex]
-        $dlg.UseWaitCursor = $true; $go.Enabled = $false
-        $items = New-Object System.Collections.Generic.List[object]
-        try {
-            foreach ($c in $Chats) {
-                try {
-                    $r = Invoke-HarnessTransfer -Chat $c -SourceHarness $SourceHarness -Target $t
-                    $kind = $(if ($r.Status -eq 'close-first') { 'warning' } else { 'message' })
-                    $items.Add([pscustomobject]@{ Chat = $c; Result = @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $t); Prompt = $r.Prompt } })
-                } catch {
-                    $msg = Get-SyncErrorMessage -Message $_.Exception.Message
-                    if ($Chats.Count -eq 1) { Show-Message $msg 'Move to...' 'OK' 'Error' | Out-Null; return }
-                    $items.Add([pscustomobject]@{ Chat = $c; Result = @{ Kind = 'error'; Text = $msg; Prompt = $null } })
-                }
-            }
-            $out.Value = [pscustomobject]@{ Target = $t; Items = $items.ToArray() }
-            $dlg.Close()
-        } finally { $dlg.UseWaitCursor = $false; $go.Enabled = ($list.SelectedIndex -ge 0) }
-    })
-    [void]$dlg.ShowDialog()
-    $dlg.Dispose()
-    return $out.Value
 }

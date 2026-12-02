@@ -327,7 +327,7 @@ function Update-MirrorPanelColumns {
     if (-not (Get-Command Get-MainState -ErrorAction SilentlyContinue)) { return }
     foreach ($panel in @((Get-MainState).Panels.Values)) {
         if (-not $panel -or -not $panel.List -or $panel.List.IsDisposed) { continue }
-        foreach ($it in $panel.List.Items) { if ($it.Tag -and $it.SubItems.Count -ge 5) { $txt = Get-MirrorChatStatusText -Harness $panel.Harness.Name -Chat $it.Tag.Chat; if ($it.SubItems[4].Text -cne $txt) { $it.SubItems[4].Text = $txt } } }
+        foreach ($it in $panel.List.Items) { if ($it.Tag -and $it.SubItems.Count -ge 6) { $txt = Get-MirrorChatStatusText -Harness $panel.Harness.Name -Chat $it.Tag.Chat; if ($it.SubItems[5].Text -cne $txt) { $it.SubItems[5].Text = $txt } } }
     }
 }
 

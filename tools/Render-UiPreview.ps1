@@ -12,7 +12,7 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()   # as ClaudeSwitcher.ps1 does: the chat list's project groups need it
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $env:COMPUTERNAME = 'PREVIEW-PC'   # this process only: the pictures must not carry the real machine name
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $Root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $Root "src\$f.ps1") }
 function Get-StorageRootsFromConfig { param($Config) return @{} }   # the Storage tab reads nothing until Scan is pressed
 function Get-SyncMachine { [pscustomobject]@{ Id = 'aaaaaaaa-0000-4000-8000-000000000001'; Name = 'PREVIEW-PC' } }
 function Get-StorageArchiveIndex { param($Target, [switch]$AllMachines) return @([pscustomobject]@{ key = 'claude:c1'; harness = 'claude'; title = 'Fix login redirect'; bytes = 10MB; zipBytes = 2MB; lastActivity = 1; archivedAt = '2026-11-14T10:00:00Z'; machineId = 'm1'; entry = 'claude/2026-11/c1.harchive.zip'; sha256 = ('a' * 64) }) }
@@ -43,6 +43,9 @@ function Get-HarnessTransferTargets {
 }
 $ms = { param($h, $m) [DateTimeOffset]::Now.AddHours(-$h).AddMinutes(-$m).ToUnixTimeMilliseconds() }
 $t20 = & $ms 0 20   # one value, so the chat list and the Drive tab agree about this chat
+# What the chosen target (Claude / Work2) already holds, for the In target column; ids as the fake chats have them.
+function Read-ChatTargetIndex { param($Target) if ([string]$Target.Harness -ne 'claude') { return @{} }; return @{ c1 = [pscustomobject]@{ At = ($t20 - 3600000); Title = 'Fix login redirect'; Previous = $null }; c2 = [pscustomobject]@{ At = [DateTimeOffset]::Now.ToUnixTimeMilliseconds(); Title = 'Refactor tray menu'; Previous = $null }; c3 = [pscustomobject]@{ At = $chatsClaude[2].Activity; Title = 'Notes'; Previous = $null }; c4 = [pscustomobject]@{ At = $chatsClaude[3].Activity; Title = 'Draft spec'; Previous = $null } } }
+function Test-TitleNeedsSync { param([string]$SourceTitle, [string]$TargetTitle, $TargetPrevious) if (-not $SourceTitle -or $SourceTitle -ceq $TargetTitle) { return $false }; return -not (@($TargetPrevious) -ccontains $SourceTitle) }
 $script:Rows = @(
     [pscustomobject]@{ chatKey = 'claude:c1'; bundleId = 'b1'; harness = 'claude'; Title = 'Fix login redirect'; MachineName = 'LAPTOP'; lastActivityAt = $t20 },
     [pscustomobject]@{ chatKey = 'claude:c2'; bundleId = 'b2'; harness = 'claude'; Title = 'Refactor tray menu'; MachineName = 'LAPTOP'; lastActivityAt = (& $ms 5 0) },
@@ -213,8 +216,5 @@ $d = New-SyncDivergedForm -Row $row -Chat $chatsClaude[1]
 Save-PreviewForm -Form $d.Form -Name 'dialog-diverged'
 $d.Form.Dispose()
 
-. (Get-PreviewFunction -File 'Ui.Harness.ps1' -Name 'Show-HarnessMoveDialog' -Replacement '$list.SelectedIndex = 1; Save-PreviewForm -Form $dlg -Name "dialog-move"')
-$moveChat = $chatsClaude[1].PSObject.Copy(); $moveChat | Add-Member -NotePropertyName Profile -NotePropertyValue ([pscustomobject]@{ Harness = 'claude'; Id = 'Default'; Name = 'Default' })
-[void](Preview-Show-HarnessMoveDialog -Chats @($moveChat) -SourceHarness 'claude')
 . (Get-PreviewFunction -File 'Ui.SyncWizard.ps1' -Name 'Show-SyncSetupWizard' -Replacement 'Save-PreviewForm -Form $dlg -Name "dialog-wizard-1"; $pg1.List.SelectedIndex = 0; $nav.Page = 2; & $refresh; $pg2.Pass1.Text = "xxxxxxxxxxxx"; $pg2.Pass2.Text = "xxxxxxxxxxxx"; $pg2.Ack.Checked = $true; & $refresh; Save-PreviewForm -Form $dlg -Name "dialog-wizard-2"; $nav.Page = 3; & $refresh; Save-PreviewForm -Form $dlg -Name "dialog-wizard-3"')
 [void](Preview-Show-SyncSetupWizard)

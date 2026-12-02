@@ -102,8 +102,8 @@ function Get-ChatBatchResult {
 # ---- the click handler ---------------------------------------------------------------------------------------------------
 
 function Invoke-ChatPanelAction {
-    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Name)
-    $views = @(Get-ChatPanelSelections -Ctx $Ctx)
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Name, [array]$Views)
+    $views = $(if ($PSBoundParameters.ContainsKey('Views')) { @($Views) } else { @(Get-ChatPanelSelections -Ctx $Ctx) })   # -Views: rows chosen apart from the list (a whole project)
     $profile = $Ctx.Profile
     if ($Name -eq 'Continue') {
         if ($profile) { Invoke-HarnessTrayLaunch -Harness $Ctx.Harness -Profile $profile }
@@ -123,7 +123,7 @@ function Invoke-ChatPanelAction {
         switch ($Name) {
             'Move' {
                 if (-not $fits.Count) { return }
-                $r = Show-HarnessMoveDialog -Chats @($fits | ForEach-Object { $_.Chat }) -SourceHarness $Ctx.Harness.Name
+                $r = Invoke-ChatMoveToTarget -Ctx $Ctx -Chats @($fits | ForEach-Object { $_.Chat })
                 if ($r) {
                     Clear-MainChatCache -Harness $r.Target.Harness -Profile $r.Target; $reload = $true
                     $res = Get-ChatBatchResult -Verb 'Moved' -Results @($r.Items | ForEach-Object { @{ Title = [string]$_.Chat.Title; Result = $_.Result } }) -Skipped $skipped -SkipReason 'their chat file is missing'
