@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
 
 # ---- fakes for what ClaudeSwitcher.ps1 and the harness layer give the window --------------------------------------------
 $script:Store = @{}
@@ -354,6 +354,44 @@ Assert ($ctx.List.SelectedItems.Count -eq 2 -and $ctx.Buttons.Pull.Enabled -and 
 $byTitle['Newer'].Selected = $false
 $ctx.List.SelectedItems.Clear()
 
+# selection that survives filters (a set of picked chat ids), Ctrl+A and Esc
+$script:KeepHidden = $false
+function Test-ChatPickKeepsHidden { return $script:KeepHidden }   # Ctrl or Shift held, as far as the test can say
+$press = { param($keys) $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new($keys))) }
+$row = { param($t) @($ctx.List.Items | Where-Object { $_.Text -eq $t })[0] }
+$ctx.Search.Text = ''; Update-ChatPanel -Ctx $ctx; $ctx.List.SelectedItems.Clear()
+(& $row 'Same').Selected = $true; $script:KeepHidden = $true; (& $row 'Newer').Selected = $true
+Assert ($ctx.Picked.Count -eq 2) 'two chats picked'
+$ctx.Search.Text = 'Alone'
+Assert ($ctx.List.Items.Count -eq 1 -and $ctx.List.SelectedItems.Count -eq 0 -and $ctx.Picked.Count -eq 2) 'a search that hides the picks keeps them picked'
+Assert (@(Get-ChatPanelSelections -Ctx $ctx).Count -eq 2 -and $ctx.Buttons.Move.Enabled -and $ctx.Buttons.Push.Enabled) 'the actions and the buttons see the hidden picks'
+Assert ($ctx.Status.Text -eq '2 selected (2 hidden by the filter)') "the status line counts the hidden picks: $($ctx.Status.Text)"
+$ctx.Search.Text = ''
+Assert ($ctx.List.SelectedItems.Count -eq 2 -and $ctx.Status.Text -like 'Loaded*') "clearing the search selects them again and the status is back: $($ctx.Status.Text)"
+$ctx.Search.Text = 'Alone'; (& $row 'Alone').Selected = $true
+Assert ($ctx.Picked.Count -eq 3) 'Ctrl or Shift click adds to the hidden picks'
+$script:KeepHidden = $false; $ctx.List.SelectedItems.Clear(); (& $row 'Alone').Selected = $true
+Assert ($ctx.Picked.Count -eq 1 -and $ctx.Picked.ContainsKey('z') -and $ctx.Status.Text -like 'Loaded*') 'a plain click replaces the whole set, hidden picks dropped'
+$ctx.List.SelectedItems.Clear()
+Assert ($ctx.Picked.Count -eq 0) 'a click on empty space (selection cleared) empties the set'
+$ctx.Search.Text = ''; (& $row 'Same').Selected = $true; $script:KeepHidden = $true; $ctx.Search.Text = 'Newer'
+& $press ([System.Windows.Forms.Keys]::Control -bor [System.Windows.Forms.Keys]::A)
+Assert ($ctx.List.SelectedItems.Count -eq 1 -and $ctx.Picked.Count -eq 2 -and $ctx.Picked.ContainsKey('a') -and $ctx.Picked.ContainsKey('b')) 'Ctrl+A selects every listed row and keeps the hidden picks'
+& $press ([System.Windows.Forms.Keys]::Escape)
+Assert ($ctx.Picked.Count -eq 0 -and $ctx.List.SelectedItems.Count -eq 0 -and -not (@(Get-ChatPanelSelections -Ctx $ctx).Count)) 'Esc clears the whole set'
+$ctx.Search.Text = ''; $script:KeepHidden = $false
+& $press ([System.Windows.Forms.Keys]::Control -bor [System.Windows.Forms.Keys]::A)
+Assert ($ctx.List.SelectedItems.Count -eq 3 -and $ctx.Picked.Count -eq 3) 'Ctrl+A with no filter selects all three'
+$ck = Get-MainCacheKey -Harness 'claude' -Profile $prof
+$entry = (Get-MainState).Cache[$ck]; $allChats = $entry.Chats
+$entry.Chats = @($allChats | Where-Object { $_.ChatId -ne 'z' })
+Update-ChatPanel -Ctx $ctx
+Assert ($ctx.Picked.Count -eq 2 -and -not $ctx.Picked.ContainsKey('z')) 'a chat that no longer exists is dropped from the set'
+$entry.Chats = $allChats
+$ctx.PickedFor = 'claude|another'; Update-ChatPanel -Ctx $ctx
+Assert ($ctx.Picked.Count -eq 0) 'the set belongs to one profile: another profile starts empty'
+$ctx.List.SelectedItems.Clear(); $ctx.Search.Text = ''
+
 # the To box next to Move: the other profiles, remembered; Move goes straight to the chosen one
 $savedHarnesses = $script:Harnesses
 $script:Harnesses = @($savedHarnesses[0], (New-FakeHarness 'codex' $true @()), (New-FakeHarness 'antigravity' $true @() -NoNew))
@@ -570,7 +608,7 @@ Assert ($form2.Text -eq 'Claude Profile Switcher') 'old title restored'
 Assert ($script:Logged.Count -ge 1 -and ($script:Logged -join ' ') -like '*boom*') 'the failure is logged'
 
 # ---- V4: nothing is read until a button is pressed ---------------------------------------------------------------------------
-foreach ($f in 'Ui.MainChats', 'Ui.ChatTarget', 'Ui.MainChatActions') { . (Join-Path $root "src\$f.ps1") }   # the earlier tests replaced some of their functions with fakes
+foreach ($f in 'Ui.MainChats', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.MainChatActions') { . (Join-Path $root "src\$f.ps1") }   # the earlier tests replaced some of their functions with fakes
 $flag = { param($c) [bool][System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance', $null, [Type[]]@([int]), $null).Invoke($c, @(2)) }
 $counter = @{ Calls = (New-Object Collections.ArrayList) }
 function New-CountingHarness($name, $profiles, $chatsById) {

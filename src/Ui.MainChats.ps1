@@ -278,7 +278,7 @@ function New-HarnessChatPanel {
     $ctx = @{ Harness = $Harness; GetProfile = $GetProfile; Panel = $panel; List = $list; Search = $search; Status = $status; Title = $title; Buttons = $buttons; ButtonBar = $bar; Refresh = $refresh
               LoadButton = $load; ShowBox = $showBox; View = $view; Profile = $null; Views = @(); Busy = $false; Collapsed = @{}; Tree = @{} }
     Add-ChatTargetControls -Ctx $ctx
-    $list.Add_SelectedIndexChanged({ Update-ChatButtons -Ctx $ctx }.GetNewClosure())
+    Add-ChatSelectionHandlers -Ctx $ctx   # the picked ids, kept by the list's selection events, Ctrl+A and Esc
     # The triangle in front of a parent chat opens or closes its children; so do Left and Right on the selected chat.
     # Only a left click on the triangle itself; the double click that may follow it does not also continue the chat.
     $list.Add_MouseClick({
@@ -370,10 +370,12 @@ function Update-ChatPanel {
     } else { $Ctx.Status.Text = $(if ($p) { 'Chats not loaded yet.' } else { '' }) }
     $Ctx.LoadButton.Visible = [bool]($p -and -not $entry)
     $Ctx.LoadButton.Text = 'Load chats'
-    $keep = @{}; foreach ($v in @(Get-ChatPanelSelections -Ctx $Ctx)) { $keep[[string]$v.Chat.ChatId] = $true }
+    $Ctx.StatusBase = $Ctx.Status.Text
+    Update-ChatPicked -Ctx $Ctx -Key (Get-MainCacheKey -Harness $Ctx.Harness.Name -Profile $p)
     $rows = Sort-ChatListRows -Rows (Select-ChatListRows -Rows $Ctx.Views -Text $Ctx.Search.Text -Show $Ctx.View.show) -Column $Ctx.View.sortColumn -Descending $Ctx.View.descending
     $nodes = @(Get-ChatTreeRows -Rows $rows -Collapsed $Ctx.Collapsed)
     $Ctx.Tree = @{}; foreach ($n in $nodes) { $Ctx.Tree[[string]$n.Row.Chat.ChatId] = $n }
+    $Ctx.Refilling = $true   # the list's selection events do not change the picks while the panel fills it
     $Ctx.List.BeginUpdate()
     $Ctx.List.Items.Clear()
     $Ctx.List.Groups.Clear()
@@ -394,24 +396,14 @@ function Update-ChatPanel {
         foreach ($t in $v.Folder, $v.When, $v.DriveText, (Get-ChatTargetCellText -Ctx $Ctx -Chat $v.Chat), $mirrorText) { [void]$it.SubItems.Add($t) }
         if ($v.CwdMissing) { $it.SubItems[1].ForeColor = [System.Drawing.Color]::FromArgb(200, 100, 10); $it.ToolTipText = $v.Tooltip }
         [void]$Ctx.List.Items.Add($it)
-        if ($keep.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
+        if ($Ctx.Picked.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
     }
     $i = 0
     foreach ($n in 'Title', 'Folder', 'Last active', 'Drive', 'In target', 'Mirror') { $Ctx.List.Columns[$i].Text = Get-ChatColumnHeader -Name $n -SortColumn $Ctx.View.sortColumn -Descending $Ctx.View.descending; $i++ }
     $Ctx.List.EndUpdate()
+    $Ctx.Refilling = $false
+    Update-ChatPickStatus -Ctx $Ctx
     Update-ChatButtons -Ctx $Ctx
-}
-
-# The rows selected in the list, in list order (several with Ctrl or Shift).
-function Get-ChatPanelSelections {
-    param([Parameter(Mandatory)]$Ctx)
-    return @($Ctx.List.SelectedItems | ForEach-Object { $_.Tag })
-}
-
-# The first selected row, or $null: what the right-click menu acts on.
-function Get-ChatPanelSelection {
-    param([Parameter(Mandatory)]$Ctx)
-    return (@(Get-ChatPanelSelections -Ctx $Ctx) | Select-Object -First 1)
 }
 
 # Opens or closes the children of the chat on this row (nothing for a chat without children). In memory only.
@@ -437,13 +429,8 @@ function Select-ChatBranch {
     if (-not $v) { return }
     $ids = @(Get-ChatBranchIds -Rows $Ctx.Views -ChatId ([string]$v.Chat.ChatId))
     foreach ($id in $ids) { $Ctx.Collapsed.Remove($id) }
+    $Ctx.Picked = @{}; foreach ($id in $ids) { $Ctx.Picked[$id] = $true }   # the refill below selects the listed ones
     Update-ChatPanel -Ctx $Ctx
-    $want = @{}; foreach ($id in $ids) { $want[$id] = $true }
-    $Ctx.List.BeginUpdate()
-    try {
-        $Ctx.List.SelectedItems.Clear()
-        foreach ($it in $Ctx.List.Items) { if ($want.ContainsKey([string]$it.Tag.Chat.ChatId)) { $it.Selected = $true } }
-    } finally { $Ctx.List.EndUpdate() }
 }
 
 function Update-ChatButtons {
