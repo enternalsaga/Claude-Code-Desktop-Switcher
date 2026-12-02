@@ -239,7 +239,7 @@ function Register-ClaudeHarness {
             param($Profile)
             Get-CodeSessions -Source $Profile | ForEach-Object {
                 $cwd = Get-FirstValue (Read-ChatJson $_.File.FullName) 'cwd', 'originCwd', 'workingDirectory'
-                [pscustomobject]@{ ChatId = $_.Id; Title = $_.Title; Cwd = $cwd; Updated = $_.Updated; Activity = $_.Activity; Parent = $_.Parent; Session = $_ }
+                [pscustomobject]@{ ChatId = $_.Id; Title = $_.Title; Cwd = $cwd; Updated = $_.Updated; Activity = $_.Activity; Parent = $_.Parent; SpawnedFrom = $_.SpawnedFrom; Session = $_ }
             }
         }
         Export        = { param($Chat, $OutPath) Export-ClaudeChat -Session $Chat.Session -OutPath $OutPath }

@@ -113,6 +113,34 @@ function Invoke-MainRefresh {
     try { Update-MainTabBadge } catch { Write-HarnessLog "Main window: tab badge failed: $($_.Exception.Message)" }
 }
 
+# ---- profile lists as tall as their profiles -------------------------------------------------------------------------------
+
+# The height of a profile list that shows every profile plus a few empty rows: the header, max(Count + Spare, MinRows) rows,
+# and the border.
+function Get-ProfileListFitHeight {
+    param([int]$Count, [int]$RowHeight, [int]$HeaderHeight, [int]$Spare = 2, [int]$MinRows = 3)
+    return ($HeaderHeight + $RowHeight * [Math]::Max($Count + $Spare, $MinRows) + 4)
+}
+
+# The row and header heights of a details ListView: measured on its first row, estimated from the font and icons without one.
+function Get-ListViewRowMetrics {
+    param([Parameter(Mandatory)]$List)
+    if ($List.Items.Count -and $List.IsHandleCreated) {
+        $r = $List.GetItemRect(0)
+        if ($r.Height -gt 0) { return @{ Row = $r.Height; Header = $r.Top } }
+    }
+    $icon = $(if ($List.SmallImageList) { $List.SmallImageList.ImageSize.Height + 2 } else { 0 })
+    $row = [Math]::Max($List.Font.Height + 4, $icon)
+    return @{ Row = $row; Header = $row + 4 }
+}
+
+# The list height that fits the profiles it holds now.
+function Get-ProfileListFit {
+    param([Parameter(Mandatory)]$List, [int]$MinRows = 3)
+    $m = Get-ListViewRowMetrics -List $List
+    return (Get-ProfileListFitHeight -Count $List.Items.Count -RowHeight $m.Row -HeaderHeight $m.Header -MinRows $MinRows)
+}
+
 # ---- profiles of Codex and Antigravity ------------------------------------------------------------------------------------
 
 # The buttons of a profile panel: Launch always; Add account and Shortcuts only when the adapter can do them.
@@ -176,6 +204,9 @@ function Update-HarnessProfilePanel {
     }
     if (-not $Ctx.List.SelectedItems.Count -and $Ctx.List.Items.Count) { $Ctx.List.Items[0].Selected = $true }
     $Ctx.List.EndUpdate()
+    # The panel is as tall as its profiles: the title above the list (44) and the buttons below it (58) stay as they were.
+    $h = Get-ProfileListFit -List $Ctx.List
+    $Ctx.List.Height = $h; $Ctx.Panel.Height = 44 + $h + 58
 }
 
 function Invoke-HarnessProfileAction {
@@ -254,6 +285,17 @@ function Add-ClaudeTabContent {
     $Page.Controls.Add($chats.Panel); $Page.Controls.Add($legacy)
     $st.Panels['claude'] = $chats
     if ($lv) {
+        # The old window gave the profile list all spare height; here the panel shrinks to the profiles plus a few empty rows
+        # (at least 5, room for the hint shown when only the original account exists) and the chats get the rest. The list
+        # is anchored to both edges, so it follows the panel. Checked once a second, since profiles come and go.
+        $fixed = $Client.Height - $lv.Height
+        $fit = { $h = $fixed + (Get-ProfileListFit -List $lv -MinRows 5); if ($legacy.Height -ne $h) { $legacy.Height = $h } }.GetNewClosure()
+        & $fit
+        $timer = New-Object System.Windows.Forms.Timer
+        $timer.Interval = 1000
+        $timer.Add_Tick({ try { & $fit } catch { } }.GetNewClosure())
+        $timer.Start()
+        $st.Timers += $timer
         $reload = New-MainDebounce -Action { if ((& $getProfile) -and [string](& $getProfile).Id -ne [string]$chats.Profile.Id) { Update-ChatPanel -Ctx $chats } }.GetNewClosure()
         $lv.Add_SelectedIndexChanged($reload)
     }

@@ -1442,6 +1442,8 @@ function Get-CodeSessions {
                     # Local patch: the chat this one was forked from, for "Include fork family".
                     Id      = $_.BaseName
                     Parent  = $(Get-FirstValue $data 'forkedFromSessionId')
+                    # Local patch: the session that started this one (start_session), for the chat tree.
+                    SpawnedFrom = $(if ($data -and $data.PSObject.Properties['spawnedFrom'] -and $data.spawnedFrom.sessionId) { [string]$data.spawnedFrom.sessionId })
                     Activity = $(Get-SessionActivity $data $_)
                 }
                 if (-not $entry.Title) { $entry.Title = "Chat $($_.BaseName.Substring(6, [math]::Min(8, $_.BaseName.Length - 6)))" }
@@ -2417,7 +2419,7 @@ $emptyHint.Text      = "Only your original account is here so far.`r`nClick Add 
 $emptyHint.TextAlign = 'MiddleCenter'
 $emptyHint.ForeColor = $muted
 $emptyHint.BackColor = [System.Drawing.Color]::White
-$emptyHint.Location  = New-Object System.Drawing.Point(1, 120)
+$emptyHint.Location  = New-Object System.Drawing.Point(1, 50)
 $emptyHint.Size      = New-Object System.Drawing.Size(700, 60)
 $emptyHint.Anchor    = 'Top,Left,Right'
 $emptyHint.Visible   = $false
@@ -2470,13 +2472,11 @@ $btnLaunch   = New-Button -Text 'Launch'          -X 20  -Width 116 -Primary
 $btnNew      = New-Button -Text 'Add account'     -X 144
 $btnRename   = New-Button -Text 'Rename'          -X 260 -Width 92
 $btnShortcut = New-Button -Text 'Add shortcuts'   -X 360 -Width 116
-$btnTransfer = New-Button -Text 'Transfer chats'  -X 484 -Width 116
 $btnDelete   = New-Button -Text 'Delete'          -X 616 -Anchor 'Right,Bottom'
 
 $tips = New-Object System.Windows.Forms.ToolTip
 $tips.SetToolTip($btnNew, 'Opens Claude at a fresh sign-in screen for another account (Ctrl+N)')
 $tips.SetToolTip($btnShortcut, 'Desktop and Start menu shortcuts that open this account directly')
-$tips.SetToolTip($btnTransfer, 'Copy Claude Code chats from this account to another one')
 
 function Get-ProfileImageKey {
     param([Parameter(Mandatory)]$Target)
@@ -2748,300 +2748,6 @@ function Invoke-DeleteProfile {
     }
 }
 
-function Show-TransferDialog {
-    param([Parameter(Mandatory)]$Source)
-
-    $sessions = @(Get-CodeSessions -Source $Source)
-    $targets  = @(Get-ProfileList | Where-Object { $_.Id -ne $Source.Id })
-    if ($sessions.Count -eq 0) {
-        Show-Message "'$($Source.Name)' has no Claude Code chats to transfer." 'Nothing to transfer' | Out-Null
-        return
-    }
-    if ($targets.Count -eq 0) {
-        Show-Message 'Create a second profile first, then transfer chats to it.' 'No other account' | Out-Null
-        return
-    }
-
-    $dlg                 = New-Object System.Windows.Forms.Form
-    $dlg.Text            = 'Transfer Claude Code chats'
-    $dlg.Size            = New-Object System.Drawing.Size(700, 500)
-    $dlg.MinimumSize     = New-Object System.Drawing.Size(560, 400)
-    $dlg.StartPosition   = 'CenterParent'
-    $dlg.ShowInTaskbar   = $false
-    $dlg.MinimizeBox     = $false
-    $dlg.BackColor       = $bg
-    $dlg.Font            = $fontUI
-
-    $hdr           = New-Object System.Windows.Forms.Label
-    $hdr.Text      = "Chats in '$($Source.Name)'"
-    $hdr.Font      = $fontBold
-    $hdr.ForeColor = $ink
-    $hdr.Location  = New-Object System.Drawing.Point(16, 14)
-    $hdr.Size      = New-Object System.Drawing.Size(400, 22)
-    $dlg.Controls.Add($hdr)
-
-    $all          = New-Object System.Windows.Forms.CheckBox
-    $all.Text     = 'Select all shown'
-    $all.AutoSize = $true
-    $all.Location = New-Object System.Drawing.Point(540, 14)
-    $all.Anchor   = 'Top,Right'
-    $dlg.Controls.Add($all)
-
-    # Local patch: search box and folder/date filters. Ticks are kept per chat file, so a
-    # chat ticked and then filtered out is still copied.
-    $search             = New-Object System.Windows.Forms.TextBox
-    $search.Location    = New-Object System.Drawing.Point(16, 42)
-    $search.Size        = New-Object System.Drawing.Size(270, 26)
-    $search.Anchor      = 'Top,Left,Right'
-    $dlg.Controls.Add($search)
-    # EM_SETCUEBANNER: grey hint text, since .NET Framework's TextBox has no PlaceholderText.
-    $search.Add_HandleCreated({ [void][Native.WinApi]::SendMessage($this.Handle, 0x1501, [IntPtr]1, 'Search title or folder') })
-
-    $folderBox               = New-Object System.Windows.Forms.ComboBox
-    $folderBox.DropDownStyle = 'DropDownList'
-    $folderBox.Location      = New-Object System.Drawing.Point(294, 42)
-    $folderBox.Size          = New-Object System.Drawing.Size(220, 26)
-    $folderBox.Anchor        = 'Top,Right'
-    $folderBox.Items.Add('All folders') | Out-Null
-    $sessions | Group-Object Folder | Sort-Object Count -Descending | ForEach-Object {
-        $folderBox.Items.Add($(if ($_.Name) { $_.Name } else { '(no folder)' }) + " ($($_.Count))") | Out-Null
-    }
-    $folderBox.SelectedIndex = 0
-    $dlg.Controls.Add($folderBox)
-
-    $timeBox               = New-Object System.Windows.Forms.ComboBox
-    $timeBox.DropDownStyle = 'DropDownList'
-    $timeBox.Location      = New-Object System.Drawing.Point(522, 42)
-    $timeBox.Size          = New-Object System.Drawing.Size(146, 26)
-    $timeBox.Anchor        = 'Top,Right'
-    foreach ($t in 'Any time', 'Today', 'Last 7 days', 'Last 30 days', 'Older than 30 days') { $timeBox.Items.Add($t) | Out-Null }
-    $timeBox.SelectedIndex = 0
-    $dlg.Controls.Add($timeBox)
-
-    $lv               = New-Object System.Windows.Forms.ListView
-    $lv.Location      = New-Object System.Drawing.Point(16, 76)
-    $lv.Size          = New-Object System.Drawing.Size(652, 264)
-    $lv.View          = 'Details'
-    $lv.CheckBoxes    = $true
-    $lv.FullRowSelect = $true
-    $lv.BackColor     = [System.Drawing.Color]::White
-    $lv.Anchor        = 'Top,Left,Right,Bottom'
-    $lv.Columns.Add('Chat', 260)    | Out-Null
-    $lv.Columns.Add('Folder', 150)  | Out-Null
-    $lv.Columns.Add('Updated', 140) | Out-Null
-    $dlg.Controls.Add($lv)
-
-    # Handlers reach shared state through the form's Tag, as the rest of this file does with $this.Tag.
-    $family          = New-Object System.Windows.Forms.CheckBox
-    $family.Text     = 'Include fork family'
-    $family.AutoSize = $true
-    $family.Checked  = $true
-    $family.Location = New-Object System.Drawing.Point(316, 355)
-    $family.Anchor   = 'Left,Bottom'
-    $dlg.Controls.Add($family)
-
-    $byId = @{}; $children = @{}
-    foreach ($s in $sessions) { $byId[$s.Id] = $s }
-    foreach ($s in $sessions) {
-        if ($s.Parent -and $byId.ContainsKey($s.Parent)) {
-            if (-not $children.ContainsKey($s.Parent)) { $children[$s.Parent] = New-Object System.Collections.ArrayList }
-            [void]$children[$s.Parent].Add($s)
-        }
-    }
-    $state = @{
-        Sessions = $sessions; Checked = @{}; Filling = $false; SourceName = $Source.Name
-        List = $lv; Search = $search; Folder = $folderBox; Time = $timeBox; All = $all; Header = $hdr
-        Family = $family; ById = $byId; Children = $children; InTarget = @{}
-    }
-    # The whole fork tree a chat belongs to: up to its oldest listed ancestor, then every
-    # chat forked from there. Ancestors missing from this account end the walk up.
-    $state.GetFamily = {
-        param($st, $s)
-        $root = $s; $seen = @{ $s.Id = $true }
-        while ($root.Parent -and $st.ById.ContainsKey($root.Parent) -and -not $seen.ContainsKey($root.Parent)) {
-            $root = $st.ById[$root.Parent]; $seen[$root.Id] = $true
-        }
-        $out = New-Object System.Collections.ArrayList
-        $queue = New-Object System.Collections.Queue
-        $queue.Enqueue($root); $done = @{}
-        while ($queue.Count) {
-            $n = $queue.Dequeue()
-            if ($done.ContainsKey($n.Id)) { continue }
-            $done[$n.Id] = $true; [void]$out.Add($n)
-            if ($st.Children.ContainsKey($n.Id)) { foreach ($c in $st.Children[$n.Id]) { $queue.Enqueue($c) } }
-        }
-        return ,$out
-    }
-    $state.Refill = {
-        param($st)
-        $q = $st.Search.Text.Trim()
-        $folder = $null
-        if ($st.Folder.SelectedIndex -gt 0) { $folder = ($st.Folder.SelectedItem -replace ' \(\d+\)$', '') }
-        $now = Get-Date
-        $st.Filling = $true
-        $st.List.BeginUpdate()
-        $st.List.Items.Clear()
-        foreach ($s in $st.Sessions) {
-            $f = $(if ($s.Folder) { $s.Folder } else { '(no folder)' })
-            if ($folder -and $f -ne $folder) { continue }
-            if ($q -and $s.Title.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0 -and
-                $f.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
-            # Not a switch: inside one, continue only leaves the switch.
-            $age = ($now - $s.Updated).TotalDays
-            $t = $st.Time.SelectedIndex
-            if (($t -eq 1 -and $s.Updated.Date -ne $now.Date) -or ($t -eq 2 -and $age -gt 7) -or
-                ($t -eq 3 -and $age -gt 30) -or ($t -eq 4 -and $age -le 30)) { continue }
-            $item = New-Object System.Windows.Forms.ListViewItem($s.Title)
-            $item.SubItems.Add($s.Folder) | Out-Null
-            $item.SubItems.Add($s.Updated.ToString('d MMM yyyy, HH:mm')) | Out-Null
-            $there = $st.InTarget[$s.File.Name]
-            $item.SubItems.Add($(if ($null -eq $there) { '' }
-                                 elseif ($there.At -lt $s.Activity) { 'older' }
-                                 elseif (Test-TitleNeedsSync $s.Title $there.Title $there.Previous) { 'renamed' }
-                                 else { 'up to date' })) | Out-Null
-            $item.Tag = $s
-            $item.Checked = $st.Checked.ContainsKey($s.File.FullName)
-            $st.List.Items.Add($item) | Out-Null
-        }
-        $st.List.EndUpdate()
-        $shown = $st.List.Items.Count
-        $st.All.Checked = ($shown -gt 0 -and $st.List.CheckedItems.Count -eq $shown)
-        $st.Filling = $false
-        $st.Header.Text = "Chats in '$($st.SourceName)': $shown shown, $($st.Checked.Count) selected"
-    }
-    $dlg.Tag = $state
-
-    $lv.Add_ItemChecked({
-        $st = $this.FindForm().Tag
-        if ($st.Filling -or -not $_.Item.Tag) { return }
-        $on = $_.Item.Checked
-        # The list also raises this while it builds its window; only a real change counts.
-        if ($on -eq $st.Checked.ContainsKey($_.Item.Tag.File.FullName)) { return }
-        $group = $(if ($st.Family.Checked) { & $st.GetFamily $st $_.Item.Tag } else { @($_.Item.Tag) })
-        foreach ($s in $group) {
-            if ($on) { $st.Checked[$s.File.FullName] = $true } else { $st.Checked.Remove($s.File.FullName) }
-        }
-        if ($group.Count -gt 1) {
-            # Show the relatives that are on screen; Filling stops this from cascading again.
-            $st.Filling = $true
-            foreach ($i in $st.List.Items) { if ($i.Tag) { $i.Checked = $st.Checked.ContainsKey($i.Tag.File.FullName) } }
-            $st.Filling = $false
-        }
-        $st.Header.Text = "Chats in '$($st.SourceName)': $($st.List.Items.Count) shown, $($st.Checked.Count) selected"
-    })
-    $all.Add_Click({
-        $st = $this.FindForm().Tag
-        foreach ($i in $st.List.Items) { $i.Checked = $this.Checked }
-    })
-    $search.Add_TextChanged({ $st = $this.FindForm().Tag; & $st.Refill $st })
-    $folderBox.Add_SelectedIndexChanged({ $st = $this.FindForm().Tag; & $st.Refill $st })
-    $timeBox.Add_SelectedIndexChanged({ $st = $this.FindForm().Tag; & $st.Refill $st })
-    & $state.Refill $state
-
-    $lblTo          = New-Object System.Windows.Forms.Label
-    $lblTo.Text     = 'Copy to'
-    $lblTo.Location = New-Object System.Drawing.Point(16, 356)
-    $lblTo.Size     = New-Object System.Drawing.Size(60, 22)
-    $lblTo.Anchor   = 'Left,Bottom'
-    $dlg.Controls.Add($lblTo)
-
-    $combo               = New-Object System.Windows.Forms.ComboBox
-    $combo.DropDownStyle = 'DropDownList'
-    $combo.Location      = New-Object System.Drawing.Point(78, 352)
-    $combo.Size          = New-Object System.Drawing.Size(220, 26)
-    $combo.Anchor        = 'Left,Bottom'
-    foreach ($t in $targets) { $combo.Items.Add($t.Name) | Out-Null }
-    $combo.SelectedIndex = 0
-    $dlg.Controls.Add($combo)
-
-    # Local patch: an "In target" column says, per chat, whether the chosen account already
-    # has it and whether that copy is older (Copy chats then updates it) or up to date.
-    $lv.Columns.Add('In target', 90) | Out-Null
-    $state.Targets = $targets
-    $state.LoadTarget = {
-        param($st, $index)
-        $st.InTarget = @{}
-        $store = Get-CodeSessionStore -Target $st.Targets[$index]
-        if (-not $store) { return }
-        Get-ChildItem -LiteralPath $store.FullName -File -Filter 'local_*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-            $d = Read-ChatJson $_.FullName
-            $st.InTarget[$_.Name] = [pscustomobject]@{
-                At = (Get-SessionActivity $d $_); Title = $(if ($d) { $d.title }); Previous = $(if ($d) { $d.previousTitles })
-            }
-        }
-    }
-    $combo.Tag = $state
-    $combo.Add_SelectedIndexChanged({ & $this.Tag.LoadTarget $this.Tag $this.SelectedIndex; & $this.Tag.Refill $this.Tag })
-    & $state.LoadTarget $state $combo.SelectedIndex
-    & $state.Refill $state
-
-    $note           = New-Object System.Windows.Forms.Label
-    $note.Text      = 'The chat stays in this account too. Finish a chat in one account before continuing it in the other, since both continue the same history.'
-    $note.Font      = $fontSmall
-    $note.ForeColor = $muted
-    $note.Location  = New-Object System.Drawing.Point(16, 388)
-    $note.Size      = New-Object System.Drawing.Size(652, 32)
-    $note.Anchor    = 'Left,Right,Bottom'
-    $dlg.Controls.Add($note)
-
-    $ok              = New-Object System.Windows.Forms.Button
-    $ok.Text         = 'Copy chats'
-    $ok.Location     = New-Object System.Drawing.Point(480, 420)
-    $ok.Size         = New-Object System.Drawing.Size(92, 32)
-    $ok.Anchor       = 'Right,Bottom'
-    $ok.DialogResult = 'OK'
-    $dlg.Controls.Add($ok)
-
-    $cancel              = New-Object System.Windows.Forms.Button
-    $cancel.Text         = 'Cancel'
-    $cancel.Location     = New-Object System.Drawing.Point(578, 420)
-    $cancel.Size         = New-Object System.Drawing.Size(90, 32)
-    $cancel.Anchor       = 'Right,Bottom'
-    $cancel.DialogResult = 'Cancel'
-    $dlg.Controls.Add($cancel)
-    $dlg.AcceptButton = $ok
-    $dlg.CancelButton = $cancel
-
-    if ($dlg.ShowDialog($form) -ne 'OK') { return }
-    $picked = @($lv.CheckedItems | ForEach-Object { $_.Tag })
-    if ($picked.Count -eq 0) { return }
-    $target = $targets[$combo.SelectedIndex]
-
-    $store = Get-CodeSessionStore -Target $target
-    if (-not $store) {
-        Show-Message "'$($target.Name)' has not used Claude Code yet, so there is nowhere to put the chats.`n`nOpen it, sign in, visit the Code tab once, then try again." 'Not ready yet' | Out-Null
-        return
-    }
-    # Local patch: no prompt here any more; an open target is offered a restart after the copy.
-    $live = (Get-RunningProfileMap)[$target.Path.TrimEnd('\')]
-
-    $copied = 0; $updated = 0; $renamed = 0; $skipped = 0
-    try {
-        foreach ($s in $picked) {
-            switch (Copy-CodeSession -Session $s -Store $store) { 'copied' { $copied++ } 'updated' { $updated++ } 'renamed' { $renamed++ } default { $skipped++ } }
-        }
-    } catch {
-        Show-Message $_.Exception.Message 'Transfer failed' 'OK' 'Error' | Out-Null
-        return
-    }
-
-    $msg = "Copied $copied chat(s) to '$($target.Name)'."
-    if ($updated) { $msg += " Updated $updated older copy(ies) there." }
-    if ($renamed) { $msg += " Renamed $renamed to match." }
-    if ($skipped) { $msg += " $skipped were already up to date." }
-    $statusLine.Text = $msg
-    $changed = $copied + $updated + $renamed
-    if ($changed -and -not $live) {
-        if ((Show-Message "$msg`n`nOpen '$($target.Name)' now?" 'Chats copied' 'YesNo') -eq 'Yes') { Invoke-LaunchProfile -Target $target }
-    } elseif ($changed) {
-        # Claude reads its chat list only at start-up, so an open target needs a restart.
-        $ask = "$msg`n`n'$($target.Name)' is open and only lists new chats after a restart. Restart it now?`n`nAny Code session still running in '$($target.Name)' will be stopped."
-        if ((Show-Message $ask 'Chats copied' 'YesNo' 'Question') -eq 'Yes') { Restart-ClaudeProfile -Target $target -ProcessId $live }
-    } else {
-        Show-Message $msg 'Chats copied' | Out-Null
-    }
-}
-
 # ---- list interaction
 
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -3057,7 +2763,6 @@ $miLaunch   = Add-MenuItem $menu 'Launch'                 { $btnLaunch.PerformCl
 $miLaunch.Font = $fontBold
 $null       = Add-MenuItem $menu 'Rename...'              { Invoke-RenameProfile } 'F2'
 $null       = Add-MenuItem $menu 'Add shortcuts'          { Invoke-AddShortcuts }
-$null       = Add-MenuItem $menu 'Transfer Code chats...' { $btnTransfer.PerformClick() }
 # >>> harness-ui-menu
 if (Get-Command Show-SwitcherTab -ErrorAction SilentlyContinue) { $null = Add-MenuItem $menu 'Chats and Drive...' { Show-SwitcherTab -Harness claude } }
 # <<< harness-ui-menu
@@ -3080,10 +2785,6 @@ $btnNew.Add_Click({ Invoke-AddAccount })
 $btnRename.Add_Click({ Invoke-RenameProfile })
 $btnShortcut.Add_Click({ Invoke-AddShortcuts })
 $btnDelete.Add_Click({ Invoke-DeleteProfile })
-$btnTransfer.Add_Click({
-    $p = Get-SelectedProfile
-    if ($p) { Show-TransferDialog -Source $p }
-})
 
 $listView.Add_SelectedIndexChanged({ Update-Buttons })
 $listView.Add_DoubleClick({ $btnLaunch.PerformClick() })

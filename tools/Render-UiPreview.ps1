@@ -9,9 +9,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()   # as ClaudeSwitcher.ps1 does: the chat list's project groups need it
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $env:COMPUTERNAME = 'PREVIEW-PC'   # this process only: the pictures must not carry the real machine name
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $Root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $Root "src\$f.ps1") }
 function Get-StorageRootsFromConfig { param($Config) return @{} }   # the Storage tab reads nothing until Scan is pressed
 function Get-SyncMachine { [pscustomobject]@{ Id = 'aaaaaaaa-0000-4000-8000-000000000001'; Name = 'PREVIEW-PC' } }
 function Get-StorageArchiveIndex { param($Target, [switch]$AllMachines) return @([pscustomobject]@{ key = 'claude:c1'; harness = 'claude'; title = 'Fix login redirect'; bytes = 10MB; zipBytes = 2MB; lastActivity = 1; archivedAt = '2026-11-14T10:00:00Z'; machineId = 'm1'; entry = 'claude/2026-11/c1.harchive.zip'; sha256 = ('a' * 64) }) }
@@ -56,9 +57,9 @@ function Get-SyncState { return $script:FakeState }
 $here = $Root
 $chatsClaude = @(
     [pscustomobject]@{ ChatId = 'c1'; Title = 'Fix login redirect'; Cwd = $here; Activity = $t20 },
-    [pscustomobject]@{ ChatId = 'c2'; Title = 'Refactor tray menu'; Cwd = $here; Activity = (& $ms 3 0) },
+    [pscustomobject]@{ ChatId = 'c2'; Title = 'Refactor tray menu'; Cwd = $here; Activity = (& $ms 3 0); SpawnedFrom = 'c1' },
     [pscustomobject]@{ ChatId = 'c3'; Title = 'Notes import'; Cwd = 'Q:\gone\notes'; Activity = (& $ms 60 0) },
-    [pscustomobject]@{ ChatId = 'c4'; Title = 'Draft spec'; Cwd = $here; Activity = (& $ms 70 0) })
+    [pscustomobject]@{ ChatId = 'c4'; Title = 'Draft spec'; Cwd = $here; Activity = (& $ms 70 0); Parent = 'c2' })
 $chatsCodex = @([pscustomobject]@{ ChatId = 'x1'; Title = 'Market research'; Cwd = $here; Activity = (& $ms 30 0) }, [pscustomobject]@{ ChatId = 'x2'; Title = 'Parser bug'; Cwd = $here; Activity = (& $ms 8 0) })
 function New-PreviewHarness($name, $profiles, $chats, $installed) {
     $ad = @{ Detect = { [pscustomobject]@{ Installed = $installed } }.GetNewClosure(); GetProfiles = { $profiles }.GetNewClosure(); Launch = { param($p) }; ListChats = { param($p) $chats }.GetNewClosure() }
@@ -93,7 +94,7 @@ function New-PreviewSwitcherForm {
     & $add $lv 20 72 704 318 'Top,Left,Right,Bottom'
     $st = New-Object System.Windows.Forms.Label; $st.Text = '2 profile(s), 1 running   |   Claude 1.0'; $st.Font = $fontSmall; $st.ForeColor = $muted; $st.AutoSize = $false; & $add $st 21 398 500 18 'Left,Right,Bottom'
     $ck = New-Object System.Windows.Forms.CheckBox; $ck.Text = 'Keep running in the tray'; $ck.Font = $fontSmall; $ck.ForeColor = $muted; $ck.Checked = $true; & $add $ck 544 396 180 22 'Right,Bottom'
-    foreach ($b in @(@('Launch', 20, 116, 'Left,Bottom'), @('Add account', 144, 108, 'Left,Bottom'), @('Rename', 260, 92, 'Left,Bottom'), @('Add shortcuts', 360, 116, 'Left,Bottom'), @('Transfer chats', 484, 116, 'Left,Bottom'), @('Delete', 616, 108, 'Right,Bottom'))) {
+    foreach ($b in @(@('Launch', 20, 116, 'Left,Bottom'), @('Add account', 144, 108, 'Left,Bottom'), @('Rename', 260, 92, 'Left,Bottom'), @('Add shortcuts', 360, 116, 'Left,Bottom'), @('Delete', 616, 108, 'Right,Bottom'))) {
         $bt = New-Object System.Windows.Forms.Button; $bt.Text = $b[0]; $bt.FlatStyle = 'Flat'; $bt.BackColor = [System.Drawing.Color]::White; $bt.ForeColor = $ink
         $bt.FlatAppearance.BorderColor = $border; if ($b[0] -eq 'Launch') { $bt.BackColor = $accent; $bt.ForeColor = [System.Drawing.Color]::White }
         & $add $bt $b[1] 426 $b[2] 34 $b[3]

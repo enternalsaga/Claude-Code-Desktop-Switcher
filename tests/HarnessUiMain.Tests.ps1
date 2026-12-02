@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
 
 # ---- fakes for what ClaudeSwitcher.ps1 and the harness layer give the window --------------------------------------------
 $script:Store = @{}
@@ -113,6 +113,31 @@ Assert (@(Select-ChatListRows -Rows $views -Text '').Count -eq 3) 'empty search 
 Assert (@(Select-ChatListRows -Rows $views -Text 'NOTES').Count -eq 1) 'search by title, any case'
 Assert (@(Select-ChatListRows -Rows $views -Text 'not found').Count -eq 1) 'search by folder column'
 Assert (@(Select-ChatListRows -Rows $views -Text 'zzz').Count -eq 0) 'search with no hit'
+
+# the chat tree: project > parent > children
+$node = { param($id, $cwd, $spawn, $fork) [pscustomobject]@{ Chat = [pscustomobject]@{ ChatId = $id; SpawnedFrom = $spawn; Parent = $fork }; Tooltip = $cwd } }
+$treeRows = @(
+    (& $node 'w1' 'D:\B' 'o' $null), (& $node 'o' 'D:\A' $null $null), (& $node 'x' 'D:\B\' $null $null),
+    (& $node 'w2' 'D:\A' 'o' $null), (& $node 'f' 'D:\A' $null 'w1'), (& $node 'g' 'D:\A' 'gone' $null),
+    (& $node 's' 'C:\d\scratch-workspaces\a\b\1' $null $null), (& $node 'c1' 'D:\C' 'c2' $null), (& $node 'c2' 'D:\C' 'c1' $null))
+$shape = { param($t) (@($t | ForEach-Object { '{0}{1}' -f ('.' * $_.Depth), $_.Row.Chat.ChatId }) -join ',') }
+$t = @(Get-ChatTreeRows -Rows $treeRows)
+Assert ((& $shape $t) -eq 'o,.w1,..f,.w2,g,x,s,c1,.c2') "tree order: children under their parent in list order, the fork under the spawn: $(& $shape $t)"
+Assert ($t[0].Group -eq 'D:\A' -and $t[1].Group -eq 'D:\A' -and $t[5].Group -eq 'D:\B' -and $t[6].Group -eq '') 'a child joins its top chat''s project; a scratch folder is no project'
+Assert ($t[0].HasChildren -and -not $t[2].HasChildren -and -not $t[0].Collapsed) 'parents are marked'
+Assert ((& $shape (Get-ChatTreeRows -Rows $treeRows -Collapsed @{ o = $true })) -eq 'o,g,x,s,c1,.c2') 'a closed parent hides every chat under it'
+Assert ((@(Get-ChatTreeRows -Rows $treeRows -Collapsed @{ o = $true })[0]).Collapsed) 'the closed parent is marked closed'
+Assert ((@(Get-ChatBranchIds -Rows $treeRows -ChatId 'o') | Sort-Object) -join ',' -eq 'f,o,w1,w2') 'a branch is the chat and everything under it'
+Assert ((@(Get-ChatBranchIds -Rows $treeRows -ChatId 'x')) -join ',' -eq 'x') 'a chat without children is a branch of one'
+Assert (@(Get-ChatTreeRows -Rows @()).Count -eq 0) 'no rows, no tree'
+Assert ((& $shape (Get-ChatTreeRows -Rows @((& $node 'me' 'D:\A' 'me' $null), (& $node 'k' 'D:\A' 'me' $null)))) -eq 'me,.k') 'a chat that names itself as parent is a top chat'
+Assert ((& $shape (Get-ChatTreeRows -Rows @((& $node 'a' 'D:\A' 'b' $null), (& $node 'b' 'D:\A' 'a' $null)) -Collapsed @{ a = $true })) -eq 'a') 'a closed chat in a cycle hides the rest of the cycle once'
+Assert ((Get-ChatGroupHeader -Cwd 'D:\Work\proj' -Count 3) -eq 'proj (3)' -and (Get-ChatGroupHeader -Cwd '' -Count 1) -eq 'No folder (1)') 'group headers'
+Assert ((Get-ChatParentId ([pscustomobject]@{ ChatId = 'a'; Parent = 'p' })) -eq 'p' -and (Get-ChatParentId ([pscustomobject]@{ ChatId = 'a' })) -eq '') 'parent id falls back to the fork, then none'
+
+# profile lists as tall as their profiles
+Assert ((Get-ProfileListFitHeight -Count 3 -RowHeight 20 -HeaderHeight 24) -eq (24 + 5 * 20 + 4)) 'profiles plus two empty rows'
+Assert ((Get-ProfileListFitHeight -Count 1 -RowHeight 20 -HeaderHeight 24 -MinRows 5) -eq (24 + 5 * 20 + 4)) 'never fewer than MinRows'
 
 # choose folder
 $fix = Get-ChatFolderFix -Cwd 'D:\Work\proj\sub' -Roots @{ Work = 'D:\Work' }
@@ -384,7 +409,8 @@ $claudePage.Size = New-Object System.Drawing.Size(884, 680); $claudePage.Perform
 Assert ($old[0].Width -eq 884 -and $old[0].Dock -eq 'Top') 'the legacy panel follows the width of the tab'
 Assert ((Get-MarginSnapshot $old[0] $old[0].Width $old[0].Height) -eq $beforeMargins) "anchors and the distances to the anchored edges are unchanged`n$beforeMargins`n$(Get-MarginSnapshot $old[0] $old[0].Width $old[0].Height)"
 Assert ($form.Size.Width -ge 900 -and $form.Size.Height -ge 720 -and $form.MinimumSize.Width -ge 820 -and $form.MinimumSize.Height -ge 620) "form grew: $($form.Size) / min $($form.MinimumSize)"
-Assert ($old[0].Height -eq 481) 'the legacy panel is as tall as the old client area'
+$oldList = @($old[0].Controls | Where-Object { $_ -is [System.Windows.Forms.ListView] })[0]
+Assert ($old[0].Height -lt 481 -and $oldList.Height -eq (Get-ProfileListFit -List $oldList -MinRows 5) -and $old[0].Height -eq 481 - 318 + $oldList.Height) "the legacy panel shrinks to its profiles plus empty rows: panel $($old[0].Height), list $($oldList.Height)"
 Assert ($form.Text -eq 'Profile Switcher') "window title is the shorter one, got '$($form.Text)'"
 Assert ($null -ne (Get-MainState) -and (Get-MainState).Panels.ContainsKey('claude')) 'window state knows the Claude chat panel'
 
