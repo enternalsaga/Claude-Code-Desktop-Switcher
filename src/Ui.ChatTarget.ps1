@@ -193,10 +193,9 @@ function Invoke-ChatMoveWholeProject {
     Invoke-ChatPanelAction -Ctx $Ctx -Name 'Move' -Views $views
 }
 
-# Moves the chats to the profile in the box, one chat at a time. Asks once when there are several. Returns
-# @{ Target; Items = @(@{ Chat; Result = @{ Kind; Text; Prompt } }) }, or $null when nothing was moved (no target, a handoff of
-# several chats, or No).
-function Invoke-ChatMoveToTarget {
+# Asks what a Move needs before it starts: the target in the box, the transfer mode, one question for several chats. Returns
+# the target, or $null when nothing is to be moved (no target, a handoff of several chats, or No).
+function Confirm-ChatMove {
     param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][array]$Chats)
     $t = Get-ChatTargetSelected -Ctx $Ctx
     if (-not $t) { Show-ChatPanelResult -Ctx $Ctx -Result @{ Kind = 'warning'; Text = 'Choose the profile to move to in the To box first.' }; return $null }
@@ -204,17 +203,80 @@ function Invoke-ChatMoveToTarget {
     $block = Get-HarnessMoveBlock -Mode (Get-ChatTargetMode -Ctx $Ctx -Target $t) -Count $Chats.Count
     if ($block) { Show-ChatPanelResult -Ctx $Ctx -Result @{ Kind = 'warning'; Text = $block }; return $null }
     if ($Chats.Count -gt 1 -and (Show-Message ('Move {0} chats to {1}?' -f $Chats.Count, $label) 'Move' 'YesNo' 'Question') -ne 'Yes') { return $null }
-    $items = New-Object System.Collections.Generic.List[object]
-    Use-ChatPanelBusy -Ctx $Ctx -Block {
-        foreach ($c in $Chats) {
-            try {
-                $r = Invoke-HarnessTransfer -Chat $c -SourceHarness $Ctx.Harness.Name -Target $t
-                $kind = $(if ($r.Status -eq 'close-first') { 'warning' } else { 'message' })
-                $items.Add([pscustomobject]@{ Chat = $c; Result = @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $t); Prompt = $r.Prompt } })
-            } catch {
-                $items.Add([pscustomobject]@{ Chat = $c; Result = @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message $_.Exception.Message); Prompt = $null } })
-            }
-        }
-    }
-    return [pscustomobject]@{ Target = $t; Items = $items.ToArray() }
+    return $t
+}
+
+# One chat to the target: @{ Kind; Text; Prompt }. An error is an answer, not an exception, so the rest of the batch still moves.
+function Invoke-ChatMoveOne {
+    param([Parameter(Mandatory)][string]$HarnessName, [Parameter(Mandatory)]$Target, [Parameter(Mandatory)]$Chat)
+    try {
+        $r = Invoke-HarnessTransfer -Chat $Chat -SourceHarness $HarnessName -Target $Target
+        $kind = $(if ($r.Status -eq 'close-first') { 'warning' } else { 'message' })
+        return @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $Target); Prompt = $r.Prompt }
+    } catch { return @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message $_.Exception.Message); Prompt = $null } }
+}
+
+# Moves the chats to the profile in the box, in the background (Claude to Claude is a plain copy, the rest goes through a
+# bundle that can take half a minute a chat). Asks once when there are several. Returns $true when the job was started;
+# the job shows its own result when it ends.
+function Invoke-ChatMoveToTarget {
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][array]$Chats, [int]$Skipped = 0)
+    $t = Confirm-ChatMove -Ctx $Ctx -Chats $Chats
+    if (-not $t) { return $false }
+    Start-ChatMoveJob -Ctx $Ctx -Chats $Chats -Target $t -Skipped $Skipped
+    return $true
+}
+
+# ---- Move in the background ---------------------------------------------------------------------------------------------
+# Like Push: a runspace of its own (Start-StorageJob) that registers its harnesses, and a timer that shows "Moving i of N".
+
+function Get-ChatMoveJobScript {
+    return @'
+param($A, $Progress, $Cancel)
+Register-Harnesses
+foreach ($c in @($A.Chats)) {
+    $Progress['Current'] = [string]$c.Title
+    @{ Title = [string]$c.Title; Result = (Invoke-ChatMoveOne -HarnessName $A.HarnessName -Target $A.Target -Chat $c) }
+    $Progress['Done'] = [int]$Progress['Done'] + 1
+}
+'@
+}
+
+function Get-ChatMoveProgressText {
+    param([Parameter(Mandatory)]$Progress)
+    $n = [Math]::Min([int]$Progress['Done'] + 1, [int]$Progress['Total'])
+    return ('Moving {0} of {1}: {2}...' -f $n, $Progress['Total'], $Progress['Current'])
+}
+
+function Start-ChatMoveJob {
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][array]$Chats, [Parameter(Mandatory)]$Target, [int]$Skipped = 0)
+    $job = Start-StorageJob -Script (Get-ChatMoveJobScript) -Arguments @{ HarnessName = $Ctx.Harness.Name; Target = $Target; Chats = $Chats } -Total $Chats.Count
+    $job.Progress['Current'] = [string]$Chats[0].Title
+    $Ctx.Busy = $true; Update-ChatButtons -Ctx $Ctx
+    $Ctx.Status.Text = Get-ChatMoveProgressText -Progress $job.Progress
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = 400
+    $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Skipped = $Skipped; Target = $Target }
+    $timer.Add_Tick({
+        if (-not $state.Job.Progress['Finished']) { $state.Ctx.Status.Text = Get-ChatMoveProgressText -Progress $state.Job.Progress; return }
+        $state.Timer.Stop(); $state.Timer.Dispose()
+        [void](Complete-ChatMoveJob -Ctx $state.Ctx -Job $state.Job -Target $state.Target -Skipped $state.Skipped)
+    }.GetNewClosure())
+    $timer.Start()
+}
+
+# The end of a move: frees the runspace, unlocks the buttons, forgets what was read of the target, reads this profile again,
+# shows the result.
+function Complete-ChatMoveJob {
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Job, [Parameter(Mandatory)]$Target, [int]$Skipped = 0)
+    $p = $Job.Progress
+    Close-StorageScan -Scan $Job
+    $Ctx.Busy = $false
+    Clear-MainChatCache -Harness $Target.Harness -Profile $Target
+    $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message ([string]$p['Error'])) } }
+             else { Get-ChatBatchResult -Verb 'Moved' -Results @($p['Result']) -Skipped $Skipped -SkipReason 'their chat file is missing' })
+    try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Move: reading the chats again failed: $($_.Exception.Message)" }
+    (Get-MainState).DriveStale = $true
+    Show-ChatPanelResult -Ctx $Ctx -Result $res
+    return $res
 }

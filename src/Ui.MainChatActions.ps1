@@ -123,11 +123,8 @@ function Invoke-ChatPanelAction {
         switch ($Name) {
             'Move' {
                 if (-not $fits.Count) { return }
-                $r = Invoke-ChatMoveToTarget -Ctx $Ctx -Chats @($fits | ForEach-Object { $_.Chat })
-                if ($r) {
-                    Clear-MainChatCache -Harness $r.Target.Harness -Profile $r.Target; $reload = $true
-                    $res = Get-ChatBatchResult -Verb 'Moved' -Results @($r.Items | ForEach-Object { @{ Title = [string]$_.Chat.Title; Result = $_.Result } }) -Skipped $skipped -SkipReason 'their chat file is missing'
-                }
+                [void](Invoke-ChatMoveToTarget -Ctx $Ctx -Chats @($fits | ForEach-Object { $_.Chat }) -Skipped $skipped)
+                return   # the job shows its own result when it ends
             }
             'Push' {
                 if (-not (Test-SyncReady)) { [void](Show-SyncSetupWizard); return }

@@ -429,23 +429,30 @@ function Show-Message { param($Text, $Title, $Buttons, $Icon) $script:Asked += $
 function Invoke-HarnessTransfer { param($Chat, $SourceHarness, $Target, $BundleDir) if ($Chat.ChatId -eq 'z') { throw 'disk full' }; $script:Moved += ('{0}>{1}/{2}' -f $Chat.ChatId, $Target.Harness, $Target.Id); [pscustomobject]@{ Status = 'copied'; Prompt = $null } }
 function Get-HarnessTransferMessage { param($Result, $Target) "Copied into $($Target.Name)." }
 function Get-SyncErrorMessage { param($Message) $Message }
+# Move starts a background job; here the job is replaced by the same work done in turn on this thread (the real job has its own test below)
+function Start-ChatMoveJob {
+    param($Ctx, $Chats, $Target, $Skipped)
+    $script:JobTarget = $Target; $script:JobSkipped = $Skipped
+    $script:MoveItems = @($Chats | ForEach-Object { @{ Title = [string]$_.Title; Result = (Invoke-ChatMoveOne -HarnessName $Ctx.Harness.Name -Target $Target -Chat $_) } })
+    Show-ChatPanelResult -Ctx $Ctx -Result (Get-ChatBatchResult -Verb 'Moved' -Results $script:MoveItems -Skipped $Skipped -SkipReason 'their chat file is missing')
+}
 $ctx.TargetBox.SelectedIndex = 0
 $mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)
-Assert (($script:Moved -join ',') -eq 'a>claude/Work2,b>claude/Work2' -and $mv.Target.Id -eq 'Work2' -and $mv.Items.Count -eq 2) "Move sends every chat to the box's target: $($script:Moved -join ',')"
+Assert (($script:Moved -join ',') -eq 'a>claude/Work2,b>claude/Work2' -and $mv -eq $true -and $script:JobTarget.Id -eq 'Work2' -and $script:MoveItems.Count -eq 2) "Move sends every chat to the box's target: $($script:Moved -join ',')"
 Assert ($script:Asked.Count -eq 1 -and $script:Asked[0] -eq 'Move 2 chats to Claude / Work2?') "several chats ask once: $($script:Asked -join '|')"
 $script:Moved = @(); $script:Asked = @()
 $mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1)
 Assert ($script:Asked.Count -eq 0 -and $script:Moved.Count -eq 1) 'one chat moves without a question'
 $script:Moved = @(); $script:Answer = 'No'
-Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -and $script:Moved.Count -eq 0) 'No leaves everything as it is'
+Assert ((Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -eq $false -and $script:Moved.Count -eq 0) 'No leaves everything as it is'
 $script:Answer = 'Yes'
 $mv = Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c3)
-Assert ($mv.Items[0].Result.Kind -eq 'message' -and $mv.Items[1].Result.Kind -eq 'error' -and $mv.Items[1].Result.Text -like '*disk full*') 'a failed chat is kept in its item, the others still move'
+Assert ($script:MoveItems[0].Result.Kind -eq 'message' -and $script:MoveItems[1].Result.Kind -eq 'error' -and $script:MoveItems[1].Result.Text -like '*disk full*') 'a failed chat is kept in its item, the others still move'
 $script:FakeTargets = @($script:FakeTargets + [pscustomobject]@{ Harness = 'antigravity'; Id = 'Default'; Name = 'Default' })
 Update-ChatTargetChoices -Ctx $ctx -Force
 $ctx.TargetBox.SelectedIndex = 2
 $script:Moved = @(); $script:Asked = @()
-Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -and $script:Moved.Count -eq 0 -and $ctx.Status.Text -like '*one chat at a time*') 'a handoff of several chats is refused with the reason'
+Assert ((Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1, $c2)) -eq $false -and $script:Moved.Count -eq 0 -and $ctx.Status.Text -like '*one chat at a time*') 'a handoff of several chats is refused with the reason'
 $ctx.TargetBox.SelectedIndex = 0
 $ctx.List.Items | Where-Object { $_.Text -eq 'Same' } | ForEach-Object { $_.Selected = $true }
 Invoke-ChatPanelAction -Ctx $ctx -Name 'Move'
@@ -469,7 +476,7 @@ Update-ChatTargetChoices -Ctx $ctx -Force
 $ctx.List.Items | Where-Object { $_.Text -eq 'Same' } | ForEach-Object { $_.Selected = $true }
 Update-ChatButtons -Ctx $ctx
 Assert (-not $ctx.Buttons.Move.Enabled -and $null -eq (Get-ChatTargetSelected -Ctx $ctx) -and $ctx.TargetTip.GetToolTip($ctx.Buttons.Move) -like 'No other profile*') 'no other profile: Move is off and says why'
-Assert ($null -eq (Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1)) -and $ctx.Status.Text -like '*To box*') 'Move with no target asks for one'
+Assert ((Invoke-ChatMoveToTarget -Ctx $ctx -Chats @($c1)) -eq $false -and $ctx.Status.Text -like '*To box*') 'Move with no target asks for one'
 $ctx.List.SelectedItems.Clear()
 $script:FakeTargets = @([pscustomobject]@{ Harness = 'claude'; Id = 'Default'; Name = 'Default' }, [pscustomobject]@{ Harness = 'claude'; Id = 'Work2'; Name = 'Work2' }, [pscustomobject]@{ Harness = 'codex'; Id = 'Default'; Name = 'Default' })
 Update-ChatTargetChoices -Ctx $ctx -Force
@@ -485,7 +492,7 @@ $ctx.TargetCheckedAt = [Environment]::TickCount
 Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'older') 'stale check: within a second nothing is looked at'
 $ctx.TargetCheckedAt = 0
 Assert ((Get-ChatTargetCellText -Ctx $ctx -Chat $lc) -eq 'newer') 'stale check: the target file changed, so the column is read again'
-Remove-Item Function:\Get-CodeSessionStore, Function:\Invoke-HarnessTransfer, Function:\Get-HarnessTransferMessage, Function:\Get-SyncErrorMessage, Function:\Show-Message; Remove-Item -LiteralPath $tdir2 -Recurse -Force
+Remove-Item Function:\Start-ChatMoveJob, Function:\Get-CodeSessionStore, Function:\Invoke-HarnessTransfer, Function:\Get-HarnessTransferMessage, Function:\Get-SyncErrorMessage, Function:\Show-Message; Remove-Item -LiteralPath $tdir2 -Recurse -Force
 $script:Harnesses[0].Adapter.Remove('ImportNative'); $script:Harnesses = $savedHarnesses
 
 # Push runs on a runspace of its own, so the window keeps drawing; the job registers its own harnesses first
@@ -511,6 +518,25 @@ Assert (-not $ctx.Busy -and $ctx.Status.Text -eq $done.Text -and $ctx.List.Items
 Assert ($job.Runspace.RunspaceStateInfo.State -in 'Closed', 'Closing', 'Broken' -or $job.Runspace.RunspaceAvailability -eq 'None') "the job runspace is freed: $($job.Runspace.RunspaceStateInfo.State)"
 Remove-Item Function:\Register-Harnesses
 Set-Item -Path Function:\Invoke-ChatPush -Value $realPush
+
+# Move runs the same way: its own runspace, its own harnesses, one result per chat, the target cache cleared at the end
+$realMoveOne = ${function:Invoke-ChatMoveOne}
+function Register-Harnesses { $script:Harnesses = @([pscustomobject]@{ Name = 'claude'; Runspace = [runspace]::DefaultRunspace.InstanceId }) }
+function Invoke-ChatMoveOne { param($HarnessName, $Target, $Chat) if ($Chat.Title -eq 'Bad') { return @{ Kind = 'error'; Text = 'disk full' } }; @{ Kind = 'message'; Text = ('{0}|{1}|{2}|{3}' -f $Chat.Title, $Target.Id, $HarnessName, [runspace]::DefaultRunspace.InstanceId) } }
+$moveTarget = [pscustomobject]@{ Harness = 'claude'; Id = 'Work2'; Name = 'Work2' }
+$job = Start-StorageJob -Script (Get-ChatMoveJobScript) -Arguments @{ HarnessName = 'claude'; Target = $moveTarget; Chats = $pushChats } -Total 3
+$sw = [Diagnostics.Stopwatch]::StartNew(); while (-not $job.Progress['Finished'] -and $sw.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 50 }
+Assert ($job.Progress['Finished'] -and -not $job.Progress['Error'] -and $job.Progress['Done'] -eq 3) "move job finished without error: $($job.Progress['Error'])"
+$mr = @($job.Progress['Result'])
+$parts = ([string]$mr[0].Result.Text).Split('|')
+Assert ($mr.Count -eq 3 -and $parts[0] -eq 'One' -and $parts[1] -eq 'Work2' -and $parts[2] -eq 'claude' -and $parts[3] -ne [string]$uiRunspace) 'the move ran every chat on another runspace than the window'
+Assert ((Get-ChatMoveProgressText -Progress @{ Done = 1; Total = 3; Current = 'Two' }) -eq 'Moving 2 of 3: Two...' -and (Get-ChatMoveProgressText -Progress @{ Done = 3; Total = 3; Current = 'Bad' }) -eq 'Moving 3 of 3: Bad...') 'progress line'
+$ctx.Busy = $true
+$done = Complete-ChatMoveJob -Ctx $ctx -Job $job -Target $moveTarget -Skipped 1
+Assert ($done.Kind -eq 'warning' -and $done.Text -like 'Moved 2 of 4 chat(s). 1 skipped*"Bad": disk full*') "the end of the move sums it up: $($done.Text)"
+Assert (-not $ctx.Busy -and $ctx.Status.Text -eq $done.Text -and $ctx.List.Items.Count -eq 3) 'the move unlocked the buttons, showed the result and read the chats again'
+Remove-Item Function:\Register-Harnesses
+Set-Item -Path Function:\Invoke-ChatMoveOne -Value $realMoveOne
 $gm = @($ctx.List.ContextMenuStrip.Items | Where-Object { $_.Text -eq 'Move whole project' })
 Assert ($gm.Count -eq 1) 'the right-click menu has Move whole project'
 $ctx.List.SelectedItems.Clear()
