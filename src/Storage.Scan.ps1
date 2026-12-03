@@ -441,11 +441,14 @@ function Stop-StorageScan {
 }
 
 # The process ids a job started for itself (Progress.ChildPids, a list the job writes, e.g. a claude or codex CLI) are killed
-# with their children: taskkill /T /F. Never throws.
+# with their children: taskkill /T /F. Never throws. taskkill is started, not waited for: it took about 1.3 s on a machine
+# whose process listing is slow, and Stop must return at once.
 function Stop-StorageChildProcesses {
     param($Progress)
     try {
-        foreach ($id in @($Progress['ChildPids'])) { if ($id) { try { & taskkill.exe /PID ([int]$id) /T /F 2>&1 | Out-Null } catch { } } }
+        foreach ($id in @($Progress['ChildPids'])) {
+            if ($id) { try { Start-Process -FilePath 'taskkill.exe' -ArgumentList '/PID', ([int]$id), '/T', '/F' -WindowStyle Hidden } catch { } }
+        }
     } catch { }
 }
 
