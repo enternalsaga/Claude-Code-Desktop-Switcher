@@ -114,7 +114,9 @@ function Invoke-HarnessTransfer {
     if ($mode -eq 'native' -and $SourceHarness -eq 'claude' -and $Target.Harness -eq 'claude' -and $Chat.Session -and $Chat.Session.File) {
         # Claude to Claude on this machine: the profiles share ~\.claude\projects, so the transcript is already in place and
         # only the chat json needs copying. Same call Import-ClaudeNative ends with, without the bundle, zip and extract.
-        $status = Copy-CodeSession -Session $Chat.Session -Store (Get-CodeSessionStore -Target $Target)
+        $store = Get-CodeSessionStore -Target $Target
+        if (-not $store) { throw ("Could not find {0}'s chat folder" -f $Target.Name) }
+        $status = Copy-CodeSession -Session $Chat.Session -Store $store
         return [pscustomobject]@{ Mode = $mode; Status = $(if ($status -is [string] -and $status) { $status } else { 'copied' }); Bundle = $null; Manifest = $null; ThreadId = $null; Path = $null; Prompt = $null; Root = $null; CwdMissing = $false }
     }
     $exp = Export-HarnessChatBundle -Chat $Chat -SourceHarness $SourceHarness -BundleDir $BundleDir

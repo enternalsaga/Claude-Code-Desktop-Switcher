@@ -243,7 +243,7 @@ function Show-StorageConfirm {
 
 # ---- the background runner (U1-7: every action runs here, with a progress bar and Stop) ---------------------------------------------------
 
-function Get-StorageJobVariableNames { return '^(Sync|Storage|Switcher|ProfileRoot|SettingsPath|LogPath|DefaultName|DefaultProfilePath|ProfileDirPrefix|Codex|Agy|Harness)' }
+function Get-StorageJobVariableNames { return '^(Sync|Storage|Switcher|ProfileRoot|SettingsPath|LogPath|DefaultName|DefaultProfilePath|ProfileDirPrefix|Codex|Agy|Harness|ClaudeApp)' }
 
 # A runspace that has every function the program defines (the ones that come from a script file) and the script-scope values the
 # sync and storage code needs. The job gets its own copies of the functions, so it never touches the UI thread.

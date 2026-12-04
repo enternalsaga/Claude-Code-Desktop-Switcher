@@ -189,6 +189,35 @@ $job = Start-StorageJob -Script 'param($A, $Progress, $Cancel) while (-not $Canc
 $t0 = Get-Date; Stop-StorageScan -Scan $job
 Assert ($job.Progress['Finished'] -and $job.Progress['Cancelled'] -and ((Get-Date) - $t0).TotalSeconds -lt 3) 'Stop ends a running job within a few seconds'
 Close-StorageScan -Scan $job
+# A job resolves a Claude profile's chat folder like the window does: $script:ClaudeApp (Store app layout) reaches the runspace.
+# Get-CodeSessionRoot and Get-CodeSessionStore come from a temp file so that, like the program's own functions, they carry a file.
+$swSrc = Join-Path $root 'ClaudeSwitcher.ps1'
+$fnText = (Import-TestFunctions -Files @($swSrc) -Names @('Get-CodeSessionRoot', 'Get-CodeSessionStore')).ToString()
+$fnFile = Join-Path ([IO.Path]::GetTempPath()) ('job-store-fn-' + [guid]::NewGuid().ToString('N') + '.ps1')
+[IO.File]::WriteAllText($fnFile, $fnText); . $fnFile
+$fx = Join-Path ([IO.Path]::GetTempPath()) ('job-store-' + [guid]::NewGuid().ToString('N'))
+$oldLocal = $env:LOCALAPPDATA; $oldApp = $script:ClaudeApp
+try {
+    $env:LOCALAPPDATA = Join-Path $fx 'Local'
+    $pkg = Join-Path $env:LOCALAPPDATA 'Packages\Claude_test'
+    $script:ClaudeApp = [pscustomobject]@{ Kind = 'Msix'; DefaultProfilePath = (Join-Path $pkg 'LocalCache\Roaming\Claude') }
+    $defStore = Join-Path $env:LOCALAPPDATA 'Claude-Data\Claude_test\claude-code-sessions\acct\org'
+    $redStore = Join-Path $pkg 'LocalCache\Local\ClaudeProfiles\Second\claude-code-sessions\acct2\org2'
+    New-Item -ItemType Directory -Path $defStore, $redStore -Force | Out-Null
+    $pDef = [pscustomobject]@{ Path = $script:ClaudeApp.DefaultProfilePath; IsDefault = $true }
+    $pSec = [pscustomobject]@{ Path = (Join-Path $env:LOCALAPPDATA 'ClaudeProfiles\Second'); IsDefault = $false }
+    $want = @{ Def = (Get-CodeSessionStore -Target $pDef).FullName; Sec = (Get-CodeSessionStore -Target $pSec).FullName }
+    Assert ($want.Def -eq $defStore -and $want.Sec -eq $redStore) 'the window finds the Store app layout of both profiles'
+    $job = Start-StorageJob -Script 'param($A, $Progress, $Cancel) @{ Def = (Get-CodeSessionStore -Target $A.Def).FullName; Sec = (Get-CodeSessionStore -Target $A.Sec).FullName }' -Arguments @{ Def = $pDef; Sec = $pSec }
+    $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not $job.Progress['Finished'] -and $sw.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 50 }
+    $jr = $job.Progress['Result']
+    Assert (-not $job.Progress['Error'] -and $jr.Def -eq $want.Def -and $jr.Sec -eq $want.Sec) "a job resolves the same chat folders as the window: $($job.Progress['Error']) / $($jr.Def) / $($jr.Sec)"
+    Close-StorageScan -Scan $job
+} finally {
+    $env:LOCALAPPDATA = $oldLocal; $script:ClaudeApp = $oldApp
+    Remove-Item Function:\Get-CodeSessionRoot, Function:\Get-CodeSessionStore -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $fnFile -Force -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $fx -Recurse -Force -ErrorAction SilentlyContinue
+}
 foreach ($act in 'Archive', 'Delete', 'Restore', 'Trim', 'Summarize') {
     $txt = Get-StorageJobScript -Action $act; $e = $null
     [void][Management.Automation.Language.Parser]::ParseInput($txt, [ref]$null, [ref]$e)
