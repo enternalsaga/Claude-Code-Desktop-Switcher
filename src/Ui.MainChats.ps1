@@ -247,6 +247,9 @@ function New-HarnessChatPanel {
     $load = New-MainButton -Text 'Load chats' -X 0 -Width 140; $load.Size = New-Object System.Drawing.Size(140, 36); $load.BackColor = $s.Accent; $load.ForeColor = [System.Drawing.Color]::White
     $list.Controls.Add($load)
     $panel.Controls.Add($list)
+    $progress = New-Object System.Windows.Forms.ProgressBar   # shown only while Move or Push runs in the background
+    $progress.Dock = 'Bottom'; $progress.Height = 8; $progress.Style = 'Continuous'; $progress.Visible = $false
+    $panel.Controls.Add($progress)
     $status = New-Object System.Windows.Forms.Label
     $status.Dock = 'Bottom'; $status.Height = 24; $status.ForeColor = $s.Muted; $status.Padding = New-Object System.Windows.Forms.Padding(8, 4, 0, 0)
     $panel.Controls.Add($status)
@@ -275,7 +278,7 @@ function New-HarnessChatPanel {
     Set-MainRightEdge -Control $refresh -Margin 12; Set-MainRightEdge -Control $search -Margin 100
     $panel.Controls.Add($head)
 
-    $ctx = @{ Harness = $Harness; GetProfile = $GetProfile; Panel = $panel; List = $list; Search = $search; Status = $status; Title = $title; Buttons = $buttons; ButtonBar = $bar; Refresh = $refresh
+    $ctx = @{ Harness = $Harness; GetProfile = $GetProfile; Panel = $panel; List = $list; Search = $search; Status = $status; Progress = $progress; Title = $title; Buttons = $buttons; ButtonBar = $bar; Refresh = $refresh
               LoadButton = $load; ShowBox = $showBox; View = $view; Profile = $null; Views = @(); Busy = $false; Collapsed = @{}; Tree = @{} }
     Add-ChatTargetControls -Ctx $ctx
     Add-ChatSelectionHandlers -Ctx $ctx   # the picked ids, kept by the list's selection events, Ctrl+A and Esc

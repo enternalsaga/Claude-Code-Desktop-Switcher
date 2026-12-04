@@ -2629,13 +2629,15 @@ function Invoke-LaunchProfile {
         if ($how -eq 'started') { Add-IdentityWatch -Target $Target }
         # The refresh timer flips the row to Running once the window is up.
         $statusLine.Text = $(if ($how -eq 'focused') { "Switched to '$($Target.Name)'." } else { "Starting '$($Target.Name)'..." })
+        return $true
     } catch {
         Show-Message $_.Exception.Message 'Could not launch' 'OK' 'Error' | Out-Null
+        return $false
     }
 }
 
 # Local patch: quit one profile's Claude (its whole process tree) and start it again.
-# Closing the window is not enough, since Claude keeps running in the tray.
+# Closing the window is not enough, since Claude keeps running in the tray. Returns $true only when it quit and started again.
 function Restart-ClaudeProfile {
     param([Parameter(Mandatory)]$Target, [Parameter(Mandatory)][int]$ProcessId)
     $statusLine.Text = "Restarting '$($Target.Name)'..."
@@ -2646,9 +2648,9 @@ function Restart-ClaudeProfile {
     }
     if ((Get-RunningProfileMap)[$Target.Path.TrimEnd('\')]) {
         Show-Message "'$($Target.Name)' did not quit. Quit it from its tray icon, then open it again." 'Could not restart' 'OK' 'Warning' | Out-Null
-        return
+        return $false
     }
-    Invoke-LaunchProfile -Target $Target
+    return [bool](Invoke-LaunchProfile -Target $Target)
 }
 
 $script:IdentityWatches = New-Object System.Collections.Generic.List[object]

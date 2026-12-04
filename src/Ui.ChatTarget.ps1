@@ -212,7 +212,7 @@ function Invoke-ChatMoveOne {
     try {
         $r = Invoke-HarnessTransfer -Chat $Chat -SourceHarness $HarnessName -Target $Target
         $kind = $(if ($r.Status -eq 'close-first') { 'warning' } else { 'message' })
-        return @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $Target); Prompt = $r.Prompt }
+        return @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $Target); Prompt = $r.Prompt; Restart = (Test-ChatPullNeedsRestart -Profile $Target -Status ([string]$r.Status)) }
     } catch { return @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message $_.Exception.Message); Prompt = $null } }
 }
 
@@ -242,6 +242,20 @@ foreach ($c in @($A.Chats)) {
 '@
 }
 
+# The bar under the list while a Move or Push job runs: Maximum is the chat count, Value the chats done. Hidden when it ends.
+function Set-ChatJobProgress {
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Progress)
+    if (-not $Ctx.Progress) { return }
+    $Ctx.Progress.Maximum = [Math]::Max(1, [int]$Progress['Total'])
+    $Ctx.Progress.Value = [Math]::Min($Ctx.Progress.Maximum, [Math]::Max(0, [int]$Progress['Done']))
+    $Ctx.Progress.Visible = $true
+}
+
+function Hide-ChatJobProgress {
+    param([Parameter(Mandatory)]$Ctx)
+    if ($Ctx.Progress) { $Ctx.Progress.Visible = $false }
+}
+
 function Get-ChatMoveProgressText {
     param([Parameter(Mandatory)]$Progress)
     $n = [Math]::Min([int]$Progress['Done'] + 1, [int]$Progress['Total'])
@@ -253,14 +267,14 @@ function Start-ChatMoveJob {
     $job = Start-StorageJob -Script (Get-ChatMoveJobScript) -Arguments @{ HarnessName = $Ctx.Harness.Name; Target = $Target; Chats = $Chats } -Total $Chats.Count
     $job.Progress['Current'] = [string]$Chats[0].Title
     $Ctx.Busy = $true; Update-ChatButtons -Ctx $Ctx
-    $Ctx.Status.Text = Get-ChatMoveProgressText -Progress $job.Progress
+    $Ctx.Status.Text = Get-ChatMoveProgressText -Progress $job.Progress; Set-ChatJobProgress -Ctx $Ctx -Progress $job.Progress
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 400
-    $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Skipped = $Skipped; Target = $Target }
+    $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Skipped = $Skipped; Target = $Target; ChatIds = @($Chats | ForEach-Object { [string]$_.ChatId }) }
     $timer.Add_Tick({
-        if (-not $state.Job.Progress['Finished']) { $state.Ctx.Status.Text = Get-ChatMoveProgressText -Progress $state.Job.Progress; return }
+        if (-not $state.Job.Progress['Finished']) { $state.Ctx.Status.Text = Get-ChatMoveProgressText -Progress $state.Job.Progress; Set-ChatJobProgress -Ctx $state.Ctx -Progress $state.Job.Progress; return }
         $state.Timer.Stop(); $state.Timer.Dispose()
-        [void](Complete-ChatMoveJob -Ctx $state.Ctx -Job $state.Job -Target $state.Target -Skipped $state.Skipped)
+        [void](Complete-ChatMoveJob -Ctx $state.Ctx -Job $state.Job -Target $state.Target -Skipped $state.Skipped -ChatIds $state.ChatIds)
     }.GetNewClosure())
     $timer.Start()
 }
@@ -268,15 +282,23 @@ function Start-ChatMoveJob {
 # The end of a move: frees the runspace, unlocks the buttons, forgets what was read of the target, reads this profile again,
 # shows the result.
 function Complete-ChatMoveJob {
-    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Job, [Parameter(Mandatory)]$Target, [int]$Skipped = 0)
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Job, [Parameter(Mandatory)]$Target, [int]$Skipped = 0, [string[]]$ChatIds = @())
     $p = $Job.Progress
-    Close-StorageScan -Scan $Job
-    $Ctx.Busy = $false
-    Clear-MainChatCache -Harness $Target.Harness -Profile $Target
-    $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message ([string]$p['Error'])) } }
-             else { Get-ChatBatchResult -Verb 'Moved' -Results @($p['Result']) -Skipped $Skipped -SkipReason 'their chat file is missing' })
-    try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Move: reading the chats again failed: $($_.Exception.Message)" }
-    (Get-MainState).DriveStale = $true
-    Show-ChatPanelResult -Ctx $Ctx -Result $res
+    $Ctx.Busy = $false; Hide-ChatJobProgress -Ctx $Ctx   # first: whatever fails below, the buttons are free again
+    $res = $null
+    # Runs in a timer tick: an error here must not reach WinForms' "Unhandled exception" box.
+    try {
+        Close-StorageScan -Scan $Job
+        Clear-MainChatCache -Harness $Target.Harness -Profile $Target
+        $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message ([string]$p['Error'])) } }
+                 else { Get-ChatBatchResult -Verb 'Moved' -Results @($p['Result']) -Skipped $Skipped -SkipReason 'their chat file is missing' })
+        try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Move: reading the chats again failed: $($_.Exception.Message)" }
+        (Get-MainState).DriveStale = $true
+        Show-ChatPanelResult -Ctx $Ctx -Result $res
+        Request-ChatPullRestart -Profile $Target -Result $res -Verb 'moved' -Ctx $Ctx -ExcludeIds $ChatIds
+    } catch {
+        Write-HarnessLog "Move: finishing failed: $($_.Exception.Message)"
+        $Ctx.Status.Text = 'The move ended, but finishing it failed: ' + $_.Exception.Message
+    }
     return $res
 }

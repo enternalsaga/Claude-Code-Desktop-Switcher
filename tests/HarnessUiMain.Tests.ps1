@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.MainDrive', 'Storage.Scan', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
 
 # ---- fakes for what ClaudeSwitcher.ps1 and the harness layer give the window --------------------------------------------
 $script:Store = @{}
@@ -50,18 +50,21 @@ $script:Running = @{}; $script:Answer = 'Yes'; $script:Asked = @(); $script:Rest
 function Get-RunningProfileMap { return $script:Running }
 function Show-Message { param($Text, $Title, $Buttons, $Icon) $script:Asked += $Text; return $script:Answer }
 function Restart-ClaudeProfile { param($Target, $ProcessId) $script:Restarted += "$($Target.Id)|$ProcessId" }
+function Get-ClaudeWorkingSessions { param($Profile) return @() }
+function Save-InterruptedSessions { param($Profile, $Sessions) }
+function Show-InterruptedNotice { param($Profile) }
 $pulled = @{ Kind = 'message'; Text = 'Copied into Claude / DL1.'; Restart = $true }
 Request-ChatPullRestart -Profile $claudeP -Result $pulled
 Assert ($script:Asked.Count -eq 0) 'a closed profile is not asked about'
 $script:Running = @{ 'C:\p\Account 2' = 42 }
 Request-ChatPullRestart -Profile $claudeP -Result $pulled
-Assert ($script:Asked.Count -eq 1 -and $script:Asked[0] -like '*Restart it now?*' -and ($script:Restarted -join ',') -eq 'Account 2|42') "an open profile is restarted on Yes: $($script:Restarted -join ',')"
+Assert ($script:Asked.Count -eq 1 -and $script:Asked[0] -like '*Restart now?*' -and ($script:Restarted -join ',') -eq 'Account 2|42') "an open profile is restarted on Yes: $($script:Restarted -join ',')"
 $script:Answer = 'No'
 Request-ChatPullRestart -Profile $claudeP -Result $pulled
 Assert ($script:Restarted.Count -eq 1) 'No leaves it running'
 Request-ChatPullRestart -Profile $claudeP -Result @{ Kind = 'message'; Text = 'same'; Restart = $false }
 Assert ($script:Asked.Count -eq 2) 'no question when nothing changed'
-Remove-Item Function:\Get-RunningProfileMap, Function:\Show-Message, Function:\Restart-ClaudeProfile
+Remove-Item Function:\Get-RunningProfileMap, Function:\Show-Message, Function:\Restart-ClaudeProfile, Function:\Get-ClaudeWorkingSessions, Function:\Save-InterruptedSessions, Function:\Show-InterruptedNotice
 Assert ((Get-DriveTabText -Badge $true) -eq "Drive $bullet") 'tab text with dot'
 
 Assert ((Get-MainLastTab) -eq 'claude') 'default tab'
@@ -531,12 +534,29 @@ $mr = @($job.Progress['Result'])
 $parts = ([string]$mr[0].Result.Text).Split('|')
 Assert ($mr.Count -eq 3 -and $parts[0] -eq 'One' -and $parts[1] -eq 'Work2' -and $parts[2] -eq 'claude' -and $parts[3] -ne [string]$uiRunspace) 'the move ran every chat on another runspace than the window'
 Assert ((Get-ChatMoveProgressText -Progress @{ Done = 1; Total = 3; Current = 'Two' }) -eq 'Moving 2 of 3: Two...' -and (Get-ChatMoveProgressText -Progress @{ Done = 3; Total = 3; Current = 'Bad' }) -eq 'Moving 3 of 3: Bad...') 'progress line'
+Assert ($ctx.Progress -and -not $ctx.Progress.Visible) 'the progress bar is hidden while no job runs'
+Set-ChatJobProgress -Ctx $ctx -Progress @{ Done = 1; Total = 3 }
+Assert ($ctx.Progress.Visible -and $ctx.Progress.Maximum -eq 3 -and $ctx.Progress.Value -eq 1) 'the bar shows chats done of the total while a job runs'
+Set-ChatJobProgress -Ctx $ctx -Progress @{ Done = 9; Total = 3 }
+Assert ($ctx.Progress.Value -eq 3) 'the bar never goes past the total'
 $ctx.Busy = $true
 $done = Complete-ChatMoveJob -Ctx $ctx -Job $job -Target $moveTarget -Skipped 1
+Assert (-not $ctx.Progress.Visible) 'the bar is hidden when the move ends'
 Assert ($done.Kind -eq 'warning' -and $done.Text -like 'Moved 2 of 4 chat(s). 1 skipped*"Bad": disk full*') "the end of the move sums it up: $($done.Text)"
 Assert (-not $ctx.Busy -and $ctx.Status.Text -eq $done.Text -and $ctx.List.Items.Count -eq 3) 'the move unlocked the buttons, showed the result and read the chats again'
 Remove-Item Function:\Register-Harnesses
 Set-Item -Path Function:\Invoke-ChatMoveOne -Value $realMoveOne
+# the end of a job runs in a timer tick: whatever fails in it, the buttons are free again and no exception reaches WinForms
+$realClose = ${function:Close-StorageScan}
+function Close-StorageScan { param($Scan) throw 'close failed' }
+$fakeJob = [pscustomobject]@{ Progress = [hashtable]::Synchronized(@{ Result = @(); Error = $null }) }
+$ctx.Busy = $true; $ctx.Progress.Visible = $true
+$threw = $false; try { [void](Complete-ChatMoveJob -Ctx $ctx -Job $fakeJob -Target $moveTarget) } catch { $threw = $true }
+Assert (-not $threw -and -not $ctx.Busy -and -not $ctx.Progress.Visible -and $ctx.Status.Text -like '*finishing it failed*close failed*') "a failure finishing a move is caught, shown in the status line, and the buttons are free: $($ctx.Status.Text)"
+$ctx.Busy = $true; $ctx.Progress.Visible = $true
+$threw = $false; try { [void](Complete-ChatPushJob -Ctx $ctx -Job $fakeJob) } catch { $threw = $true }
+Assert (-not $threw -and -not $ctx.Busy -and -not $ctx.Progress.Visible -and $ctx.Status.Text -like '*finishing it failed*close failed*') 'the same for a push'
+Set-Item -Path Function:\Close-StorageScan -Value $realClose
 $gm = @($ctx.List.ContextMenuStrip.Items | Where-Object { $_.Text -eq 'Move whole project' })
 Assert ($gm.Count -eq 1) 'the right-click menu has Move whole project'
 $ctx.List.SelectedItems.Clear()

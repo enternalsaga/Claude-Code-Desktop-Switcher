@@ -48,16 +48,6 @@ function Test-ChatPullNeedsRestart {
     return ([string]$Profile.Harness -eq 'claude' -and $Status -in 'copied', 'updated', 'renamed')
 }
 
-# After a pull: when the Claude profile that got the chat is open, offer to restart it (as the old Copy did).
-function Request-ChatPullRestart {
-    param([Parameter(Mandatory)]$Profile, $Result)
-    if (-not ($Result -and $Result.Restart) -or -not $Profile.Path) { return }
-    $live = (Get-RunningProfileMap)[([string]$Profile.Path).TrimEnd('\')]
-    if (-not $live) { return }
-    $ask = "$($Result.Text)`n`n'$($Profile.Name)' is open and only lists new chats after a restart. Restart it now?`n`nAny Code session still running in '$($Profile.Name)' will be stopped."
-    if ((Show-Message $ask 'Chat pulled' 'YesNo' 'Question') -eq 'Yes') { Restart-ClaudeProfile -Target $Profile -ProcessId $live }
-}
-
 # ---- several chats at once ----------------------------------------------------------------------------------------------
 
 # Get-ChatPanelActions for one row of the list.
@@ -96,7 +86,8 @@ function Get-ChatBatchResult {
     if ($prompts.Count -gt 1) { $parts += 'Only the last opening prompt is on the clipboard.' }
     $errors = @($failed | Where-Object { $_.Result.Kind -eq 'error' }).Count
     $kind = $(if ($items.Count -and -not $done -and $errors) { 'error' } elseif ($failed.Count -or $Skipped) { 'warning' } else { 'message' })
-    return @{ Kind = $kind; Text = ($parts -join ' '); Prompt = $(if ($prompts.Count) { $prompts[-1] } else { $null }); Restart = [bool]@($items | Where-Object { $_.Result.Restart }).Count }
+    $restarts = @($items | Where-Object { $_.Result.Restart }).Count
+    return @{ Kind = $kind; Text = ($parts -join ' '); Prompt = $(if ($prompts.Count) { $prompts[-1] } else { $null }); Restart = [bool]$restarts; RestartCount = $restarts }
 }
 
 # ---- the click handler ---------------------------------------------------------------------------------------------------
@@ -144,7 +135,7 @@ function Invoke-ChatPanelAction {
         # Only this profile and the catalog are read again; the Drive tab is told it is out of date.
         if ($reload) { Use-ChatPanelBusy -Ctx $Ctx -Block { Update-ChatPanel -Ctx $Ctx -Load }; (Get-MainState).DriveStale = $true }
         if ($res) { Show-ChatPanelResult -Ctx $Ctx -Result $res }
-        if ($Name -eq 'Pull') { Request-ChatPullRestart -Profile $profile -Result $res }
+        if ($Name -eq 'Pull') { Request-ChatPullRestart -Profile $profile -Result $res -Ctx $Ctx -ExcludeIds @($fits | ForEach-Object { [string]$_.Chat.ChatId }) }
     } catch { Show-ChatPanelResult -Ctx $Ctx -Result @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message $_.Exception.Message) } }
 }
 
@@ -180,12 +171,12 @@ function Start-ChatPushJob {
     $job = Start-StorageJob -Script (Get-ChatPushJobScript) -Arguments @{ HarnessName = $Ctx.Harness.Name; Profile = $Profile; Chats = $Chats } -Total $Chats.Count
     $job.Progress['Current'] = [string]$Chats[0].Title
     $Ctx.Busy = $true; Update-ChatButtons -Ctx $Ctx
-    $Ctx.Status.Text = Get-ChatPushProgressText -Progress $job.Progress
+    $Ctx.Status.Text = Get-ChatPushProgressText -Progress $job.Progress; Set-ChatJobProgress -Ctx $Ctx -Progress $job.Progress
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 400
     $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Skipped = $Skipped }
     $timer.Add_Tick({
-        if (-not $state.Job.Progress['Finished']) { $state.Ctx.Status.Text = Get-ChatPushProgressText -Progress $state.Job.Progress; return }
+        if (-not $state.Job.Progress['Finished']) { $state.Ctx.Status.Text = Get-ChatPushProgressText -Progress $state.Job.Progress; Set-ChatJobProgress -Ctx $state.Ctx -Progress $state.Job.Progress; return }
         $state.Timer.Stop(); $state.Timer.Dispose()
         Complete-ChatPushJob -Ctx $state.Ctx -Job $state.Job -Skipped $state.Skipped
     }.GetNewClosure())
@@ -196,13 +187,20 @@ function Start-ChatPushJob {
 function Complete-ChatPushJob {
     param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Job, [int]$Skipped = 0)
     $p = $Job.Progress
-    Close-StorageScan -Scan $Job
-    $Ctx.Busy = $false
-    $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message ([string]$p['Error'])) } }
-             else { Get-ChatBatchResult -Verb 'Pushed' -Results @($p['Result']) -Skipped $Skipped -SkipReason 'their chat file is missing' })
-    try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Push: reading the chats again failed: $($_.Exception.Message)" }
-    (Get-MainState).DriveStale = $true
-    Show-ChatPanelResult -Ctx $Ctx -Result $res
+    $Ctx.Busy = $false; Hide-ChatJobProgress -Ctx $Ctx   # first: whatever fails below, the buttons are free again
+    $res = $null
+    # Runs in a timer tick: an error here must not reach WinForms' "Unhandled exception" box.
+    try {
+        Close-StorageScan -Scan $Job
+        $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message ([string]$p['Error'])) } }
+                 else { Get-ChatBatchResult -Verb 'Pushed' -Results @($p['Result']) -Skipped $Skipped -SkipReason 'their chat file is missing' })
+        try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Push: reading the chats again failed: $($_.Exception.Message)" }
+        (Get-MainState).DriveStale = $true
+        Show-ChatPanelResult -Ctx $Ctx -Result $res
+    } catch {
+        Write-HarnessLog "Push: finishing failed: $($_.Exception.Message)"
+        $Ctx.Status.Text = 'The push ended, but finishing it failed: ' + $_.Exception.Message
+    }
     return $res
 }
 

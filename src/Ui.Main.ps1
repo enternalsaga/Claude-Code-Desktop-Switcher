@@ -348,6 +348,13 @@ function Convert-SwitcherToTabs {
         if (Get-Command Start-MirrorService -ErrorAction SilentlyContinue) {
             try { Start-MirrorService -Form $Form } catch { Write-HarnessLog "Main window: live mirror failed: $($_.Exception.Message)" }
         }
+        # A restart the switcher did while the window was closed: its notice about interrupted sessions is shown once, after the window is up.
+        if (Get-Command Show-PendingInterruptedNotices -ErrorAction SilentlyContinue) {
+            $once = New-Object System.Windows.Forms.Timer
+            $once.Interval = 2000
+            $once.Add_Tick({ $once.Stop(); $once.Dispose(); try { Show-PendingInterruptedNotices } catch { Write-HarnessLog "Interrupted notice failed: $($_.Exception.Message)" } }.GetNewClosure())
+            $once.Start()
+        }
     } catch {
         try { Write-HarnessLog "Tabbed main window failed, the old window stays: $($_.Exception.Message)" } catch { }
         try { Restore-SwitcherForm -Form $Form -Snapshot $snap } catch { }
