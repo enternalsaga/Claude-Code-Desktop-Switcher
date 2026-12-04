@@ -115,6 +115,7 @@ trap {
         New-Item -ItemType Directory -Force -Path (Split-Path $script:LogPath -Parent) | Out-Null
         Add-Content -LiteralPath $script:LogPath -Value $detail
     } catch { }
+    if ($script:ApxnSplash) { try { Write-ApxnSplash ('fail ' + $_.Exception.Message) } catch { } }
     # -Launch never loads WinForms, but a shortcut-launched failure with no message box
     # looks exactly like nothing happening, so load it just to report the error.
     try { Add-Type -AssemblyName System.Windows.Forms } catch { }
@@ -290,6 +291,10 @@ function Update-ClaudeInstall {
     $script:DefaultProfilePath = $script:ClaudeApp.DefaultProfilePath
 }
 
+# The Apxn start card (src\Ui.ApxnSplash.ps1), started before the slow steps. The one-file build has no src folder here, so it starts after the src block.
+if ($PSScriptRoot -and (Test-Path -LiteralPath "$PSScriptRoot\src\Ui.ApxnSplash.ps1")) { try { . "$PSScriptRoot\src\Ui.ApxnSplash.ps1" } catch { } }
+if ((Get-Command Start-ApxnSplash -ErrorAction SilentlyContinue) -and (Test-ApxnSplashGuiStart -Bound $PSBoundParameters)) { $null = Start-ApxnSplash; if ($script:ApxnSplash) { Write-ApxnSplash 'step Finding Claude' } }
+
 Update-ClaudeInstall -AllowCache:([bool]$Launch -or [bool]$HandleLink -or [bool]$OpenLink)
 if ($ClaudePath) { Set-Setting 'ClaudePath' $script:ClaudeApp.Exe }
 
@@ -297,6 +302,8 @@ if ($ClaudePath) { Set-Setting 'ClaudePath' $script:ClaudeApp.Exe }
 if ($PSScriptRoot -and (Test-Path -LiteralPath "$PSScriptRoot\src")) { foreach ($harnessFile in (Get-ChildItem -LiteralPath "$PSScriptRoot\src" -Filter '*.ps1')) {
     try { . $harnessFile.FullName } catch { try { Add-Content -LiteralPath $script:LogPath -Value ("[{0}] Skipped src\{1}: {2}" -f (Get-Date -Format 's'), $harnessFile.Name, $_.Exception.Message) } catch { } } } }
 # <<< harness-src
+if (-not $script:ApxnSplash -and (Get-Command Start-ApxnSplash -ErrorAction SilentlyContinue) -and (Test-ApxnSplashGuiStart -Bound $PSBoundParameters)) { $null = Start-ApxnSplash }
+if ($script:ApxnSplash) { Write-ApxnSplash 'step Loading the switcher' }
 # >>> harness-register
 if (Get-Command Register-Harnesses -ErrorAction SilentlyContinue) { try { Register-Harnesses } catch { try { Add-Content -LiteralPath $script:LogPath -Value ("[{0}] Register-Harnesses failed: {1}" -f (Get-Date -Format 's'), $_.Exception.Message) } catch { } } }
 # <<< harness-register
@@ -2478,6 +2485,8 @@ if (-not $instanceIsNew) {
         [Native.WinApi]::AllowSetForegroundWindow(-1) | Out-Null
         $script:ShowSignal.Set() | Out-Null
     }
+    # Another switcher is already up: the card has nothing to wait for. The exe reads the file every 400 ms.
+    if ($script:ApxnSplash) { Write-ApxnSplash 'ready'; Start-Sleep -Milliseconds 800; Stop-ApxnSplash }
     return
 }
 
@@ -2507,12 +2516,14 @@ $fontBold  = New-Object System.Drawing.Font('Segoe UI Semibold', 9.5)
 $fontTitle = New-Object System.Drawing.Font('Segoe UI Semibold', 14)
 $fontSmall = New-Object System.Drawing.Font('Segoe UI', 8.5)
 
+if ($script:ApxnSplash) { Write-ApxnSplash 'step Reading the profiles' }
 $defaultProfile = Resolve-ClaudeProfile -Name $script:DefaultName -SkipStatus
 $null           = Get-ProfileIconPath -Target $defaultProfile
 $appIcon        = [System.Drawing.Icon]::FromHandle((New-BadgedBitmap -Size 32).GetHicon())
 # Own taskbar identity (so the button is not powershell.exe's), and the icon Apxn Companion chose when it started us (src\Ui.AppIcon.ps1).
 if (Get-Command Set-AppProcessIdentity -ErrorAction SilentlyContinue) { Set-AppProcessIdentity; $appIcon = Resolve-AppIcon -Default $appIcon }
 
+if ($script:ApxnSplash) { Write-ApxnSplash 'step Building the window' }
 $form                 = New-Object System.Windows.Forms.Form
 $form.Text            = 'Claude Profile Switcher'
 $form.Size            = New-Object System.Drawing.Size(760, 520)
@@ -3082,7 +3093,10 @@ if (Get-Command Convert-SwitcherToTabs -ErrorAction SilentlyContinue) { Convert-
 # <<< harness-ui-main
 $script:ExitRequested = $false
 $notify.Visible = $true
+if ($script:ApxnSplash) { Write-ApxnSplash 'step Listing the accounts and chats' }
 Update-List -Force
+# The card fades when the window is on screen; in the tray there is no window, so when the start is done.
+if ($script:ApxnSplash) { if ($Tray) { Write-ApxnSplash 'ready' } else { $form.Add_Shown({ Write-ApxnSplash 'ready' }) } }
 if (-not $Tray) { Show-Switcher }
 if ($script:DebugConsole) {
     # Debug only: an error in a click handler is printed with its PowerShell position and stack, which the WinForms
@@ -3106,4 +3120,5 @@ try {
     $notify.Visible = $false
     $notify.Dispose()
     try { $script:InstanceMutex.ReleaseMutex() } catch { }
+    if ($script:ApxnSplash) { Stop-ApxnSplash }
 }
