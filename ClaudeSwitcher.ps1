@@ -2510,6 +2510,8 @@ $fontSmall = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $defaultProfile = Resolve-ClaudeProfile -Name $script:DefaultName -SkipStatus
 $null           = Get-ProfileIconPath -Target $defaultProfile
 $appIcon        = [System.Drawing.Icon]::FromHandle((New-BadgedBitmap -Size 32).GetHicon())
+# Own taskbar identity (so the button is not powershell.exe's), and the icon Apxn Companion chose when it started us (src\Ui.AppIcon.ps1).
+if (Get-Command Set-AppProcessIdentity -ErrorAction SilentlyContinue) { Set-AppProcessIdentity; $appIcon = Resolve-AppIcon -Default $appIcon }
 
 $form                 = New-Object System.Windows.Forms.Form
 $form.Text            = 'Claude Profile Switcher'
@@ -2520,6 +2522,7 @@ $form.BackColor       = $bg
 $form.Font            = $fontUI
 $form.KeyPreview      = $true
 $form.Icon            = $appIcon
+if (Get-Command Set-AppWindowIdentity -ErrorAction SilentlyContinue) { $selfPath = $PSCommandPath; $form.Add_HandleCreated({ Set-AppWindowIdentity -Form $form -ScriptPath $selfPath }.GetNewClosure()) }
 
 $title           = New-Object System.Windows.Forms.Label
 $title.Text      = 'Claude accounts'
