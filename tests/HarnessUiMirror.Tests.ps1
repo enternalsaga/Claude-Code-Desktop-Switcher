@@ -309,6 +309,13 @@ try {
         Start-MirrorService -Form $rstForm -Dir $rstDir
         $rstText = Get-MirrorChatStatusText -Harness 'claude' -Chat ([pscustomobject]@{ ChatId = 'c-rst' })
         Assert ($rstText -ceq 'Synced to Codex 14:10') "expected 'Synced to Codex 14:10' after restart, got '$rstText'"
+        # the pins are looked up through an index that follows the pins array (a list row asks for every chat, every 500 ms)
+        $svcIdx = Get-MirrorServiceState; $keptPins = $svcIdx.Pins
+        $svcIdx.Pins = @()
+        Assert ((Get-MirrorChatStatusText -Harness 'claude' -Chat ([pscustomobject]@{ ChatId = 'c-rst' })) -ceq '') 'pins replaced by none: the index follows'
+        Assert ((Get-MirrorChatStatusText -Harness 'CLAUDE' -Chat ([pscustomobject]@{ ChatId = 'C-RST' })) -ceq '') 'no pins, any case: empty'
+        $svcIdx.Pins = $keptPins
+        Assert ((Get-MirrorChatStatusText -Harness 'CLAUDE' -Chat ([pscustomobject]@{ ChatId = 'C-RST' })) -ceq 'Synced to Codex 14:10') 'the pins back: found again, the key is not case sensitive'
     } finally {
         Stop-MirrorService
         $rstForm.Dispose()

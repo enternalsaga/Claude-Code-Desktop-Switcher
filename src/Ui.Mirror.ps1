@@ -165,7 +165,15 @@ function Get-MirrorRuntime {
 function Get-MirrorChatStatusText {
     param([Parameter(Mandatory)][string]$Harness, [Parameter(Mandatory)]$Chat)
     $svc = Get-MirrorServiceState; $id = [string](Get-MirrorField $Chat 'ChatId' ''); if (-not $id) { return '' }
-    $k = Get-MirrorKey -Harness $Harness -Id $id; $pin = $svc.Pins | Where-Object { (Get-MirrorKey $_.harness $_.id) -eq $k } | Select-Object -First 1
+    # The pins are keyed once per pins array: this runs for every row of a chat list, every redraw and every 500 ms (a list of 500
+    # chats spent ~0.9 s of the window's thread per pass looking each pin up with Where-Object).
+    $idx = $svc['PinIndex']
+    if (-not $idx -or -not [object]::ReferenceEquals($idx.For, $svc.Pins)) {
+        $map = @{}
+        foreach ($p in @($svc.Pins)) { $pk = Get-MirrorKey $p.harness $p.id; if (-not $map.ContainsKey($pk)) { $map[$pk] = $p } }
+        $idx = @{ For = $svc.Pins; Map = $map }; $svc['PinIndex'] = $idx
+    }
+    $k = ('{0}:{1}' -f $Harness, $id).ToLowerInvariant(); $pin = $idx.Map[$k]   # the key Get-MirrorKey makes, without a call per row
     if (-not $pin) { return '' }
     $rt = Get-MirrorRuntime -Svc $svc -Key $k
     $pSt = [string](Get-MirrorField $pin 'codexSyncStatus' ''); $pAt = Get-MirrorField $pin 'codexSyncAt'; $pErr = [string](Get-MirrorField $pin 'codexSyncError' '')
@@ -325,6 +333,10 @@ function Stop-MirrorService {
 
 function Update-MirrorPanelColumns {
     if (-not (Get-Command Get-MainState -ErrorAction SilentlyContinue)) { return }
+    # Without pins every Mirror cell is empty. One pass clears what a removed pin left; after that the 500 ms tick has nothing to do
+    # (it went through every row of every list, ~0.9 s a pass at 500 chats).
+    $svc = Get-MirrorServiceState
+    if (-not @($svc.Pins).Count) { if ($svc['ColumnsBlank']) { return }; $svc['ColumnsBlank'] = $true } else { $svc['ColumnsBlank'] = $false }
     foreach ($panel in @((Get-MainState).Panels.Values)) {
         if (-not $panel -or -not $panel.List -or $panel.List.IsDisposed) { continue }
         foreach ($it in $panel.List.Items) { if ($it.Tag -and $it.SubItems.Count -ge 6) { $txt = Get-MirrorChatStatusText -Harness $panel.Harness.Name -Chat $it.Tag.Chat; if ($it.SubItems[5].Text -cne $txt) { $it.SubItems[5].Text = $txt } } }

@@ -217,7 +217,7 @@ Assert ($left.Count -eq 2 -and -not ($left | Where-Object { $_.Harness -eq 'clau
 Assert (@(Get-HarnessMoveTargets -Chat ([pscustomobject]@{ ChatId = 'a' }) -SourceHarness 'claude' -Targets $mt).Count -eq 3) 'a chat without profile keeps every target'
 
 # the "To" box next to Move: its texts, its first choice and the "In target" status of a chat
-. (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Test-TitleNeedsSync', 'Get-SessionActivity', 'Read-ChatJson'))
+. (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Test-TitleNeedsSync', 'Get-SessionActivity', 'Read-ChatJson', 'Read-ChatHead'))
 $script:Harnesses = @((New-FakeHarness 'claude' $true @()), (New-FakeHarness 'codex' $true @()))
 Assert ((Get-ChatTargetLabel -Target $mt[1]) -eq 'Claude / Work2' -and (Get-ChatTargetLabel -Target $mt[2]) -eq 'Codex / Default') 'target text: <Harness> / <Profile>'
 Assert ((Get-ChatTargetKey -Target $mt[1]) -eq 'claude|Work2') 'target key: harness|id'
@@ -336,6 +336,14 @@ Assert ($ctx.Panel -is [System.Windows.Forms.Control]) 'chat panel is a control'
 Update-ChatPanel -Ctx $ctx -Load
 $items = @($ctx.List.Items)
 Assert ($items.Count -eq 3) "three chats listed, got $($items.Count)"
+Assert ($ctx.List.Groups.Count -eq 2 -and @($ctx.List.Groups | Where-Object { -not $_.Header }).Count -eq 0 -and $items[0].Group -and $items[2].Group) 'the project groups are made with their headers, and the rows sit in them'
+# the rows are built once per load: a redraw (search, sort, branch, tab) reuses them, a Load or a new Drive read builds them again
+$rowsBefore = $ctx.Views
+Update-ChatPanel -Ctx $ctx
+Assert ([object]::ReferenceEquals($rowsBefore, $ctx.Views) -and $ctx.List.Items.Count -eq 3) 'a redraw reuses the rows'
+Update-ChatPanel -Ctx $ctx -Load
+Assert (-not [object]::ReferenceEquals($rowsBefore, $ctx.Views) -and $ctx.Views.Count -eq 3) 'Load builds the rows again'
+$items = @($ctx.List.Items)
 $byTitle = @{}; foreach ($i in $items) { $byTitle[$i.Text] = $i }
 Assert (@($ctx.List.Columns | ForEach-Object { $_.Text }) -join '|' -eq ('Title|Folder|Last active ' + [char]0x25BC + '|Drive|In target|Mirror')) 'columns, newest first by default'
 Assert ($byTitle['Same'].SubItems[3].Text -like 'On Drive*' -and $byTitle['Same'].ImageKey -eq 'ok') "Same: $($byTitle['Same'].SubItems[3].Text)"

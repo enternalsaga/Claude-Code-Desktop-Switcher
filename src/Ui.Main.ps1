@@ -348,13 +348,16 @@ function Convert-SwitcherToTabs {
         if (Get-Command Start-MirrorService -ErrorAction SilentlyContinue) {
             try { Start-MirrorService -Form $Form } catch { Write-HarnessLog "Main window: live mirror failed: $($_.Exception.Message)" }
         }
-        # A restart the switcher did while the window was closed: its notice about interrupted sessions is shown once, after the window is up.
-        if (Get-Command Show-PendingInterruptedNotices -ErrorAction SilentlyContinue) {
-            $once = New-Object System.Windows.Forms.Timer
-            $once.Interval = 2000
-            $once.Add_Tick({ $once.Stop(); $once.Dispose(); try { Show-PendingInterruptedNotices } catch { Write-HarnessLog "Interrupted notice failed: $($_.Exception.Message)" } }.GetNewClosure())
-            $once.Start()
-        }
+        # Once, 2 s after the window is up: the chat folders are read in the background (so the first Load is quick), and a restart
+        # the switcher did while the window was closed shows its notice about interrupted sessions.
+        $once = New-Object System.Windows.Forms.Timer
+        $once.Interval = 2000
+        $once.Add_Tick({
+            $once.Stop(); $once.Dispose()
+            if (Get-Command Start-ChatListWarmup -ErrorAction SilentlyContinue) { try { Start-ChatListWarmup -Ctx (Get-MainState).Panels['claude'] } catch { Write-HarnessLog "Chat list warm-up failed: $($_.Exception.Message)" } }
+            if (Get-Command Show-PendingInterruptedNotices -ErrorAction SilentlyContinue) { try { Show-PendingInterruptedNotices } catch { Write-HarnessLog "Interrupted notice failed: $($_.Exception.Message)" } }
+        }.GetNewClosure())
+        $once.Start()
     } catch {
         try { Write-HarnessLog "Tabbed main window failed, the old window stays: $($_.Exception.Message)" } catch { }
         try { Restore-SwitcherForm -Form $Form -Snapshot $snap } catch { }

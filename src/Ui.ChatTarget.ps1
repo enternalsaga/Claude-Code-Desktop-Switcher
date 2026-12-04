@@ -55,7 +55,7 @@ function Read-ChatTargetIndex {
         $files = @(Get-ChildItem -LiteralPath $store.FullName -File -Filter 'local_*.json' -ErrorAction SilentlyContinue)
         if ($Stamp) { $Stamp.Value = Get-ChatTargetStampOf -Files $files }
         foreach ($f in $files) {
-            $d = Read-ChatJson $f.FullName
+            $d = Read-ChatHead $f
             $index[$f.BaseName] = [pscustomobject]@{ At = (Get-SessionActivity $d $f); Title = $(if ($d) { [string]$d.title }); Previous = $(if ($d) { $d.previousTitles }) }
         }
     } catch { }
@@ -301,4 +301,23 @@ function Complete-ChatMoveJob {
         $Ctx.Status.Text = 'The move ended, but finishing it failed: ' + $_.Exception.Message
     }
     return $res
+}
+
+# Reads the chat folders of the panel's profile and of the profile in the To box in a runspace of its own, once, right after
+# the window is up. Read-ChatHead remembers what it read for the whole process, so the first Load and the first "In target"
+# column find the records already parsed instead of reading hundreds of MB on the window's thread.
+function Start-ChatListWarmup {
+    param([Parameter(Mandatory)]$Ctx)
+    $profiles = @($Ctx.Profile, (Get-ChatTargetSelected -Ctx $Ctx)) | Where-Object { $_ -and [string]$_.Harness -eq 'claude' }
+    if (-not $profiles) { return }
+    $job = Start-StorageJob -Script "param(`$A, `$Progress, `$Cancel)`nforeach (`$p in @(`$A.Profiles)) { if (`$Cancel['Cancel']) { break }; [void](Get-CodeSessions -Source `$p) }" -Arguments @{ Profiles = @($profiles) }
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = 500
+    $done = @{ Closed = $false }
+    $finish = { if ($done.Closed) { return }; $done.Closed = $true; try { $timer.Stop(); $timer.Dispose() } catch { }; try { Close-StorageScan -Scan $job } catch { } }.GetNewClosure()
+    $timer.Add_Tick({ if ($job.Progress['Finished']) { & $finish } }.GetNewClosure())
+    $timer.Start()
+    # the window closes while it still reads: stop the timer and the runspace with it
+    $form = $(if ($Ctx.Panel) { $Ctx.Panel.FindForm() })
+    if ($form) { $form.Add_FormClosed({ & $finish }.GetNewClosure()) }
 }

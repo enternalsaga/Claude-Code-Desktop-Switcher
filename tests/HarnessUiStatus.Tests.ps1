@@ -87,6 +87,19 @@ try {
     $s = Get-HarnessChatSyncStatus -Chat (New-Chat 'c1' 1 $gone) -Harness 'claude' -Catalog $null -State @{}
     Assert ($s.Sync -eq 'NoSync' -and $s.CwdMissing -eq $true) 'the folder flag is independent of the sync state'
 
+    # a whole list: the catalog is keyed once and every folder is tested once, with the answers the one-chat form gives
+    $dupA = New-Row 'claude:c1' 'first' 'PC-A'; $dupB = New-Row 'claude:c1' 'second' 'PC-B'
+    $cix = Get-ChatCatalogIndex -Catalog @($dupA, (New-Row 'claude:c2' 'b2' 'PC-C'), $dupB)
+    Assert ($cix.Count -eq 2 -and $cix['CLAUDE:C1'].bundleId -eq 'first') 'the catalog index keeps the first row of a key, whatever the case'
+    Assert ((Get-ChatCatalogIndex -Catalog $null).Count -eq 0) 'no catalog: an empty index'
+    $cwds = @{}
+    foreach ($case in @(@('c1', 5000, $here), @('c2', 5000, $gone), @('c9', 5000, $null), @('c1', 7, $gone))) {
+        $one = Get-HarnessChatSyncStatus -Chat (New-Chat $case[0] $case[1] $case[2]) -Harness 'claude' -Catalog @($dupA, $dupB) -State (New-State 'claude:c1' 'first' 5000)
+        $many = Get-HarnessChatSyncStatus -Chat (New-Chat $case[0] $case[1] $case[2]) -Harness 'claude' -Catalog @($dupA, $dupB) -State (New-State 'claude:c1' 'first' 5000) -CatalogIndex (Get-ChatCatalogIndex -Catalog @($dupA, $dupB)) -CwdCache $cwds
+        Assert ($one.Sync -eq $many.Sync -and $one.CwdMissing -eq $many.CwdMissing -and $one.Row.bundleId -eq $many.Row.bundleId) "the list form answers like the one-chat form: $($case[0]) $($one.Sync)/$($many.Sync)"
+    }
+    Assert ($cwds.Count -eq 2 -and $cwds[[string]$here] -eq $false -and $cwds[[string]$gone] -eq $true) 'each folder was tested once and remembered'
+
     # ---------------------------------------------------------------- V1b: rows in the Drive tab
     $lookupNone = { param($row) $null }
     Assert ((Get-SyncCatalogRowStatus -Row $row -State @{} -LocalChatLookup $lookupNone) -eq 'NotHere') 'no local chat: NotHere'

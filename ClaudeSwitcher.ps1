@@ -1429,8 +1429,7 @@ function Get-CodeSessions {
             $org = $_
             # Local patch: skip broken junctions left by Claude's data move instead of aborting the list.
             Get-ChildItem -LiteralPath $org.FullName -File -Filter 'local_*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-                $data = $null
-                try { $data = Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+                $data = Read-ChatHead $_
                 $folder = Get-FirstValue $data 'cwd', 'workingDirectory', 'projectPath', 'folder', 'path'
                 $entry = [pscustomobject]@{
                     File    = $_
@@ -1475,14 +1474,160 @@ function Get-SessionActivity {
 
 function Get-SessionActivityAt {
     param([Parameter(Mandatory)][string]$Path)
-    $data = $null
-    try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
-    return Get-SessionActivity $data (Get-Item -LiteralPath $Path)
+    $file = Get-Item -LiteralPath $Path
+    return Get-SessionActivity (Read-ChatHead $file) $file
 }
 
 function Read-ChatJson {
     param([Parameter(Mandatory)][string]$Path)
     try { return Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $null }
+}
+
+# The top-level scalar fields of a chat record (title, cwd, lastActivityAt, turnOpenAt, ...), previousTitles as strings and
+# spawnedFrom's own scalars, without parsing the rest. A record is ~400 KB, mostly nested MCP configuration, and ConvertFrom-Json
+# takes 25-110 ms on one of them: a store of 500 chats froze the window for 12-19 s. This scans the bytes in ~1 ms, and remembers
+# the answer per file (length + write time), so a list read again only parses the records that changed. $null for text that is
+# not a JSON object. Shared by every runspace of the process; callers only read what it returns.
+function Read-ChatHead {
+    param([Parameter(Mandatory)][IO.FileInfo]$File)
+    if (-not ('ChatHeadReader' -as [type])) {
+        # two runspaces can get here together: the loser's Add-Type fails, and the type is there all the same
+        try { Add-Type -ReferencedAssemblies 'System.Management.Automation' -TypeDefinition @'
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Management.Automation;
+using System.Text;
+public static class ChatHeadReader {
+  class Entry { public long Length; public long Ticks; public PSObject Head; }
+  static readonly ConcurrentDictionary<string, Entry> Cache = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+  public static PSObject Read(string path, long length, long ticks) {
+    Entry e;
+    if (Cache.TryGetValue(path, out e) && e.Length == length && e.Ticks == ticks) return e.Head;
+    // the stamp is taken from the file itself right before the read and again after it: a record Claude rewrites meanwhile is not cached
+    long len0, ticks0; byte[] b;
+    try {
+      FileInfo fi = new FileInfo(path); len0 = fi.Length; ticks0 = fi.LastWriteTimeUtc.Ticks;
+      // Claude Desktop keeps its record open for writing: share with it
+      using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+        b = new byte[fs.Length]; int got = 0;
+        while (got < b.Length) { int n = fs.Read(b, got, b.Length - got); if (n <= 0) break; got += n; }
+        if (got < b.Length) Array.Resize(ref b, got);
+      }
+    } catch { return null; }
+    int i = 0;
+    PSObject head = null;
+    try { head = ParseObject(b, ref i, true); } catch { head = null; }
+    if (head != null) {
+      try { FileInfo f2 = new FileInfo(path); if (f2.Length == len0 && f2.LastWriteTimeUtc.Ticks == ticks0) Cache[path] = new Entry { Length = len0, Ticks = ticks0, Head = head }; } catch { }
+    }
+    return head;
+  }
+  public static int Count { get { return Cache.Count; } }
+  static void Ws(byte[] b, ref int i) { while (i < b.Length && (b[i] == 32 || b[i] == 9 || b[i] == 10 || b[i] == 13)) i++; }
+  static PSObject ParseObject(byte[] b, ref int i, bool top) {
+    if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF && i == 0) i = 3;
+    Ws(b, ref i);
+    if (i >= b.Length || b[i] != '{') return null;
+    i++;
+    PSObject o = new PSObject();
+    Ws(b, ref i);
+    if (i < b.Length && b[i] == '}') { i++; return o; }
+    while (true) {
+      Ws(b, ref i);
+      string key = ReadString(b, ref i);
+      Ws(b, ref i);
+      if (i >= b.Length || b[i] != ':') throw new FormatException();
+      i++;
+      Ws(b, ref i);
+      if (i >= b.Length) throw new FormatException();
+      byte c = b[i];
+      object val = null; bool keep = true;
+      if (c == '"') val = ReadString(b, ref i);
+      else if (c == '{') {
+        if (top && key == "spawnedFrom") val = ParseObject(b, ref i, false); else { Skip(b, ref i); keep = false; }
+      } else if (c == '[') {
+        if (top && key == "previousTitles") val = ReadStrings(b, ref i); else { Skip(b, ref i); keep = false; }
+      } else if (c == 't') { Expect(b, ref i, "true"); val = true; }
+      else if (c == 'f') { Expect(b, ref i, "false"); val = false; }
+      else if (c == 'n') { Expect(b, ref i, "null"); val = null; }
+      else val = ReadNumber(b, ref i);
+      if (keep) { o.Properties.Remove(key); o.Properties.Add(new PSNoteProperty(key, val)); }
+      Ws(b, ref i);
+      if (i >= b.Length) throw new FormatException();
+      if (b[i] == ',') { i++; continue; }
+      if (b[i] == '}') { i++; return o; }
+      throw new FormatException();
+    }
+  }
+  static void Expect(byte[] b, ref int i, string word) {
+    for (int k = 0; k < word.Length; k++) { if (i + k >= b.Length || b[i + k] != word[k]) throw new FormatException(); }
+    i += word.Length;
+  }
+  static object ReadNumber(byte[] b, ref int i) {
+    int s = i;
+    while (i < b.Length && ((b[i] >= '0' && b[i] <= '9') || b[i] == '-' || b[i] == '+' || b[i] == '.' || b[i] == 'e' || b[i] == 'E')) i++;
+    if (i == s) throw new FormatException();
+    return double.Parse(Encoding.ASCII.GetString(b, s, i - s), System.Globalization.CultureInfo.InvariantCulture);
+  }
+  static object[] ReadStrings(byte[] b, ref int i) {
+    List<object> list = new List<object>();
+    i++; Ws(b, ref i);
+    if (i < b.Length && b[i] == ']') { i++; return list.ToArray(); }
+    while (true) {
+      Ws(b, ref i);
+      if (i < b.Length && b[i] == '"') list.Add(ReadString(b, ref i)); else Skip(b, ref i);
+      Ws(b, ref i);
+      if (i >= b.Length) throw new FormatException();
+      if (b[i] == ',') { i++; continue; }
+      if (b[i] == ']') { i++; return list.ToArray(); }
+      throw new FormatException();
+    }
+  }
+  // Skips one value of any kind; strings are walked byte by byte (a multi-byte UTF-8 char never holds a quote or a backslash).
+  static void Skip(byte[] b, ref int i) {
+    int depth = 0;
+    while (i < b.Length) {
+      byte c = b[i];
+      if (c == '"') { i++; while (i < b.Length && b[i] != '"') { if (b[i] == '\\') i++; i++; } if (i >= b.Length) throw new FormatException(); i++; if (depth == 0) return; continue; }
+      if (c == '{' || c == '[') depth++;
+      else if (c == '}' || c == ']') { depth--; if (depth == 0) { i++; return; } }
+      else if (depth == 0 && c != ' ' && c != '\t' && c != '\r' && c != '\n') { while (i < b.Length && b[i] != ',' && b[i] != '}' && b[i] != ']') i++; return; }
+      i++;
+    }
+    throw new FormatException();
+  }
+  static string ReadString(byte[] b, ref int i) {
+    if (i >= b.Length || b[i] != '"') throw new FormatException();
+    i++;
+    int s = i; bool esc = false;
+    while (i < b.Length && b[i] != '"') { if (b[i] == '\\') { esc = true; i++; } i++; }
+    if (i >= b.Length) throw new FormatException();
+    // a long value (a prompt, a log) is kept as its first 4 KB, escapes undecoded: the cache holds one head per chat for the whole process
+    if (i - s > 4096) { string cut = Encoding.UTF8.GetString(b, s, 4096); i++; return cut; }
+    string raw = Encoding.UTF8.GetString(b, s, i - s);
+    i++;
+    if (!esc) return raw;
+    StringBuilder sb = new StringBuilder(raw.Length);
+    for (int k = 0; k < raw.Length; k++) {
+      char ch = raw[k];
+      if (ch != '\\') { sb.Append(ch); continue; }
+      k++; if (k >= raw.Length) throw new FormatException();
+      switch (raw[k]) {
+        case 'n': sb.Append('\n'); break; case 't': sb.Append('\t'); break; case 'r': sb.Append('\r'); break;
+        case 'b': sb.Append('\b'); break; case 'f': sb.Append('\f'); break;
+        case 'u': sb.Append((char)Convert.ToInt32(raw.Substring(k + 1, 4), 16)); k += 4; break;
+        default: sb.Append(raw[k]); break;
+      }
+    }
+    return sb.ToString();
+  }
+}
+'@
+        } catch { if (-not ('ChatHeadReader' -as [type])) { throw } }
+    }
+    return [ChatHeadReader]::Read($File.FullName, $File.Length, $File.LastWriteTimeUtc.Ticks)
 }
 
 # Local patch: a chat renamed in one account only. previousTitles tells which side renamed
@@ -1532,8 +1677,8 @@ function Copy-CodeSession {
     if (Test-Path -LiteralPath $dest) {
         $sourceAt = $(if ($null -ne $Session.Activity) { $Session.Activity } else { Get-SessionActivityAt $Session.File.FullName })
         if ($sourceAt -le (Get-SessionActivityAt $dest)) {
-            $src = Read-ChatJson $Session.File.FullName
-            $dst = Read-ChatJson $dest
+            $src = Read-ChatHead (Get-Item -LiteralPath $Session.File.FullName)
+            $dst = Read-ChatHead (Get-Item -LiteralPath $dest)
             if ($src -and $dst -and (Test-TitleNeedsSync $src.title $dst.title $dst.previousTitles)) {
                 $text = Set-JsonTopLevelString ([System.IO.File]::ReadAllText($dest)) 'title' $src.title
                 if ($text) {

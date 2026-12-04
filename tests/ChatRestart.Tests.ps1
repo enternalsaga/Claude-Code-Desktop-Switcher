@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_TestHelper.ps1')
 Add-Type -AssemblyName System.Windows.Forms
 $root = Split-Path $PSScriptRoot -Parent
-. (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Get-FirstValue', 'Read-ChatJson', 'Get-CodeSessionRoot'))
+. (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Get-FirstValue', 'Read-ChatJson', 'Read-ChatHead', 'Get-CodeSessionRoot'))
 . (Join-Path $root 'src\Ui.ChatRestart.ps1')
 
 # Nothing real is read or restarted: the profile is a temp folder, the running map, the restart, the launch and the dialogs are fakes.

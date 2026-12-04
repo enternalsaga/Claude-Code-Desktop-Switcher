@@ -27,16 +27,33 @@ function Test-ChatUnchangedSinceSync {
     return [bool]($Entry -and $null -ne $Entry.localActivityAtSync -and $null -ne $Chat.Activity -and $Chat.Activity -le $Entry.localActivityAtSync)
 }
 
+# chatKey -> the first catalog row with that key (what the status looks for), case-insensitive like -eq.
+function Get-ChatCatalogIndex {
+    param($Catalog)
+    $map = @{}
+    foreach ($r in @($Catalog)) { if ($r -and -not $map.ContainsKey([string]$r.chatKey)) { $map[[string]$r.chatKey] = $r } }
+    return $map
+}
+
 # NoSync (no catalog: sync is not set up or not loaded) | NotOnDrive | Synced | LocalNewer | DriveNewer | Diverged,
 # plus the Drive row, the machine it came from and whether the chat's folder is missing on this machine.
 function Get-HarnessChatSyncStatus {
-    param([Parameter(Mandatory)]$Chat, [Parameter(Mandatory)][string]$Harness, $Catalog, $State)
+    # For a whole list: -CatalogIndex (chatKey -> first catalog row, see Get-ChatCatalogIndex) and -CwdCache (folder -> missing?, filled
+    # as it goes) turn one scan of the catalog and one disk check per chat into one lookup each (500 chats x a catalog of hundreds).
+    param([Parameter(Mandatory)]$Chat, [Parameter(Mandatory)][string]$Harness, $Catalog, $State, [hashtable]$CatalogIndex = $null, [hashtable]$CwdCache = $null)
     $cwdMissing = $false
-    if ($Chat.Cwd) { try { $cwdMissing = -not (Test-Path -LiteralPath ([string]$Chat.Cwd) -PathType Container) } catch { $cwdMissing = $true } }
+    if ($Chat.Cwd) {
+        $cwd = [string]$Chat.Cwd
+        if ($CwdCache -and $CwdCache.ContainsKey($cwd)) { $cwdMissing = $CwdCache[$cwd] }
+        else {
+            try { $cwdMissing = -not (Test-Path -LiteralPath $cwd -PathType Container) } catch { $cwdMissing = $true }
+            if ($CwdCache) { $CwdCache[$cwd] = $cwdMissing }
+        }
+    }
     $result = [pscustomobject]@{ Sync = 'NoSync'; Row = $null; FromMachine = $null; CwdMissing = $cwdMissing }
     if ($null -eq $Catalog) { return $result }
     $key = Get-HarnessChatKey -Harness $Harness -Chat $Chat
-    $row = @($Catalog | Where-Object { $_.chatKey -eq $key }) | Select-Object -First 1
+    $row = $(if ($CatalogIndex) { $CatalogIndex[[string]$key] } else { @($Catalog | Where-Object { $_.chatKey -eq $key }) | Select-Object -First 1 })
     if (-not $row) { $result.Sync = 'NotOnDrive'; return $result }
     $entry = Get-ChatSyncStateEntry -State $State -ChatKey $key -Chat $Chat
     $same = [bool]($entry -and [string]$row.bundleId -eq [string]$entry.lastBundleId)

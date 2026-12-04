@@ -368,7 +368,14 @@ function Update-ChatPanel {
     $sync = Get-MainSync
     $Ctx.Views = @()
     if ($entry) {
-        $Ctx.Views = @(foreach ($c in $entry.Chats) { Get-ChatListRow -Chat $c -Status (Get-HarnessChatSyncStatus -Chat $c -Harness $Ctx.Harness.Name -Catalog $sync.Catalog -State $sync.State) })
+        # The rows come from the loaded chats and the Drive state: a redraw for the search box, a sort, a branch or a tab reuses them.
+        $vk = $Ctx['ViewsKey']
+        if ($vk -and [object]::ReferenceEquals($vk.Entry, $entry) -and [object]::ReferenceEquals($vk.Chats, $entry.Chats) -and [object]::ReferenceEquals($vk.Sync, $sync)) { $Ctx.Views = $Ctx.ViewsCached }
+        else {
+            $cat = Get-ChatCatalogIndex -Catalog $sync.Catalog; $cwds = @{}
+            $Ctx.Views = @(foreach ($c in $entry.Chats) { Get-ChatListRow -Chat $c -Status (Get-HarnessChatSyncStatus -Chat $c -Harness $Ctx.Harness.Name -Catalog $sync.Catalog -State $sync.State -CatalogIndex $cat -CwdCache $cwds) })
+            $Ctx.ViewsCached = $Ctx.Views; $Ctx.ViewsKey = @{ Entry = $entry; Chats = $entry.Chats; Sync = $sync }
+        }
         $Ctx.Status.Text = $(if ($entry.Problem) { $entry.Problem } elseif ($sync.Error) { $sync.Error } else { 'Loaded {0} - {1} chat(s)' -f $entry.At.ToString('HH:mm'), $Ctx.Views.Count })
     } else { $Ctx.Status.Text = $(if ($p) { 'Chats not loaded yet.' } else { '' }) }
     $Ctx.LoadButton.Visible = [bool]($p -and -not $entry)
@@ -382,13 +389,14 @@ function Update-ChatPanel {
     $Ctx.List.BeginUpdate()
     $Ctx.List.Items.Clear()
     $Ctx.List.Groups.Clear()
-    $groups = @{}
+    $groups = [ordered]@{}
     foreach ($n in $nodes) {
         $k = $n.Group.ToLowerInvariant()
-        if (-not $groups.ContainsKey($k)) { $groups[$k] = @{ Group = $Ctx.List.Groups.Add($k, ''); Cwd = $n.Group; Count = 0 } }
+        if (-not $groups.Contains($k)) { $groups[$k] = @{ Cwd = $n.Group; Count = 0 } }
         $groups[$k].Count++
     }
-    foreach ($g in $groups.Values) { $g.Group.Header = Get-ChatGroupHeader -Cwd $g.Cwd -Count $g.Count }
+    # A group is added with its header: setting the header of a group already in the list costs ~6 ms each (40 groups = 0.25 s).
+    foreach ($k in @($groups.Keys)) { $g = $groups[$k]; $g.Group = $Ctx.List.Groups.Add($k, (Get-ChatGroupHeader -Cwd $g.Cwd -Count $g.Count)) }
     foreach ($n in $nodes) {
         $v = $n.Row
         $glyph = $(if (-not $n.HasChildren) { '' } elseif ($n.Collapsed) { [string][char]0x25B8 + ' ' } else { [string][char]0x25BE + ' ' })

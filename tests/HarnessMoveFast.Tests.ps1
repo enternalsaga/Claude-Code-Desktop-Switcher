@@ -5,7 +5,7 @@ $switcher = Join-Path $root 'ClaudeSwitcher.ps1'
 $core = Join-Path $root 'src\Harness.Core.ps1'
 $claude = Join-Path $root 'src\Harness.Claude.ps1'
 $ui = Join-Path $root 'src\Ui.Harness.ps1'
-. (Import-TestFunctions -Files @($switcher) -Names @('Get-FirstValue','Get-SessionActivity','Get-SessionActivityAt','Read-ChatJson','Test-TitleNeedsSync','Set-JsonTopLevelString','Get-CodeSessionRoot','Get-CodeSessions','Copy-CodeSession'))
+. (Import-TestFunctions -Files @($switcher) -Names @('Get-FirstValue','Get-SessionActivity','Get-SessionActivityAt','Read-ChatJson', 'Read-ChatHead','Test-TitleNeedsSync','Set-JsonTopLevelString','Get-CodeSessionRoot','Get-CodeSessions','Copy-CodeSession'))
 . (Import-TestFunctions -Files @($core) -Names @(
     'Get-HarnessRequiredCapabilities','Register-Harness','Get-Harness','Reset-HarnessRegistry','Resolve-TransferMode',
     'Get-BytesSha256Hex','Get-FileSha256Hex','Test-BundleEntryName','New-HarnessBundle','Read-ZipEntryBytes','Read-HarnessBundle','Get-HarnessBundleLimits','Copy-ZipEntryChecked','ConvertTo-CwdRef','Resolve-CwdRef','Get-HarnessMachineInfo','Get-HarnessPathRoots',

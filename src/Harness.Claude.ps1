@@ -238,7 +238,7 @@ function Register-ClaudeHarness {
         ListChats     = {
             param($Profile)
             Get-CodeSessions -Source $Profile | ForEach-Object {
-                $cwd = Get-FirstValue (Read-ChatJson $_.File.FullName) 'cwd', 'originCwd', 'workingDirectory'
+                $cwd = Get-FirstValue (Read-ChatHead $_.File) 'cwd', 'originCwd', 'workingDirectory'
                 [pscustomobject]@{ ChatId = $_.Id; Title = $_.Title; Cwd = $cwd; Updated = $_.Updated; Activity = $_.Activity; Parent = $_.Parent; SpawnedFrom = $_.SpawnedFrom; Session = $_ }
             }
         }

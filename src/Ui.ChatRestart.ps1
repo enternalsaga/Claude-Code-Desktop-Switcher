@@ -23,7 +23,7 @@ function Get-ClaudeWorkingSessions {
         if ($seen.ContainsKey($f.BaseName)) { continue }
         $seen[$f.BaseName] = $true
         if ($ExcludeIds -contains $f.BaseName) { continue }
-        $d = Read-ChatJson $f.FullName
+        $d = Read-ChatHead $f
         if (-not $d -or -not $d.PSObject.Properties['turnOpenAt'] -or $d.turnOpenAt -isnot [ValueType]) { continue }
         $edge = $(if ($d.PSObject.Properties['lastTurnEdgeAt'] -and $d.lastTurnEdgeAt -is [ValueType]) { [double]$d.lastTurnEdgeAt } else { 0 })
         if ([double]$d.turnOpenAt -le $edge -or ($now - [double]$d.turnOpenAt) -gt ($MaxAgeHours * 3600000)) { continue }
