@@ -295,6 +295,9 @@ try {
             Parts = @(@{ Role = 'profile-meta'; Path = (Join-Path $sr 'acct\org\local_q.json'); Bytes = 500; Kind = 'file' }) })
         Profiles = @([pscustomobject]@{ Harness = 'claude'; Id = 'D'; Name = 'D'; DataDir = $dd; SessionRoot = $sr; DataBytes = 1500 }) }
     Assert ((Get-StorageStats -Inventory $fk).ByProfile[0].AppDataBytes -eq 1000) 'R3-11: app data is data + session root minus the session parts in either'
+    # A profile folder over 2 GB: [Math]::Max(0, <long>) picks the Int32 overload in Windows PowerShell and throws (owner, 2026-12-08: 7.3 GB).
+    $fk.Profiles[0].DataBytes = [long]7312714916
+    Assert ((Get-StorageStats -Inventory $fk).ByProfile[0].AppDataBytes -eq 7312714416) 'app data over 2 GB does not overflow Int32'
 
     # ---------------------------------------------------------------- R3-7: a failed fallback copy leaves no snapshot folder behind
     $snapTmp = Join-Path $rt 'snaptemp'; New-Item -ItemType Directory -Path $snapTmp -Force | Out-Null

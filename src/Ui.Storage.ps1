@@ -134,7 +134,7 @@ function Get-StorageArchivedRows {
     $add = { param($r, $source, $sourceText, $title)
         $rows.Add([pscustomobject]@{
             Key = [string]$r.key; Title = [string]$title; Harness = [string]$r.harness; HarnessText = (Get-StorageHarnessText $r.harness); Bytes = [long]$r.bytes; SizeText = (Format-StorageSize $r.bytes)
-            ZipBytes = [long]$r.zipBytes; SavedText = (Format-StorageSize ([Math]::Max(0, [long]$r.bytes - [long]$r.zipBytes))); ArchivedAt = [string]$r.archivedAt
+            ZipBytes = [long]$r.zipBytes; SavedText = (Format-StorageSize ([Math]::Max([long]0, [long]$r.bytes - [long]$r.zipBytes))); ArchivedAt = [string]$r.archivedAt
             ArchivedText = $(try { ([datetime]::Parse([string]$r.archivedAt, [Globalization.CultureInfo]::InvariantCulture, 'AdjustToUniversal,AssumeUniversal')).ToLocalTime().ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture) } catch { '' })
             Source = $source; SourceText = $sourceText; MachineId = [string]$r.machineId; Restored = ($InventoryKeys -contains [string]$r.key)
             StatusText = $(if ($InventoryKeys -contains [string]$r.key) { 'Live' } else { 'Archived' }); Row = $r }) }

@@ -472,7 +472,7 @@ function Get-StorageStats {
         $shared = [long]0; $sum = [long]0
         foreach ($s in $mine) { $sum += $s.Bytes; if (@($s.Profiles).Count -gt 1) { $shared += $s.Bytes } }
         [pscustomobject]@{ Harness = $p.Harness; Id = $p.Id; Name = $p.Name; Sessions = $mine.Count; SessionBytes = $sum; SharedBytes = $shared
-            AppDataBytes = [long][Math]::Max(0, $p.DataBytes - $inside); DataBytes = $p.DataBytes }
+            AppDataBytes = [Math]::Max([long]0, [long]$p.DataBytes - $inside); DataBytes = $p.DataBytes }
     }
     return @{ ByHarness = $by; ByProfile = @($perProfile); CliOnly = $cli; Archive = $archive }
 }
