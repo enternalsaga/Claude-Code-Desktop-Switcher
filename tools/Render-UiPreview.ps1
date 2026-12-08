@@ -199,7 +199,11 @@ foreach ($k in Get-MainTabKeys) {
     Update-MainTabBadge
     Save-PreviewForm -Form $form -Name ("tab-$k") -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
     if ($k -eq 'claude') {   # a chosen sort (title, ascending) and filter (needs action)
-        $c = $st.Panels[$k]; $c.View.show = 'NeedsAction'; $c.View.sortColumn = 'Title'; $c.View.descending = $false
+        # a ticked parent: its child and grandchild are ticked with it
+        Set-ChatTicks -Ctx $st.Panels[$k] -ChatIds @('c1') -Ticked $true
+        Save-PreviewForm -Form $form -Name 'tab-claude-ticked' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
+        Clear-ChatPicked -Ctx $st.Panels[$k]
+        $c = $st.Panels[$k];$c.View.show = 'NeedsAction'; $c.View.sortColumn = 'Title'; $c.View.descending = $false
         $c.ShowBox.SelectedItem = (Get-ChatShowChoices)['NeedsAction']; Update-ChatPanel -Ctx $c
         Save-PreviewForm -Form $form -Name 'tab-claude-filtered' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
         # a Move running in the background: the bar under the list and "Moving i of N" in the status line

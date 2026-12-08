@@ -365,34 +365,31 @@ Assert ($ctx.List.SelectedItems.Count -eq 2 -and $ctx.Buttons.Pull.Enabled -and 
 $byTitle['Newer'].Selected = $false
 $ctx.List.SelectedItems.Clear()
 
-# selection that survives filters (a set of picked chat ids), Ctrl+A and Esc
-$script:KeepHidden = $false
-function Test-ChatPickKeepsHidden { return $script:KeepHidden }   # Ctrl or Shift held, as far as the test can say
+# ticks that survive filters (a set of ticked chat ids), Ctrl+A and Esc; tree behaviour is in ChatTicks.Tests.ps1
 $press = { param($keys) $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new($keys))) }
 $row = { param($t) @($ctx.List.Items | Where-Object { $_.Text -eq $t })[0] }
 $ctx.Search.Text = ''; Update-ChatPanel -Ctx $ctx; $ctx.List.SelectedItems.Clear()
-(& $row 'Same').Selected = $true; $script:KeepHidden = $true; (& $row 'Newer').Selected = $true
-Assert ($ctx.Picked.Count -eq 2) 'two chats picked'
+Assert ($ctx.List.CheckBoxes) 'the chat rows have checkboxes'
+(& $row 'Same').Checked = $true; (& $row 'Newer').Checked = $true
+Assert ($ctx.Picked.Count -eq 2 -and $ctx.List.SelectedItems.Count -eq 0) 'two chats ticked, nothing selected'
+(& $row 'Alone').Selected = $true
+Assert ($ctx.Picked.Count -eq 2 -and @(Get-ChatPanelSelections -Ctx $ctx).Count -eq 2) 'selecting a row does not tick it; the actions use the ticks'
 $ctx.Search.Text = 'Alone'
-Assert ($ctx.List.Items.Count -eq 1 -and $ctx.List.SelectedItems.Count -eq 0 -and $ctx.Picked.Count -eq 2) 'a search that hides the picks keeps them picked'
-Assert (@(Get-ChatPanelSelections -Ctx $ctx).Count -eq 2 -and $ctx.Buttons.Move.Enabled -and $ctx.Buttons.Push.Enabled) 'the actions and the buttons see the hidden picks'
-Assert ($ctx.Status.Text -eq '2 selected (2 hidden by the filter)') "the status line counts the hidden picks: $($ctx.Status.Text)"
+Assert ($ctx.List.Items.Count -eq 1 -and $ctx.Picked.Count -eq 2 -and $ctx.List.SelectedItems.Count -eq 1) 'a search that hides the ticks keeps them, and the selection stays'
+Assert (@(Get-ChatPanelSelections -Ctx $ctx).Count -eq 2 -and $ctx.Buttons.Move.Enabled -and $ctx.Buttons.Push.Enabled) 'the actions and the buttons see the hidden ticks'
+Assert ($ctx.Status.Text -eq '2 ticked (2 hidden by the filter)') "the status line counts the hidden ticks: $($ctx.Status.Text)"
 $ctx.Search.Text = ''
-Assert ($ctx.List.SelectedItems.Count -eq 2 -and $ctx.Status.Text -like 'Loaded*') "clearing the search selects them again and the status is back: $($ctx.Status.Text)"
-$ctx.Search.Text = 'Alone'; (& $row 'Alone').Selected = $true
-Assert ($ctx.Picked.Count -eq 3) 'Ctrl or Shift click adds to the hidden picks'
-$script:KeepHidden = $false; $ctx.List.SelectedItems.Clear(); (& $row 'Alone').Selected = $true
-Assert ($ctx.Picked.Count -eq 1 -and $ctx.Picked.ContainsKey('z') -and $ctx.Status.Text -like 'Loaded*') 'a plain click replaces the whole set, hidden picks dropped'
-$ctx.List.SelectedItems.Clear()
-Assert ($ctx.Picked.Count -eq 0) 'a click on empty space (selection cleared) empties the set'
-$ctx.Search.Text = ''; (& $row 'Same').Selected = $true; $script:KeepHidden = $true; $ctx.Search.Text = 'Newer'
+Assert ((& $row 'Same').Checked -and (& $row 'Newer').Checked -and -not (& $row 'Alone').Checked -and $ctx.Status.Text -like 'Loaded*') "clearing the search shows the boxes again: $($ctx.Status.Text)"
+(& $row 'Same').Checked = $false; (& $row 'Newer').Checked = $false
+Assert ($ctx.Picked.Count -eq 0 -and @(Get-ChatPanelSelections -Ctx $ctx).Count -eq 1) 'nothing ticked: the actions use the selected rows'
+(& $row 'Same').Checked = $true; $ctx.Search.Text = 'Newer'
 & $press ([System.Windows.Forms.Keys]::Control -bor [System.Windows.Forms.Keys]::A)
-Assert ($ctx.List.SelectedItems.Count -eq 1 -and $ctx.Picked.Count -eq 2 -and $ctx.Picked.ContainsKey('a') -and $ctx.Picked.ContainsKey('b')) 'Ctrl+A selects every listed row and keeps the hidden picks'
+Assert ($ctx.Picked.Count -eq 2 -and $ctx.Picked.ContainsKey('a') -and $ctx.Picked.ContainsKey('b')) 'Ctrl+A ticks every listed row and keeps the hidden ticks'
 & $press ([System.Windows.Forms.Keys]::Escape)
-Assert ($ctx.Picked.Count -eq 0 -and $ctx.List.SelectedItems.Count -eq 0 -and -not (@(Get-ChatPanelSelections -Ctx $ctx).Count)) 'Esc clears the whole set'
-$ctx.Search.Text = ''; $script:KeepHidden = $false
+Assert ($ctx.Picked.Count -eq 0 -and $ctx.List.SelectedItems.Count -eq 0 -and -not (@(Get-ChatPanelSelections -Ctx $ctx).Count)) 'Esc clears every tick and the selection'
+$ctx.Search.Text = ''
 & $press ([System.Windows.Forms.Keys]::Control -bor [System.Windows.Forms.Keys]::A)
-Assert ($ctx.List.SelectedItems.Count -eq 3 -and $ctx.Picked.Count -eq 3) 'Ctrl+A with no filter selects all three'
+Assert (@($ctx.List.Items | Where-Object { $_.Checked }).Count -eq 3 -and $ctx.Picked.Count -eq 3) 'Ctrl+A with no filter ticks all three'
 $ck = Get-MainCacheKey -Harness 'claude' -Profile $prof
 $entry = (Get-MainState).Cache[$ck]; $allChats = $entry.Chats
 $entry.Chats = @($allChats | Where-Object { $_.ChatId -ne 'z' })

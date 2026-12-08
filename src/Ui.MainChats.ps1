@@ -281,7 +281,7 @@ function New-HarnessChatPanel {
     $ctx = @{ Harness = $Harness; GetProfile = $GetProfile; Panel = $panel; List = $list; Search = $search; Status = $status; Progress = $progress; Title = $title; Buttons = $buttons; ButtonBar = $bar; Refresh = $refresh
               LoadButton = $load; ShowBox = $showBox; View = $view; Profile = $null; Views = @(); Busy = $false; Collapsed = @{}; Tree = @{} }
     Add-ChatTargetControls -Ctx $ctx
-    Add-ChatSelectionHandlers -Ctx $ctx   # the picked ids, kept by the list's selection events, Ctrl+A and Esc
+    Add-ChatSelectionHandlers -Ctx $ctx   # the checkboxes and the ticked ids: boxes, Space, Ctrl+A and Esc
     # The triangle in front of a parent chat opens or closes its children; so do Left and Right on the selected chat.
     # Only a left click on the triangle itself; the double click that may follow it does not also continue the chat.
     $list.Add_MouseClick({
@@ -301,6 +301,7 @@ function New-HarnessChatPanel {
     }.GetNewClosure())
     $list.Add_DoubleClick({
         if ($ctx.GlyphClickAt -and ([Environment]::TickCount - $ctx.GlyphClickAt) -le [System.Windows.Forms.SystemInformation]::DoubleClickTime) { return }
+        if (Test-ChatPointerOnTickBox -Ctx $ctx) { return }
         Invoke-ChatPanelAction -Ctx $ctx -Name 'Continue'
     }.GetNewClosure())
     $list.Add_Resize({ $ctx.LoadButton.Location = New-Object System.Drawing.Point([int](($ctx.List.ClientSize.Width - $ctx.LoadButton.Width) / 2), [int]($ctx.List.ClientSize.Height / 2 - 18)) }.GetNewClosure())
@@ -314,7 +315,7 @@ function New-HarnessChatPanel {
     foreach ($n in $buttons.Keys) { $buttons[$n].Tag = $n; $buttons[$n].Add_Click({ Invoke-ChatPanelAction -Ctx $ctx -Name $this.Tag }.GetNewClosure()) }
     if (Get-Command Add-MirrorChatContextMenu -ErrorAction SilentlyContinue) { Add-MirrorChatContextMenu -Ctx $ctx }
     if (-not $list.ContextMenuStrip) { $list.ContextMenuStrip = New-Object System.Windows.Forms.ContextMenuStrip }
-    $miBranch = New-Object System.Windows.Forms.ToolStripMenuItem('Select with its child sessions')
+    $miBranch = New-Object System.Windows.Forms.ToolStripMenuItem('Tick with its child sessions')
     $miBranch.Add_Click({ Select-ChatBranch -Ctx $ctx }.GetNewClosure())
     if ($list.ContextMenuStrip.Items.Count) { [void]$list.ContextMenuStrip.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) }
     [void]$list.ContextMenuStrip.Items.Add($miBranch)
@@ -381,11 +382,13 @@ function Update-ChatPanel {
     $Ctx.LoadButton.Visible = [bool]($p -and -not $entry)
     $Ctx.LoadButton.Text = 'Load chats'
     $Ctx.StatusBase = $Ctx.Status.Text
-    Update-ChatPicked -Ctx $Ctx -Key (Get-MainCacheKey -Harness $Ctx.Harness.Name -Profile $p)
+    $key = Get-MainCacheKey -Harness $Ctx.Harness.Name -Profile $p
+    $selected = @{}; if ($Ctx.PickedFor -eq $key) { foreach ($it in $Ctx.List.SelectedItems) { $selected[[string]$it.Tag.Chat.ChatId] = $true } }
+    Update-ChatPicked -Ctx $Ctx -Key $key
     $rows = Sort-ChatListRows -Rows (Select-ChatListRows -Rows $Ctx.Views -Text $Ctx.Search.Text -Show $Ctx.View.show) -Column $Ctx.View.sortColumn -Descending $Ctx.View.descending
     $nodes = @(Get-ChatTreeRows -Rows $rows -Collapsed $Ctx.Collapsed)
     $Ctx.Tree = @{}; foreach ($n in $nodes) { $Ctx.Tree[[string]$n.Row.Chat.ChatId] = $n }
-    $Ctx.Refilling = $true   # the list's selection events do not change the picks while the panel fills it
+    $Ctx.Refilling = $true   # the list's check and selection events do nothing while the panel fills it
     $Ctx.List.BeginUpdate()
     $Ctx.List.Items.Clear()
     $Ctx.List.Groups.Clear()
@@ -406,8 +409,9 @@ function Update-ChatPanel {
         $mirrorText = $(if (Get-Command Get-MirrorChatStatusText -ErrorAction SilentlyContinue) { Get-MirrorChatStatusText -Harness $Ctx.Harness.Name -Chat $v.Chat } else { '' })
         foreach ($t in $v.Folder, $v.When, $v.DriveText, (Get-ChatTargetCellText -Ctx $Ctx -Chat $v.Chat), $mirrorText) { [void]$it.SubItems.Add($t) }
         if ($v.CwdMissing) { $it.SubItems[1].ForeColor = [System.Drawing.Color]::FromArgb(200, 100, 10); $it.ToolTipText = $v.Tooltip }
+        if ($Ctx.Picked.ContainsKey([string]$v.Chat.ChatId)) { $it.Checked = $true }
         [void]$Ctx.List.Items.Add($it)
-        if ($Ctx.Picked.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
+        if ($selected.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
     }
     $i = 0
     foreach ($n in 'Title', 'Folder', 'Last active', 'Drive', 'In target', 'Mirror') { $Ctx.List.Columns[$i].Text = Get-ChatColumnHeader -Name $n -SortColumn $Ctx.View.sortColumn -Descending $Ctx.View.descending; $i++ }
@@ -433,14 +437,14 @@ function Switch-ChatTreeNode {
     }
 }
 
-# Selects the right-clicked chat and every chat under it, opening the closed ones so all of them are on screen.
+# Ticks the right-clicked chat and every chat under it (only those), opening the closed ones so all of them are on screen.
 function Select-ChatBranch {
     param([Parameter(Mandatory)]$Ctx)
     $v = Get-ChatPanelSelection -Ctx $Ctx
     if (-not $v) { return }
     $ids = @(Get-ChatBranchIds -Rows $Ctx.Views -ChatId ([string]$v.Chat.ChatId))
     foreach ($id in $ids) { $Ctx.Collapsed.Remove($id) }
-    $Ctx.Picked = @{}; foreach ($id in $ids) { $Ctx.Picked[$id] = $true }   # the refill below selects the listed ones
+    $Ctx.Picked = @{}; foreach ($id in $ids) { $Ctx.Picked[$id] = $true }   # the refill below ticks the listed ones
     Update-ChatPanel -Ctx $Ctx
 }
 

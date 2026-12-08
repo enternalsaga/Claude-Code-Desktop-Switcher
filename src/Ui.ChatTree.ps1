@@ -71,17 +71,23 @@ function Add-ChatTreeSeen {
     }
 }
 
-# The ids of a chat and of every chat under it, among $Rows.
-function Get-ChatBranchIds {
-    param([array]$Rows, [Parameter(Mandatory)][string]$ChatId)
+# The ids of these chats and of every chat under them, among $Rows.
+function Get-ChatSubtreeIds {
+    param([array]$Rows, [string[]]$ChatIds)
     $kids = @{}
     foreach ($r in @(@($Rows) | Where-Object { $null -ne $_ })) {
         $p = Get-ChatParentId $r.Chat
         if ($p) { if (-not $kids.ContainsKey($p)) { $kids[$p] = New-Object Collections.Generic.List[object] }; $kids[$p].Add($r) }
     }
     $seen = @{}
-    Add-ChatTreeSeen -Seen $seen -Kids $kids -Id $ChatId
+    foreach ($id in @($ChatIds)) { if ($id) { Add-ChatTreeSeen -Seen $seen -Kids $kids -Id $id } }
     return @($seen.Keys)
+}
+
+# The ids of a chat and of every chat under it, among $Rows.
+function Get-ChatBranchIds {
+    param([array]$Rows, [Parameter(Mandatory)][string]$ChatId)
+    return @(Get-ChatSubtreeIds -Rows $Rows -ChatIds @($ChatId))
 }
 
 # The ids of every chat of the project a chat belongs to (all the trees of that folder, children included, open or closed).
