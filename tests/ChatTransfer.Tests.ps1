@@ -3,7 +3,7 @@ $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'ClaudeSwitcher.ps1'
 $parseErrors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref]$null, [ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
-foreach ($name in @('Get-FirstValue','Get-SessionActivity','Get-SessionActivityAt','Read-ChatJson', 'Read-ChatHead','Test-TitleNeedsSync','Set-JsonTopLevelString','Get-CodeSessionRoot','Get-CodeSessions','Get-CodeSessionStore','Copy-CodeSession')) {
+foreach ($name in @('Get-FirstValue','Get-SessionActivity','Get-SessionActivityAt','Read-ChatJson', 'Read-ChatHead','Test-TitleNeedsSync','Set-JsonTopLevelString','Remove-JsonTopLevelKeys','Get-CodeSessionRoot','Get-CodeSessions','Get-CodeSessionStore','Copy-CodeSession')) {
     $node = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name}, $true)
     if (-not $node) { throw "Missing function: $name" }
     . ([scriptblock]::Create($node.Extent.Text))
@@ -32,6 +32,49 @@ try {
     Assert ($copied.sessionId -eq 'same-transcript' -and $copied.path -eq 'C:\source-account\scratch') 'Transcript or path changed'
     Assert (@(Get-CodeSessions -Source $secondary).Count -eq 1) 'Redirected source chat missing'
     Assert ((Copy-CodeSession -Session $sessions[0] -Store $store) -eq 'exists') 'Existing chat overwritten'
+
+    # a chat copied while its source was mid-turn: the target record carries none of the open-turn or interrupted keys
+    $busy = @'
+{
+  "title": "Busy",
+  "turnOpenAt": 1700000000005,
+  "lastTurnEdgeAt": 1700000000000,
+  "interruptedByQuitAt": 1700000000009,
+  "account": "source-account",
+  "org": "source-org",
+  "nested": { "turnOpenAt": 7, "crashCutAgents": [1] },
+  "text": "he said \"turnOpenAt\": 1, then {",
+  "interruptedByQuitFor": "update",
+  "interruptedAgentsOnly": false,
+  "crashCutAgents": [ { "id": "a,}" }, "b" ],
+  "interruptedAtPermissionsCard": null,
+  "interruptedUnseenResume": true,
+  "interruptedAwaitingPerson": true
+}
+'@
+    $expected = @'
+{
+  "title": "Busy",
+  "lastTurnEdgeAt": 1700000000000,
+  "account": "target-account",
+  "org": "target-org",
+  "nested": { "turnOpenAt": 7, "crashCutAgents": [1] },
+  "text": "he said \"turnOpenAt\": 1, then {"
+}
+'@
+    [IO.File]::WriteAllText((Join-Path $sourceStore 'local_busy.json'), $busy)
+    $busySession = @(Get-CodeSessions -Source $sourceProfile | Where-Object { $_.File.Name -eq 'local_busy.json' })[0]
+    Assert ((Copy-CodeSession -Session $busySession -Store $store) -eq 'copied') 'busy copy failed'
+    $got = [IO.File]::ReadAllText((Join-Path $targetStore 'local_busy.json'))
+    Assert ($got -ceq $expected) "open-turn keys dropped, every other byte kept:`n$got"
+    Assert ([IO.File]::ReadAllText((Join-Path $sourceStore 'local_busy.json')) -ceq $busy) 'the source record is untouched'
+
+    $keys = 'turnOpenAt', 'crashCutAgents'
+    Assert ((Remove-JsonTopLevelKeys '{"a":1,"turnOpenAt":5,"crashCutAgents":[1,{"x":2}]}' $keys) -ceq '{"a":1}') 'two dropped keys at the end'
+    Assert ((Remove-JsonTopLevelKeys '{"turnOpenAt":5}' $keys) -ceq '{}') 'the only key'
+    Assert ((Remove-JsonTopLevelKeys '{"turnOpenAt":"a\\","b":2}' $keys) -ceq '{"b":2}') 'a first key with an escaped string value'
+    Assert ((Remove-JsonTopLevelKeys '{"b":{"turnOpenAt":5},"c":"turnOpenAt"}' $keys) -ceq '{"b":{"turnOpenAt":5},"c":"turnOpenAt"}') 'nested keys and values are kept'
+
     $script:ClaudeApp.Kind = 'Classic'
     Assert ((Get-CodeSessionRoot -TargetProfile $secondary) -eq (Join-Path $secondary.Path 'claude-code-sessions')) 'Classic profile redirected'
     $script:ClaudeApp.Kind = 'Msix'

@@ -48,7 +48,8 @@ try {
     function Get-RunningProfileMap { return $script:Running }
     function Show-Message { param($Text, $Title, $Buttons, $Icon) $script:Asked += $Text; if ($script:OnAsk) { & $script:OnAsk }; $a = $script:Answers[0]; $script:Answers = @($script:Answers | Select-Object -Skip 1); return $a }
     $script:RestartOk = $true; $script:OnAsk = $null
-    function Restart-ClaudeProfile { param($Target, $ProcessId) $script:Restarted += "$($Target.Id)|$ProcessId"; return $script:RestartOk }
+    $script:QuitMode = 'graceful'
+    function Restart-ClaudeProfile { param($Target, $ProcessId) $script:Restarted += "$($Target.Id)|$ProcessId"; $script:LastClaudeQuitMode = $script:QuitMode; return $script:RestartOk }
     function Invoke-LaunchProfile { param($Target) $script:Launched += $Target.Id }
     function Get-ProfileList { return @($profile) }
     $moved = @{ Kind = 'message'; Text = 'Moved 3 of 3 chat(s).'; Restart = $true; RestartCount = 3 }
@@ -90,7 +91,16 @@ try {
     $script:Asked = @(); $script:Answers = @('Yes', 'Yes') ; $script:Restarted = @()
     Request-ChatPullRestart -Profile $profile -Result $moved -Verb 'moved' -Ctx $ctx
     Assert (($script:Restarted -join ',') -eq 'Account 2|42') "Yes restarts the profile: $($script:Restarted -join ',')"
-    Assert ($script:Asked.Count -eq 2 -and $script:Asked[1] -like "*working when 'DL1' restarted: *Open 'DL1' to resume*") "the notice after the restart names the sessions: $($script:Asked[1])"
+    Assert ($script:Asked.Count -eq 2 -and $script:Asked[1] -like "*working when 'DL1' restarted: *Claude resumes them*Open 'DL1' now?") "the notice after the restart names the sessions: $($script:Asked[1])"
+
+    # the notice texts, exactly, per quit mode
+    Assert ((Get-InterruptedNoticeText -ProfileName 'DL1' -Titles 'A', 'B' -QuitMode 'graceful') -ceq "These sessions were working when 'DL1' restarted: A, B. Claude resumes them when it opens; one that was waiting for your approval shows Try again.`n`nOpen 'DL1' now?") 'graceful notice'
+    Assert ((Get-InterruptedNoticeText -ProfileName 'DL1' -Titles 'A' -QuitMode 'forced') -ceq "These sessions were working when 'DL1' had to be forced to quit: A. Claude cannot resume them by itself: click Try again in each.`n`nOpen 'DL1' now?") 'forced notice'
+    # the mode the restart reported reaches the notice
+    $script:Asked = @(); $script:Answers = @('Yes', 'No'); $script:QuitMode = 'forced'
+    Request-ChatPullRestart -Profile $profile -Result $moved -Verb 'moved' -Ctx $ctx
+    $script:QuitMode = 'graceful'
+    Assert ($script:Asked[1] -like "*had to be forced to quit*click Try again*") "a forced restart says so: $($script:Asked[1])"
     Assert (($script:Launched -join ',') -eq 'Account 2' -and -not (Test-Path -LiteralPath (Get-InterruptedFile -Profile $profile))) 'Open launches the profile and the file is deleted once shown'
 
     # nothing working: says so, and no file is left to show later

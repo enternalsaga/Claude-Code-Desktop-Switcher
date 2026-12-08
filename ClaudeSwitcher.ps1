@@ -1675,6 +1675,37 @@ function Set-JsonTopLevelString {
     return $null
 }
 
+# Removes top-level keys (with their values and one comma) from a JSON object text and leaves every other byte alone.
+function Remove-JsonTopLevelKeys {
+    param([Parameter(Mandatory)][string]$Json, [Parameter(Mandatory)][string[]]$Keys)
+    if (-not @($Keys | Where-Object { $Json.IndexOf('"' + $_ + '"', [StringComparison]::Ordinal) -ge 0 }).Count) { return $Json }
+    $tokens = [regex]::Matches($Json, '"[^"\\]*(?:\\.[^"\\]*)*"|[{}\[\],:]')
+    $depth = 0; $found = New-Object Collections.Generic.Stack[object]
+    for ($i = 0; $i -lt $tokens.Count; $i++) {
+        $t = $tokens[$i].Value
+        if ($t -eq '{' -or $t -eq '[') { $depth++ }
+        elseif ($t -eq '}' -or $t -eq ']') { $depth-- }
+        elseif ($depth -eq 1 -and $t[0] -eq '"' -and ($i + 1) -lt $tokens.Count -and $tokens[$i + 1].Value -eq ':' -and $Keys -ccontains $t.Substring(1, $t.Length - 2)) {
+            $nest = 0
+            for ($j = $i + 2; $j -lt $tokens.Count; $j++) {
+                $v = $tokens[$j].Value
+                if ($v -eq '{' -or $v -eq '[') { $nest++ } elseif ($v -eq '}' -or $v -eq ']') { if (-not $nest) { break }; $nest-- } elseif ($v -eq ',' -and -not $nest) { break }
+            }
+            $end = $tokens[$j].Index; while ([char]::IsWhiteSpace($Json[$end - 1])) { $end-- }
+            $found.Push(@($tokens[$i].Index, $end)); $i = $j - 1
+        }
+    }
+    # Last first, so the places found before stay where they are.
+    while ($found.Count) {
+        $start, $end = $found.Pop()
+        $next = $end; while ([char]::IsWhiteSpace($Json[$next])) { $next++ }
+        if ($Json[$next] -eq ',') { $end = $next + 1; while ([char]::IsWhiteSpace($Json[$end])) { $end++ } }
+        else { $prev = $start - 1; while ([char]::IsWhiteSpace($Json[$prev])) { $prev-- }; if ($Json[$prev] -eq ',') { $start = $prev } }
+        $Json = $Json.Remove($start, $end - $start)
+    }
+    return $Json
+}
+
 # Returns 'copied', 'updated' (the target had an older copy, now replaced), 'renamed' (the
 # target copy is current but had another title, now the source's) or 'exists'.
 function Copy-CodeSession {
@@ -1704,6 +1735,8 @@ function Copy-CodeSession {
     # target's. Only whole JSON string values are replaced, so paths that merely contain
     # the same ids (scratch folders are named after them) are left alone.
     $text = $text.Replace("`"$($Session.Account)`"", "`"$targetAccount`"").Replace("`"$($Session.Org)`"", "`"$targetOrg`"")
+    # The copy never carries the source's open turn: Claude would show it as interrupted in the target.
+    $text = Remove-JsonTopLevelKeys $text @('turnOpenAt', 'interruptedByQuitAt', 'interruptedAwaitingPerson', 'interruptedUnseenResume', 'interruptedByQuitFor', 'interruptedAgentsOnly', 'interruptedAtPermissionsCard', 'crashCutAgents')
     [System.IO.File]::WriteAllText($dest, $text, (New-Object System.Text.UTF8Encoding($false)))
     return $result
 }
@@ -2800,7 +2833,9 @@ function Invoke-LaunchProfile {
 function Restart-ClaudeProfile {
     param([Parameter(Mandatory)]$Target, [Parameter(Mandatory)][int]$ProcessId)
     $statusLine.Text = "Restarting '$($Target.Name)'..."
-    & taskkill.exe /PID $ProcessId /T /F | Out-Null
+    # A normal quit lets Claude resume the sessions that were working; the forced kill is the fallback (src\Harness.GracefulQuit.ps1).
+    if (Get-Command Stop-ProcessGracefully -ErrorAction SilentlyContinue) { $script:LastClaudeQuitMode = Stop-ProcessGracefully -ProcessId $ProcessId }
+    else { & taskkill.exe /PID $ProcessId /T /F | Out-Null; $script:LastClaudeQuitMode = 'forced' }
     $deadline = (Get-Date).AddSeconds(15)
     while ((Get-RunningProfileMap)[$Target.Path.TrimEnd('\')] -and (Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 300

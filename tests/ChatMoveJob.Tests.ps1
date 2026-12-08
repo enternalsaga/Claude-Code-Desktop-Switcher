@@ -5,7 +5,7 @@ $root = Split-Path $PSScriptRoot -Parent
 # A whole Move job, Claude to Claude, on temp folders shaped like the Store app's layout: the case that broke in the real app, where
 # the job runspace had no $script:ClaudeApp and the target's chat folder came back null. Nothing real is read or written.
 # The program's functions reach the job runspace only when they come from a script file, so ClaudeSwitcher.ps1's few are written to one.
-$swNames = @('Get-FirstValue', 'Get-SessionActivity', 'Get-SessionActivityAt', 'Read-ChatJson', 'Read-ChatHead', 'Test-TitleNeedsSync', 'Set-JsonTopLevelString', 'Get-CodeSessionRoot', 'Get-CodeSessions', 'Get-CodeSessionStore', 'Copy-CodeSession')
+$swNames = @('Get-FirstValue', 'Get-SessionActivity', 'Get-SessionActivityAt', 'Read-ChatJson', 'Read-ChatHead', 'Test-TitleNeedsSync', 'Set-JsonTopLevelString', 'Remove-JsonTopLevelKeys', 'Get-CodeSessionRoot', 'Get-CodeSessions', 'Get-CodeSessionStore', 'Copy-CodeSession')
 $fnFile = Join-Path ([IO.Path]::GetTempPath()) ('move-job-fn-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [IO.File]::WriteAllText($fnFile, (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names $swNames).ToString())
 . $fnFile
