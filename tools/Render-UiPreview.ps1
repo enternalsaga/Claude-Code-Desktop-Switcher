@@ -12,7 +12,7 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()   # as ClaudeSwitcher.ps1 does: the chat list's project groups need it
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $env:COMPUTERNAME = 'PREVIEW-PC'   # this process only: the pictures must not carry the real machine name
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions', 'Harness.ChatOps', 'Ui.ChatOps') { . (Join-Path $Root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions', 'Harness.ChatOps', 'Ui.ChatOps', 'Ui.ChatMerge') { . (Join-Path $Root "src\$f.ps1") }
 function Get-StorageRootsFromConfig { param($Config) return @{} }   # the Storage tab reads nothing until Scan is pressed
 function Get-SyncMachine { [pscustomobject]@{ Id = 'aaaaaaaa-0000-4000-8000-000000000001'; Name = 'PREVIEW-PC' } }
 function Get-StorageArchiveIndex { param($Target, [switch]$AllMachines) return @([pscustomobject]@{ key = 'claude:c1'; harness = 'claude'; title = 'Fix login redirect'; bytes = 10MB; zipBytes = 2MB; lastActivity = 1; archivedAt = '2026-11-14T10:00:00Z'; machineId = 'm1'; entry = 'claude/2026-11/c1.harchive.zip'; sha256 = ('a' * 64) }) }
@@ -208,6 +208,8 @@ foreach ($k in Get-MainTabKeys) {
         $shot.Save((Join-Path $OutDir 'menu-chat-rows.png'), [System.Drawing.Imaging.ImageFormat]::Png); $shot.Dispose(); Write-Host (Join-Path $OutDir 'menu-chat-rows.png')
         $picker = New-ChatParentPicker -Candidates @(Get-ChatParentCandidates -Rows $st.Panels[$k].Views -ChatIds @('c2')) -Count 1
         Save-PreviewForm -Form $picker -Name 'dialog-set-parent'; $picker.Dispose()
+        $mergeDialog = New-ChatMergeDialog -Rows @($st.Panels[$k].Views | Select-Object -First 3) -ProfileName 'Default' -Running $true
+        Save-PreviewForm -Form $mergeDialog -Name 'dialog-merge-content'; $mergeDialog.Dispose()
         Clear-ChatPicked -Ctx $st.Panels[$k]
         $c = $st.Panels[$k];$c.View.show = 'NeedsAction'; $c.View.sortColumn = 'Title'; $c.View.descending = $false
         $c.ShowBox.SelectedItem = (Get-ChatShowChoices)['NeedsAction']; Update-ChatPanel -Ctx $c

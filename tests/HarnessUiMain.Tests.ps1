@@ -368,6 +368,7 @@ $ctx.List.SelectedItems.Clear()
 # ticks that survive filters (a set of ticked chat ids), Ctrl+A and Esc; tree behaviour is in ChatTicks.Tests.ps1
 $press = { param($keys) $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new($keys))) }
 $row = { param($t) @($ctx.List.Items | Where-Object { $_.Text -eq $t })[0] }
+$ctx.MouseButtonsProbe = { [System.Windows.Forms.MouseButtons]::None }   # the real mouse must not decide the outcome
 $ctx.Search.Text = ''; Update-ChatPanel -Ctx $ctx; $ctx.List.SelectedItems.Clear()
 Assert ($ctx.List.CheckBoxes) 'the chat rows have checkboxes'
 (& $row 'Same').Checked = $true; (& $row 'Newer').Checked = $true

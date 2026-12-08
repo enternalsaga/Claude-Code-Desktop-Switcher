@@ -43,7 +43,9 @@ try {
     Assert (-not (Get-ChatDropPlan -Rows $rows -ChatIds @('p') -HitChatId 'k2').Ok) 'drop on a child of itself is refused'
     Assert (-not (Get-ChatDropPlan -Rows $rows -ChatIds @('o') -HitChatId '').Ok) 'a top chat dropped on nothing changes nothing'
 
+    Assert ((Get-ChatReparentPlan -Rows $rows -ChatIds @('o') -ParentId 'k2').Moves[0].ParentTitle -ceq 'T-k2') 'a move carries the title of its new parent'
     $merge = Get-ChatMergePlan -Rows $rows -ChatIds @('k1', 'o')
+    Assert ($merge.Moves[0].ParentTitle -ceq 'T-k1') 'merged children get the kept chat title'
     Assert ($merge.Keep.Chat.ChatId -eq 'k1' -and $merge.Older[0].Chat.ChatId -eq 'o') 'merge keeps the most recently active chat'
     Assert ((& $ids $merge.Moves) -ceq 'f>k1') 'children of an archived chat move under the kept one'
     # the kept chat sits below an archived one: it takes that place, the chat in between hangs under it, no loop
@@ -66,16 +68,18 @@ try {
     # ---- the parent key: only it changes ---------------------------------------------------------------------------------------
     $head = '{"sessionId":"local_c","cliSessionId":"c1","title":"Child \"one\"","nested":{"spawnedFrom":{"sessionId":"local_deep"}},"text":"has ,} chars"'
     $file = Join-Path $tmp 'edit\local_c.json'
-    Write-Text $file ($head + ',"spawnedFrom":{"sessionId":"local_old","name":"n","userFork":true,"taskId":"t"},"forkedFromSessionId":"local_src","z":1}')
-    Set-ChatRecordParent -Path $file -ParentId 'local_new'
+    Write-Text $file ($head + ',"spawnedFrom":{"sessionId":"local_old","name":"n","title":"Old parent","userFork":true,"taskId":"t"},"forkedFromSessionId":"local_src","z":1}')
+    Set-ChatRecordParent -Path $file -ParentId 'local_new' -ParentTitle 'New parent'
     $got = [IO.File]::ReadAllText($file)
-    Assert ($got -ceq ($head + ',"spawnedFrom":{"sessionId":"local_new","name":"n","taskId":"t"},"forkedFromSessionId":"local_src","z":1}')) "existing link: only its session id (and userFork) change:`n$got"
+    Assert ($got -ceq ($head + ',"spawnedFrom":{"sessionId":"local_new","name":"n","title":"New parent","taskId":"t"},"forkedFromSessionId":"local_src","z":1}')) "existing link: session id and the parent's title change, userFork goes:`n$got"
     Set-ChatRecordParent -Path $file -ParentId ''
     $got = [IO.File]::ReadAllText($file)
     Assert ($got -ceq ($head + ',"z":1}')) "top level removes the parent keys, nothing else:`n$got"
-    Set-ChatRecordParent -Path $file -ParentId 'local_new'
+    Set-ChatRecordParent -Path $file -ParentId 'local_new' -ParentTitle 'The "parent"'
     $got = [IO.File]::ReadAllText($file)
-    Assert ($got -ceq ($head + ',"z":1,"spawnedFrom":{"sessionId":"local_new","sideSession":true,"title":"Child \"one\""}}')) "a new link is added, the rest byte-identical:`n$got"
+    Assert ($got -ceq ($head + ',"z":1,"spawnedFrom":{"sessionId":"local_new","sideSession":true,"title":"The \"parent\""}}')) "a new link holds the parent's title, the rest byte-identical:`n$got"
+    Set-ChatRecordParent -Path $file -ParentId 'local_unknown'
+    Assert ((Get-Content $file -Raw | ConvertFrom-Json).spawnedFrom.title -ceq '') 'an unknown parent title is empty, never the child title'
     Assert ([IO.File]::ReadAllBytes($file)[0] -eq 123) 'no BOM is added'
     $before = [IO.File]::ReadAllText($file)
     $threw = ''
@@ -119,7 +123,8 @@ try {
     Assert ($r.Archived[0].Ok -and $r.Moved[0].Ok) "merge: $($r.Archived[0].Reason) $($r.Moved[0].Reason)"
     Assert (-not (Test-Path (Join-Path $s1 'acct\org\local_old.json')) -and -not (Test-Path (Join-Path $proj "$slug\$c1.jsonl")) -and -not (Test-Path (Join-Path $proj "$slug\$c1"))) 'the older chat and its transcript are gone'
     Assert ((Test-Path (Join-Path $s1 'acct\org\local_new.json')) -and (Test-Path (Join-Path $proj "$slug\$c2.jsonl"))) 'the kept chat is untouched'
-    Assert (((Get-Content (Join-Path $s1 'acct\org\local_kid.json') -Raw | ConvertFrom-Json).spawnedFrom.sessionId) -eq 'local_new') 'the child hangs under the kept chat'
+    $link = (Get-Content (Join-Path $s1 'acct\org\local_kid.json') -Raw | ConvertFrom-Json).spawnedFrom
+    Assert ($link.sessionId -eq 'local_new') 'the child hangs under the kept chat'
 
     # it is in the Storage archive and comes back from it
     $entries = @(Get-StorageArchiveIndex -Target $target)

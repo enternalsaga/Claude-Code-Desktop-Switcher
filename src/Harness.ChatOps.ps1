@@ -26,6 +26,13 @@ function Get-ChatAncestorIds {
     while ($Map.ContainsKey($at) -and -not $seen.ContainsKey($Map[$at])) { $at = $Map[$at]; $seen[$at] = $true; $at }
 }
 
+# The title of a chat in the list, '' when it is not there.
+function Get-ChatRowTitle {
+    param([array]$Rows, [string]$ChatId)
+    if (-not $ChatId) { return '' }
+    return [string](@($Rows) | Where-Object { $_ -and [string]$_.Chat.ChatId -eq $ChatId } | Select-Object -First 1).Title
+}
+
 # What setting a parent changes. -ParentId '' means top level. A chosen chat whose ancestor is chosen too moves with it (a
 # ticked tree keeps its shape). A parent that is the chat itself or below it is refused: it would make a loop.
 function Get-ChatReparentPlan {
@@ -41,7 +48,7 @@ function Get-ChatReparentPlan {
             $refused.Add(@{ ChatId = $id; Reason = 'A chat cannot go under itself or under one of its own child sessions.' }); continue
         }
         if ([string]$current[$id] -eq $ParentId) { continue }
-        $moves.Add(@{ ChatId = $id; ParentId = $ParentId })
+        $moves.Add(@{ ChatId = $id; ParentId = $ParentId; ParentTitle = (Get-ChatRowTitle -Rows $Rows -ChatId $ParentId) })
     }
     return @{ Moves = $moves.ToArray(); Refused = $refused.ToArray() }
 }
@@ -76,10 +83,10 @@ function Get-ChatMergePlan {
     $moves = New-Object Collections.Generic.List[object]
     foreach ($r in @($Rows)) {
         $id = [string]$r.Chat.ChatId; $p = [string]$map[$id]
-        if ($id -ne $keep -and -not $old.ContainsKey($id) -and $p -and $old.ContainsKey($p)) { $moves.Add(@{ ChatId = $id; ParentId = $keep; After = $p }) }
+        if ($id -ne $keep -and -not $old.ContainsKey($id) -and $p -and $old.ContainsKey($p)) { $moves.Add(@{ ChatId = $id; ParentId = $keep; ParentTitle = [string]$chosen[0].Title; After = $p }) }
     }
     $top = @(Get-ChatAncestorIds -Map $map -ChatId $keep | Where-Object { $old.ContainsKey($_) }) | Select-Object -Last 1
-    if ($top) { $moves.Add(@{ ChatId = $keep; ParentId = [string]$map[$top]; After = [string]$top }) }
+    if ($top) { $moves.Add(@{ ChatId = $keep; ParentId = [string]$map[$top]; ParentTitle = (Get-ChatRowTitle -Rows $Rows -ChatId ([string]$map[$top])); After = [string]$top }) }
     return @{ Keep = $chosen[0]; Older = @($chosen | Select-Object -Skip 1); Moves = $moves.ToArray() }
 }
 
@@ -109,9 +116,10 @@ function Get-JsonTopLevelValueSpan {
     return $null
 }
 
-# The record text with its parent set (-ParentId '' = top level). Only the parent link changes; every other byte stays.
+# The record text with its parent set (-ParentId '' = top level). Only the parent link changes; every other byte stays. The
+# title inside the link is the parent's ('' when it is not known): it is what Claude shows for the link.
 function Set-ChatParentText {
-    param([Parameter(Mandatory)][string]$Json, [string]$ParentId = '', [string]$Title = '')
+    param([Parameter(Mandatory)][string]$Json, [string]$ParentId = '', [string]$ParentTitle = '')
     if (-not $ParentId) { return (Remove-JsonTopLevelKeys $Json @('spawnedFrom', 'forkedFromSessionId')) }
     $span = Get-JsonTopLevelValueSpan -Json $Json -Key 'spawnedFrom'
     $old = $(if ($span) { $Json.Substring($span.Start, $span.Length) } else { '' })
@@ -119,8 +127,10 @@ function Set-ChatParentText {
     if ($old.StartsWith('{')) {
         $link = Set-JsonTopLevelString $old 'sessionId' $ParentId
         if ($link) { $link = Remove-JsonTopLevelKeys $link @('userFork') }   # it is no longer the fork the user made
+        $had = $(if ($link) { Get-JsonTopLevelValueSpan -Json $link -Key 'title' })
+        if ($had) { $link = $link.Substring(0, $had.Start) + (ConvertTo-Json $ParentTitle -Compress) + $link.Substring($had.Start + $had.Length) }
     }
-    if (-not $link) { $link = [ordered]@{ sessionId = $ParentId; sideSession = $true; title = $Title } | ConvertTo-Json -Compress }
+    if (-not $link) { $link = [ordered]@{ sessionId = $ParentId; sideSession = $true; title = $ParentTitle } | ConvertTo-Json -Compress }
     if ($span) { return $Json.Substring(0, $span.Start) + $link + $Json.Substring($span.Start + $span.Length) }
     $close = $Json.LastIndexOf('}')
     $before = $close - 1; while ([char]::IsWhiteSpace($Json[$before])) { $before-- }
@@ -131,14 +141,12 @@ function Set-ChatParentText {
 # Rewrites one record through a temporary file. Nothing is written when the record changed while it was being edited.
 # -BeforeReplace is a hook for tests.
 function Set-ChatRecordParent {
-    param([Parameter(Mandatory)][string]$Path, [string]$ParentId = '', [scriptblock]$BeforeReplace)
+    param([Parameter(Mandatory)][string]$Path, [string]$ParentId = '', [string]$ParentTitle = '', [scriptblock]$BeforeReplace)
     $bytes = [IO.File]::ReadAllBytes($Path)
     $bom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
     $utf8 = New-Object Text.UTF8Encoding($false)
     $text = $utf8.GetString($bytes, $(if ($bom) { 3 } else { 0 }), $bytes.Length - $(if ($bom) { 3 } else { 0 }))
-    $titleSpan = Get-JsonTopLevelValueSpan -Json $text -Key 'title'
-    $title = $(if ($titleSpan) { [string]($text.Substring($titleSpan.Start, $titleSpan.Length) | ConvertFrom-Json) } else { '' })
-    $new = Set-ChatParentText -Json $text -ParentId $ParentId -Title $title
+    $new = Set-ChatParentText -Json $text -ParentId $ParentId -ParentTitle $ParentTitle
     if ($new -ceq $text) { return }
     $tmp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N')
     try {
@@ -239,7 +247,7 @@ function Invoke-ChatReparent {
             try {
                 $paths = @(Get-ChatRecordPaths -SessionRoot $SessionRoot -ChatId $m.ChatId)
                 if (-not $paths.Count) { throw 'Its file is gone.' }
-                foreach ($p in $paths) { Set-ChatRecordParent -Path $p -ParentId ([string]$m.ParentId) }
+                foreach ($p in $paths) { Set-ChatRecordParent -Path $p -ParentId ([string]$m.ParentId) -ParentTitle ([string]$m.ParentTitle) }
                 $row.Ok = $true
             } catch { $row.Reason = $_.Exception.Message }
         }

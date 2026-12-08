@@ -36,6 +36,7 @@ $ticked = { (@($ctx.Picked.Keys) | Sort-Object) -join ',' }
 $boxes = { (@($ctx.List.Items | Where-Object { $_.Checked } | ForEach-Object { $_.Tag.Chat.ChatId }) | Sort-Object) -join ',' }
 $press = { param($keys) $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new($keys))) }
 $reset = { $ctx.Search.Text = ''; $ctx.Collapsed = @{}; Update-ChatPanel -Ctx $ctx; Clear-ChatPicked -Ctx $ctx }
+$ctx.MouseButtonsProbe = { [System.Windows.Forms.MouseButtons]::None }   # the real mouse must not decide the outcome
 
 # the pure subtree
 Assert (((Get-ChatSubtreeIds -Rows $ctx.Views -ChatIds @('k1', 'o')) | Sort-Object) -join ',' -ceq 'g1,k1,o') 'subtree of several chats'
@@ -95,6 +96,19 @@ $it = & $row 'o'; $y = $it.Bounds.Top + [int]($it.Bounds.Height / 2)
 Assert ((& $ticked) -ceq 'o') "a click on the box ticks: $(& $ticked)"
 & $click ($it.GetBounds('Label').Left + 40) $y
 Assert ((& $ticked) -ceq 'o' -and $ctx.List.SelectedItems.Count -eq 1) 'a click on the text selects and leaves the tick alone'
+
+# with the left button down and the pointer off the box, the box does not change; on the box it does
+& $reset
+$realPointer = ${function:Test-ChatPointerOnTickBox}
+$ctx.MouseButtonsProbe = { [System.Windows.Forms.MouseButtons]::Left }
+function Test-ChatPointerOnTickBox { param($Ctx) return $false }
+(& $row 'o').Checked = $true
+Assert ((& $ticked) -ceq '' -and (& $boxes) -ceq '') "a button held outside the box blocks the toggle: $(& $ticked) / $(& $boxes)"
+function Test-ChatPointerOnTickBox { param($Ctx) return $true }
+(& $row 'o').Checked = $true
+Assert ((& $ticked) -ceq 'o') 'on the box the toggle goes through'
+${function:Test-ChatPointerOnTickBox} = $realPointer
+$ctx.MouseButtonsProbe = { [System.Windows.Forms.MouseButtons]::None }
 
 # the actions: ticked first, selected rows when nothing is ticked
 & $reset

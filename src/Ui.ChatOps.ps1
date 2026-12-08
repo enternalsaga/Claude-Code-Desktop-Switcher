@@ -120,7 +120,9 @@ function Start-ChatOpsAction {
         $request = @{ Roots = $roots; Profile = @{ Id = [string]$profile.Id; Name = [string]$profile.Name; SessionRoot = (Get-CodeSessionRoot -TargetProfile $profile) }
                       ChatIds = @($work.ChatIds); Moves = @($work.Moves); Target = $target; MachineId = (Get-StorageThisMachine); Running = (Get-StorageRunningIds -Roots $roots) }
         $titles = @{}; foreach ($v in $Ctx.Views) { $titles[[string]$v.Chat.ChatId] = [string]$v.Title }
-        Start-ChatOpsJob -Ctx $Ctx -Kind $Kind -Request $request -Titles $titles -Reopen $(if ($closed) { $profile })
+        $reopen = $(if ($closed) { $profile })
+        Start-ChatOpsJob -Ctx $Ctx -Script "param(`$A, `$Progress, `$Cancel)`nInvoke-ChatOps -Request `$A -Progress `$Progress -CancelToken `$Cancel" -Arguments $request -Total ($request.ChatIds.Count + $request.Moves.Count) `
+            -Done { param($c, $job) Complete-ChatOpsJob -Ctx $c -Job $job -Kind $Kind -Titles $titles -Reopen $reopen }.GetNewClosure()
         $closed = $false   # the job opens it again when it ends
     } catch {
         Write-HarnessLog "Chats ${Kind}: $($_.Exception.Message)"
@@ -128,18 +130,19 @@ function Start-ChatOpsAction {
     } finally { if ($closed) { Resume-ChatOpsProfile -Profile $profile } }
 }
 
+# Runs script text in the background with the progress bar of the panel; -Done (Ctx, Job) runs on the window's thread.
 function Start-ChatOpsJob {
-    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Kind, [Parameter(Mandatory)]$Request, [hashtable]$Titles = @{}, $Reopen)
-    $job = Start-StorageJob -Script "param(`$A, `$Progress, `$Cancel)`nInvoke-ChatOps -Request `$A -Progress `$Progress -CancelToken `$Cancel" -Arguments $Request -Total (@($Request.ChatIds).Count + @($Request.Moves).Count)
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Script, [Parameter(Mandatory)]$Arguments, [int]$Total = 0, [string]$Text = 'Working on the chats...', [Parameter(Mandatory)][scriptblock]$Done)
+    $job = Start-StorageJob -Script $Script -Arguments $Arguments -Total $Total
     $Ctx.Busy = $true; Update-ChatButtons -Ctx $Ctx
-    $Ctx.Status.Text = 'Working on the chats...'; Set-ChatJobProgress -Ctx $Ctx -Progress $job.Progress
+    $Ctx.Status.Text = $Text; Set-ChatJobProgress -Ctx $Ctx -Progress $job.Progress
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 300
-    $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Kind = $Kind; Titles = $Titles; Reopen = $Reopen }
+    $state = @{ Ctx = $Ctx; Job = $job; Timer = $timer; Done = $Done }
     $timer.Add_Tick({
         if (-not $state.Job.Progress['Finished']) { Set-ChatJobProgress -Ctx $state.Ctx -Progress $state.Job.Progress; return }
         $state.Timer.Stop(); $state.Timer.Dispose()
-        Complete-ChatOpsJob -Ctx $state.Ctx -Job $state.Job -Kind $state.Kind -Titles $state.Titles -Reopen $state.Reopen
+        & $state.Done $state.Ctx $state.Job
     }.GetNewClosure())
     $timer.Start()
 }
@@ -285,7 +288,7 @@ function Add-ChatOpsMenu {
     $menu = $Ctx.List.ContextMenuStrip
     [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
     $items = @{}
-    foreach ($d in @(@('SetParent', 'Set parent...'), @('TopLevel', 'Make top level'), @('Merge', 'Merge into the newer'), @('Archive', 'Archive...'))) {
+    foreach ($d in @(@('SetParent', 'Set parent...'), @('TopLevel', 'Make top level'), @('Merge', 'Merge into the newer'), @('Content', 'Merge content...'), @('Archive', 'Archive...'))) {
         $mi = New-Object System.Windows.Forms.ToolStripMenuItem($d[1])
         $mi.Tag = $d[0]
         [void]$menu.Items.Add($mi); $items[$d[0]] = $mi
@@ -294,11 +297,12 @@ function Add-ChatOpsMenu {
     $items.SetParent.Add_Click({ Invoke-ChatSetParent -Ctx $ctx }.GetNewClosure())
     $items.TopLevel.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -ChatIds (Get-ChatOpsIds -Ctx $ctx) -ParentId '' }.GetNewClosure())
     $items.Merge.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'Merge' -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
+    $items.Content.Add_Click({ Start-ChatContentMerge -Ctx $ctx -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
     $items.Archive.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'Archive' -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
     $menu.Add_Opening({
         $n = @(Get-ChatOpsIds -Ctx $ctx).Count
         foreach ($k in 'SetParent', 'TopLevel', 'Archive') { $items[$k].Enabled = ($n -ge 1 -and -not $ctx.Busy) }
-        $items.Merge.Enabled = ($n -ge 2 -and -not $ctx.Busy)
+        foreach ($k in 'Merge', 'Content') { $items[$k].Enabled = ($n -ge 2 -and -not $ctx.Busy) }
     }.GetNewClosure())
     $Ctx.OpsMenu = $items
     $Ctx.List.Add_KeyDown({

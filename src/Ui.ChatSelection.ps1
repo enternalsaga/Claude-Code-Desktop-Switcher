@@ -84,9 +84,11 @@ function Test-ChatPointerOnTickBox {
 }
 
 # The list also toggles a box on a double click on the row's text; a click anywhere but the box only selects.
+# $Ctx.MouseButtonsProbe replaces the real mouse in tests: a button held anywhere on the machine would count.
 function Test-ChatTickBlocked {
     param([Parameter(Mandatory)]$Ctx)
-    if (-not ([System.Windows.Forms.Control]::MouseButtons -band [System.Windows.Forms.MouseButtons]::Left)) { return $false }
+    $buttons = $(if ($Ctx.MouseButtonsProbe) { & $Ctx.MouseButtonsProbe } else { [System.Windows.Forms.Control]::MouseButtons })
+    if (-not ($buttons -band [System.Windows.Forms.MouseButtons]::Left)) { return $false }
     return (-not (Test-ChatPointerOnTickBox -Ctx $Ctx))
 }
 
