@@ -82,6 +82,7 @@ function Get-ChatBatchResult {
     $parts = @('{0} {1} of {2} chat(s).' -f $Verb, $done, ($items.Count + $Skipped))
     if ($Skipped) { $parts += '{0} skipped ({1}).' -f $Skipped, $SkipReason }
     foreach ($f in $failed) { $parts += '"{0}": {1}' -f $f.Title, $f.Result.Text }
+    foreach ($n in @($items | Where-Object { $_.Result.Note })) { $parts += '"{0}": {1}.' -f $n.Title, $n.Result.Note }
     $prompts = @($items | Where-Object { $_.Result.Prompt } | ForEach-Object { [string]$_.Result.Prompt })
     if ($prompts.Count -gt 1) { $parts += 'Only the last opening prompt is on the clipboard.' }
     $errors = @($failed | Where-Object { $_.Result.Kind -eq 'error' }).Count

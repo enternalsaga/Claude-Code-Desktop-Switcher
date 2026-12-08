@@ -322,6 +322,7 @@ function New-HarnessChatPanel {
     $miGroup = New-Object System.Windows.Forms.ToolStripMenuItem('Move whole project')
     $miGroup.Add_Click({ Invoke-ChatMoveWholeProject -Ctx $ctx }.GetNewClosure())
     [void]$list.ContextMenuStrip.Items.Add($miGroup)
+    if (Get-Command Add-ChatOpsMenu -ErrorAction SilentlyContinue) { Add-ChatOpsMenu -Ctx $ctx }
     return $ctx
 }
 

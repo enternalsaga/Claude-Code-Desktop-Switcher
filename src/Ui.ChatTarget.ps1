@@ -212,7 +212,8 @@ function Invoke-ChatMoveOne {
     try {
         $r = Invoke-HarnessTransfer -Chat $Chat -SourceHarness $HarnessName -Target $Target
         $kind = $(if ($r.Status -eq 'close-first') { 'warning' } else { 'message' })
-        return @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $Target); Prompt = $r.Prompt; Restart = (Test-ChatPullNeedsRestart -Profile $Target -Status ([string]$r.Status)) }
+        return @{ Kind = $kind; Text = (Get-HarnessTransferMessage -Result $r -Target $Target); Prompt = $r.Prompt; Restart = (Test-ChatPullNeedsRestart -Profile $Target -Status ([string]$r.Status))
+            Note = $(if ($r.PSObject.Properties['TargetNewer'] -and $r.TargetNewer) { 'the copy there is newer, so it was kept' }) }
     } catch { return @{ Kind = 'error'; Text = (Get-SyncErrorMessage -Message $_.Exception.Message); Prompt = $null } }
 }
 

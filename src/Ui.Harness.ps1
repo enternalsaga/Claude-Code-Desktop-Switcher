@@ -116,8 +116,10 @@ function Invoke-HarnessTransfer {
         # only the chat json needs copying. Same call Import-ClaudeNative ends with, without the bundle, zip and extract.
         $store = Get-CodeSessionStore -Target $Target
         if (-not $store) { throw ("Could not find {0}'s chat folder" -f $Target.Name) }
+        $there = Join-Path $store.FullName $Chat.Session.File.Name
+        $newer = (Test-Path -LiteralPath $there) -and (Get-SessionActivityAt $there) -gt $Chat.Session.Activity
         $status = Copy-CodeSession -Session $Chat.Session -Store $store
-        return [pscustomobject]@{ Mode = $mode; Status = $(if ($status -is [string] -and $status) { $status } else { 'copied' }); Bundle = $null; Manifest = $null; ThreadId = $null; Path = $null; Prompt = $null; Root = $null; CwdMissing = $false }
+        return [pscustomobject]@{ Mode = $mode; Status = $(if ($status -is [string] -and $status) { $status } else { 'copied' }); Bundle = $null; Manifest = $null; ThreadId = $null; Path = $null; Prompt = $null; Root = $null; CwdMissing = $false; TargetNewer = [bool]$newer }
     }
     $exp = Export-HarnessChatBundle -Chat $Chat -SourceHarness $SourceHarness -BundleDir $BundleDir
     return (Invoke-HarnessImport -BundlePath $exp.Bundle -Manifest $exp.Manifest -Target $Target -SourceHarness $SourceHarness)
@@ -155,6 +157,9 @@ function Get-HarnessTransferMessage {
     $folderNote = $(if ($Result.PSObject.Properties['CwdMissing'] -and $Result.CwdMissing) { " The chat's working folder does not exist on this machine yet; create it, or the chat opens without one." } else { '' })
     if ($Result.PSObject.Properties['Divergence'] -and $Result.Divergence -eq 'diverged' -and $Result.Status -eq 'handoff') {
         return "This chat changed on both machines, so it was not overwritten. A new chat was started in $name from the copy on Drive instead; the opening prompt is on the clipboard."
+    }
+    if ($Result.PSObject.Properties['TargetNewer'] -and $Result.TargetNewer) {
+        return "$name has a newer copy of this chat, so it was kept" + $(if ($Result.Status -eq 'renamed') { '; only its title was updated.' } else { '.' })
     }
     switch ($Result.Status) {
         'copied'            { return "Copied into $name.$folderNote" }
