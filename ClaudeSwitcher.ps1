@@ -3154,7 +3154,8 @@ $form.Add_VisibleChanged({ if ($form.Visible) { $refresh.Start() } else { $refre
 
 $signalTimer = New-Object System.Windows.Forms.Timer
 $signalTimer.Interval = 250
-$signalTimer.Add_Tick({ if ($script:ShowSignal.WaitOne(0)) { Show-Switcher }; if (Get-Command Invoke-UpdateReopenTick -ErrorAction SilentlyContinue) { Invoke-UpdateReopenTick } })   # the reopen step after a Claude update (src\Harness.AppUpdate.ps1) does its own 30 s throttle
+$script:HasUpdateReopenTick = [bool](Get-Command Invoke-UpdateReopenTick -ErrorAction SilentlyContinue)   # looked up once, not 4 times a second
+$signalTimer.Add_Tick({ if ($script:ShowSignal.WaitOne(0)) { Show-Switcher }; if ($script:HasUpdateReopenTick) { Invoke-UpdateReopenTick } })   # the reopen step after a Claude update (src\Harness.AppUpdate.ps1) does its own 30 s throttle
 $signalTimer.Start()
 
 # Fast, for about 25 s after the switcher launches a profile, so the window is tagged
