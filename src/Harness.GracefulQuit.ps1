@@ -91,10 +91,12 @@ function Test-ProcessAlive {
 
 # Asks the process to quit through the Restart Manager and waits for it and its children. Returns 'graceful' (it quit by
 # itself; children it left behind are ended), 'forced' (it had to be killed) or 'failed' (it is still running). Never throws.
+# -ExpectedName: the process name (no .exe) the PID must have. A number that now belongs to another program is left alone and
+# the answer is 'failed'. Without it there is no check.
 # -Rm (id, seconds -> error code) and -Kill (id) are replaced by tests.
 function Stop-ProcessGracefully {
     param(
-        [Parameter(Mandatory)][int]$ProcessId, [int]$TimeoutSec = 15,
+        [Parameter(Mandatory)][int]$ProcessId, [int]$TimeoutSec = 15, [string]$ExpectedName,
         [scriptblock]$Rm = { param($id, $sec) if (-not (Initialize-GracefulQuitType)) { return -1 }; return [HarnessQuit.RestartManager]::Shutdown($id, $sec * 1000) },
         [scriptblock]$Kill = { param($id) & taskkill.exe /PID $id /T /F 2>$null | Out-Null }
     )
@@ -102,6 +104,7 @@ function Stop-ProcessGracefully {
     try {
         $main = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
         if (-not $main) { return 'graceful' }
+        if ($ExpectedName -and $main.ProcessName -ne $ExpectedName) { return 'failed' }   # -ne ignores case
         $children = @(Get-ProcessDescendants -ProcessId $ProcessId)
         $deadline = (Get-Date).AddSeconds($TimeoutSec)
         $code = -1

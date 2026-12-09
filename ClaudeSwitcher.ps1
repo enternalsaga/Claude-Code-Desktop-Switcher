@@ -308,6 +308,8 @@ if ($ClaudePath) { Set-Setting 'ClaudePath' $script:ClaudeApp.Exe }
 if ($PSScriptRoot -and (Test-Path -LiteralPath "$PSScriptRoot\src")) { foreach ($harnessFile in (Get-ChildItem -LiteralPath "$PSScriptRoot\src" -Filter '*.ps1')) {
     try { . $harnessFile.FullName } catch { try { Add-Content -LiteralPath $script:LogPath -Value ("[{0}] Skipped src\{1}: {2}" -f (Get-Date -Format 's'), $harnessFile.Name, $_.Exception.Message) } catch { } } } }
 # <<< harness-src
+# Which of Claude, Codex and Antigravity were updated since the last start (src\Harness.AppUpdate.ps1). Not on shortcut launches: they must stay fast.
+if (-not ([bool]$Launch -or [bool]$HandleLink -or [bool]$OpenLink) -and (Get-Command Update-AppVersionSnapshot -ErrorAction SilentlyContinue)) { Update-AppVersionSnapshot }
 if (-not $script:ApxnSplash -and (Get-Command Start-ApxnSplash -ErrorAction SilentlyContinue) -and (Test-ApxnSplashGuiStart -Bound $PSBoundParameters)) { $null = Start-ApxnSplash }
 if ($script:ApxnSplash) { Write-ApxnSplash 'step Loading the switcher' }
 # >>> harness-register
@@ -2908,7 +2910,7 @@ function Restart-ClaudeProfile {
     param([Parameter(Mandatory)]$Target, [Parameter(Mandatory)][int]$ProcessId)
     $statusLine.Text = "Restarting '$($Target.Name)'..."
     # A normal quit lets Claude resume the sessions that were working; the forced kill is the fallback (src\Harness.GracefulQuit.ps1).
-    if (Get-Command Stop-ProcessGracefully -ErrorAction SilentlyContinue) { $script:LastClaudeQuitMode = Stop-ProcessGracefully -ProcessId $ProcessId }
+    if (Get-Command Stop-ProcessGracefully -ErrorAction SilentlyContinue) { $script:LastClaudeQuitMode = Stop-ProcessGracefully -ProcessId $ProcessId -ExpectedName 'claude' }
     else { & taskkill.exe /PID $ProcessId /T /F | Out-Null; $script:LastClaudeQuitMode = 'forced' }
     $deadline = (Get-Date).AddSeconds(15)
     while ((Get-RunningProfileMap)[$Target.Path.TrimEnd('\')] -and (Get-Date) -lt $deadline) {
@@ -3152,7 +3154,7 @@ $form.Add_VisibleChanged({ if ($form.Visible) { $refresh.Start() } else { $refre
 
 $signalTimer = New-Object System.Windows.Forms.Timer
 $signalTimer.Interval = 250
-$signalTimer.Add_Tick({ if ($script:ShowSignal.WaitOne(0)) { Show-Switcher } })
+$signalTimer.Add_Tick({ if ($script:ShowSignal.WaitOne(0)) { Show-Switcher }; if (Get-Command Invoke-UpdateReopenTick -ErrorAction SilentlyContinue) { Invoke-UpdateReopenTick } })   # the reopen step after a Claude update (src\Harness.AppUpdate.ps1) does its own 30 s throttle
 $signalTimer.Start()
 
 # Fast, for about 25 s after the switcher launches a profile, so the window is tagged

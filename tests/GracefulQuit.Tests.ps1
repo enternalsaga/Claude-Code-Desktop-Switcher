@@ -56,6 +56,16 @@ try {
     $r = Stop-ProcessGracefully -ProcessId $gone.Id -TimeoutSec 1 -Rm { param($id, $sec) throw 'must not be called' } -Kill $kill
     Assert ($r -ceq 'graceful' -and $script:Killed.Count -eq 0) "nothing to stop: $r"
 
+    # wrong name: the PID now belongs to another program, so nothing is stopped
+    $p = New-Sleeper; $script:Killed = @(); $script:RmCalled = $false
+    $r = Stop-ProcessGracefully -ProcessId $p.Id -TimeoutSec 2 -ExpectedName 'claude' -Rm { param($id, $sec) $script:RmCalled = $true; return 0 } -Kill $kill
+    Assert ($r -ceq 'failed' -and -not (Test-Gone $p) -and $script:Killed.Count -eq 0 -and -not $script:RmCalled) "wrong name: failed, the process is untouched and still alive ($r)"
+    Stop-Process -Id $p.Id -Force
+    # right name: same behaviour as without the check (the name compare ignores case)
+    $p = New-Sleeper; $script:Killed = @()
+    $r = Stop-ProcessGracefully -ProcessId $p.Id -TimeoutSec 5 -ExpectedName 'PowerShell' -Rm { param($id, $sec) Stop-Process -Id $id -Force; return 0 } -Kill $kill
+    Assert ($r -ceq 'graceful' -and (Test-Gone $p)) "right name: stopped as before ($r)"
+
     # the real Restart Manager on a throwaway process in its own hidden console: Windows does close it (checked 2026-12-08)
     $p = New-Sleeper; Start-Sleep -Seconds 2
     $watch = [Diagnostics.Stopwatch]::StartNew()
