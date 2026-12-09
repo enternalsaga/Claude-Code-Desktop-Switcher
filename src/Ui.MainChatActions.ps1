@@ -95,7 +95,9 @@ function Get-ChatBatchResult {
 
 function Invoke-ChatPanelAction {
     param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Name, [array]$Views)
-    $views = $(if ($PSBoundParameters.ContainsKey('Views')) { @($Views) } else { @(Get-ChatPanelSelections -Ctx $Ctx) })   # -Views: rows chosen apart from the list (a whole project)
+    # pending moves of the tree: apply or drop them first (Load asks in Update-ChatPanel)
+    if ($Name -in 'Move', 'Push', 'Pull' -and $Ctx.Pending -and $Ctx.Pending.Count -and -not (Confirm-ChatPending -Ctx $Ctx)) { return }
+    $views =$(if ($PSBoundParameters.ContainsKey('Views')) { @($Views) } else { @(Get-ChatPanelSelections -Ctx $Ctx) })   # -Views: rows chosen apart from the list (a whole project)
     $profile = $Ctx.Profile
     if ($Name -eq 'Continue') {
         if ($profile) { Invoke-HarnessTrayLaunch -Harness $Ctx.Harness -Profile $profile }

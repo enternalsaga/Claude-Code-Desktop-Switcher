@@ -51,6 +51,7 @@ function Start-ChatContentMerge {
     param([Parameter(Mandatory)]$Ctx, [string[]]$ChatIds)
     $profile = $Ctx.Profile
     if ($Ctx.Busy -or -not $profile) { return }
+    if ($Ctx.Pending -and $Ctx.Pending.Count -and -not (Confirm-ChatPending -Ctx $Ctx)) { return }   # pending moves of the tree: apply or drop them first
     try {
         $plan = Get-ChatContentMergePlan -Rows $Ctx.Views -ChatIds $ChatIds
         if (-not $plan) { Show-ChatPanelResult -Ctx $Ctx -Result @{ Kind = 'warning'; Text = 'Tick two or more chats to merge them.' }; return }

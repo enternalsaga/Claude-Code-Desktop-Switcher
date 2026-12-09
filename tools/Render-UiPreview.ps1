@@ -12,7 +12,7 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()   # as ClaudeSwitcher.ps1 does: the chat list's project groups need it
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 $env:COMPUTERNAME = 'PREVIEW-PC'   # this process only: the pictures must not carry the real machine name
-foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions', 'Harness.ChatOps', 'Ui.ChatOps', 'Ui.ChatMerge') { . (Join-Path $Root "src\$f.ps1") }
+foreach ($f in 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.MainDrive', 'Ui.Harness', 'Ui.Sync', 'Ui.SyncWizard', 'Ui.Tray', 'Harness.Sync.Config', 'Storage.Guard', 'Storage.Scan', 'Storage.Inventory', 'Ui.Storage', 'Ui.StorageActions', 'Harness.ChatOps', 'Ui.ChatOps', 'Ui.ChatStaging', 'Ui.ChatDrag', 'Ui.ChatMerge') { . (Join-Path $Root "src\$f.ps1") }
 function Get-StorageRootsFromConfig { param($Config) return @{} }   # the Storage tab reads nothing until Scan is pressed
 function Get-SyncMachine { [pscustomobject]@{ Id = 'aaaaaaaa-0000-4000-8000-000000000001'; Name = 'PREVIEW-PC' } }
 function Get-StorageArchiveIndex { param($Target, [switch]$AllMachines) return @([pscustomobject]@{ key = 'claude:c1'; harness = 'claude'; title = 'Fix login redirect'; bytes = 10MB; zipBytes = 2MB; lastActivity = 1; archivedAt = '2026-11-14T10:00:00Z'; machineId = 'm1'; entry = 'claude/2026-11/c1.harchive.zip'; sha256 = ('a' * 64) }) }
@@ -219,6 +219,17 @@ foreach ($k in Get-MainTabKeys) {
         [void]$c.Progress.Handle; for ($i = 0; $i -lt 20; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }   # the bar animates up to its value
         Save-PreviewForm -Form $form -Name 'tab-claude-moving' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
         Hide-ChatJobProgress -Ctx $c
+        # a staged move: the moved row in blue, Apply (N) and Discard in the bar; then a drag with the insertion line at the row's indent
+        $c.View.show = 'All'; $c.View.sortColumn = 'Last active'; $c.View.descending = $true; $c.ShowBox.SelectedItem = (Get-ChatShowChoices)['All']; Update-ChatPanel -Ctx $c
+        Set-ChatPendingParent -Ctx $c -ChatIds @('c3') -ParentId 'c1'
+        Save-PreviewForm -Form $form -Name 'tab-claude-staged' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
+        Start-ChatDrag -Ctx $c -Item $c.List.Items[0]
+        $at = @($c.List.Items | Where-Object { $_.Tag.Chat.ChatId -eq 'c2' })[0]; $ab = $at.Bounds
+        Show-ChatDropMark -Ctx $c -Target @{ Mode = 'Sibling'; Edge = 'After'; Item = $at; Top = $ab.Top; Bottom = $ab.Bottom; LineX = $at.GetBounds('Icon').Left } -Allowed $true
+        Save-PreviewForm -Form $form -Name 'tab-claude-drag-line' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
+        Show-ChatDropMark -Ctx $c -Target @{ Mode = 'Attach'; Item = $at } -Allowed $true
+        Save-PreviewForm -Form $form -Name 'tab-claude-drag-attach' -Page $st.Tabs.TabPages[$k] -Tabs $st.Tabs
+        Stop-ChatDrag -Ctx $c; Clear-ChatPending -Ctx $c -Redraw
     }
     if ($k -eq 'drive') {   # the Drive tab with a harness filter and a sort by title
         $dc = $st.Drive; $dc.HarnessBox.SelectedItem = 'Claude'; $dc.View.sortColumn = 'Title'; $dc.View.descending = $false; Update-SyncDriveTab -Ctx $dc

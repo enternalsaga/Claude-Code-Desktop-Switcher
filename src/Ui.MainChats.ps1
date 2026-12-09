@@ -362,6 +362,7 @@ function Update-ChatPanel {
     param([Parameter(Mandatory)]$Ctx, [switch]$Load)
     $st = Get-MainState
     $p = & $Ctx.GetProfile
+    if ($Ctx.Pending -and $Ctx.Pending.Count -and -not (Test-ChatPanelMayRedraw -Ctx $Ctx -Profile $p -Load:$Load)) { return }   # pending moves: apply or drop them first
     $Ctx.Profile = $p
     Update-ChatTargetChoices -Ctx $Ctx -Force:$Load
     $Ctx.Title.Text = $(if ($p) { 'Chats of {0}' -f $p.Name } else { 'Chats' })
@@ -380,6 +381,8 @@ function Update-ChatPanel {
         }
         $Ctx.Status.Text = $(if ($entry.Problem) { $entry.Problem } elseif ($sync.Error) { $sync.Error } else { 'Loaded {0} - {1} chat(s)' -f $entry.At.ToString('HH:mm'), $Ctx.Views.Count })
     } else { $Ctx.Status.Text = $(if ($p) { 'Chats not loaded yet.' } else { '' }) }
+    $Ctx.BaseViews = $Ctx.Views   # the records as they are; Views = BaseViews with the pending moves applied (Ui.ChatStaging)
+    if ($Ctx.Pending -and $Ctx.Pending.Count) { $Ctx.Views = @(Get-ChatViewsWithPending -Views $Ctx.Views -Pending $Ctx.Pending) }
     $Ctx.LoadButton.Visible = [bool]($p -and -not $entry)
     $Ctx.LoadButton.Text = 'Load chats'
     $Ctx.StatusBase = $Ctx.Status.Text
@@ -410,6 +413,7 @@ function Update-ChatPanel {
         $mirrorText = $(if (Get-Command Get-MirrorChatStatusText -ErrorAction SilentlyContinue) { Get-MirrorChatStatusText -Harness $Ctx.Harness.Name -Chat $v.Chat } else { '' })
         foreach ($t in $v.Folder, $v.When, $v.DriveText, (Get-ChatTargetCellText -Ctx $Ctx -Chat $v.Chat), $mirrorText) { [void]$it.SubItems.Add($t) }
         if ($v.CwdMissing) { $it.SubItems[1].ForeColor = [System.Drawing.Color]::FromArgb(200, 100, 10); $it.ToolTipText = $v.Tooltip }
+        if ($v.PSObject.Properties['Moved']) { Set-ChatMovedMark -Item $it }
         if ($Ctx.Picked.ContainsKey([string]$v.Chat.ChatId)) { $it.Checked = $true }
         [void]$Ctx.List.Items.Add($it)
         if ($selected.ContainsKey([string]$v.Chat.ChatId)) { $it.Selected = $true }
@@ -462,6 +466,7 @@ function Update-ChatButtons {
         $b.ForeColor = $(if ($lit) { [System.Drawing.Color]::White } else { $s.Ink })
     }
     Set-ChatTargetMoveState -Ctx $Ctx
+    if ($Ctx.ApplyButton) { Update-ChatPendingBar -Ctx $Ctx }
 }
 
 # Shows the answer of an action in the status line; only errors get a message box.

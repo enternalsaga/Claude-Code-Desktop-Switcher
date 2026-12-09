@@ -1,5 +1,5 @@
 # Ui.ChatOps.ps1 - Archive, Set parent and Merge on the chat list of a Claude profile: the right-click menu, the Delete key,
-# the parent picker, drag and drop, the questions and the background run. The file work is Harness.ChatOps.ps1. They act on
+# the parent picker, the questions and the background run (drag and drop: Ui.ChatDrag; staged moves: Ui.ChatStaging). The file work is Harness.ChatOps.ps1. They act on
 # the ticked chats, else the selected ones. Claude writes its records back from memory, so a running profile is closed
 # normally first and opened again after the change. Needs Ui.MainChats, Ui.ChatRestart and Ui.StorageActions. ASCII only.
 
@@ -13,12 +13,17 @@ function Get-ChatOpsTitleList {
 # The one question before a change. -Refused: @{ Title; Reason } left out. -Running: the profile has to restart.
 function Get-ChatOpsPrompt {
     param([Parameter(Mandatory)][ValidateSet('Archive', 'SetParent', 'Merge')][string]$Kind, [array]$Rows, [array]$Refused = @(), $Keep, [string]$ParentTitle = '',
-          [string]$ProfileName = '', [bool]$Running, [array]$Working = @(), [string]$TargetText = '')
+          [string]$ProfileName = '', [bool]$Running, [array]$Working = @(), [string]$TargetText = '', [array]$Moves)
     $n = @($Rows).Count
+    # -Moves: the pending moves of the tree, each under its own parent
+    $Moves = @($Moves | Where-Object { $_ })
+    $titles = @{}; foreach ($r in @($Rows)) { $titles[[string]$r.Chat.ChatId] = [string]$r.Title }
+    $moveLines = @($Moves | Select-Object -First 10 | ForEach-Object { '  - {0}  ->  {1}' -f $titles[[string]$_.ChatId], $(if ($_.ParentTitle) { "under '$($_.ParentTitle)'" } else { 'top level' }) })
+    if ($Moves.Count -gt 10) { $moveLines += '  ... and {0} more' -f ($Moves.Count - 10) }
     $text = switch ($Kind) {
         'Archive' { "Archive {0} chat(s) of '{1}'?`n{2}`n`nThey are zipped into the archive ({3}) and can be restored from Storage > Archived." -f $n, $ProfileName, (Get-ChatOpsTitleList $Rows), $TargetText }
         'Merge' { "Keep '{0}' ({1}), archive {2} older:`n{3}`n`nTheir child sessions move under the kept chat. The older ones can be restored from Storage > Archived." -f $Keep.Title, $Keep.When, $n, (Get-ChatOpsTitleList $Rows) }
-        'SetParent' { "{0}`n{1}" -f $(if ($ParentTitle) { "Put {0} chat(s) under '{1}'?" -f $n, $ParentTitle } else { 'Make {0} chat(s) top level?' -f $n }), (Get-ChatOpsTitleList $Rows) }
+        'SetParent' { if ($Moves.Count) { "Write {0} pending move(s) in the tree of '{1}'?`n{2}" -f $Moves.Count, $ProfileName, ($moveLines -join "`n") } else { "{0}`n{1}" -f $(if ($ParentTitle) { "Put {0} chat(s) under '{1}'?" -f $n, $ParentTitle } else { 'Make {0} chat(s) top level?' -f $n }), (Get-ChatOpsTitleList $Rows) } }
     }
     if (@($Refused).Count) { $text += "`n`nLeft out:`n" + ((@($Refused) | Select-Object -First 10 | ForEach-Object { '  - {0}: {1}' -f $_.Title, $_.Reason }) -join "`n") }
     if ($Running) {
@@ -93,19 +98,22 @@ function Get-ChatOpsTarget {
 
 # Asks, closes the profile when it runs, and starts the change in the background.
 function Start-ChatOpsAction {
-    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Kind, [string[]]$ChatIds, [string]$ParentId = '')
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)][string]$Kind, [string[]]$ChatIds, [string]$ParentId = '', [array]$Moves)
     $profile = $Ctx.Profile
-    if ($Ctx.Busy -or -not $profile -or -not @($ChatIds).Count) { return }
+    $Moves = @($Moves | Where-Object { $_ })
+    if ($Ctx.Busy -or -not $profile -or -not (@($ChatIds).Count -or $Moves.Count)) { return }
+    # -Moves: the pending moves of the tree, each with its own parent (Apply); Archive and Merge ask about them first
+    if ($Kind -ne 'SetParent' -and $Ctx.Pending -and $Ctx.Pending.Count -and -not (Confirm-ChatPending -Ctx $Ctx)) { return }
     $closed = $false
     try {
         $working = @(Get-ClaudeWorkingSessions -Profile $profile)
-        $work = Get-ChatOpsWork -Kind $Kind -Views $Ctx.Views -ChatIds $ChatIds -ParentId $ParentId -Working $working
+        $work = $(if ($Moves.Count) { Get-ChatOpsMovesWork -Views $Ctx.BaseViews -Moves $Moves } else { Get-ChatOpsWork -Kind $Kind -Views $Ctx.Views -ChatIds $ChatIds -ParentId $ParentId -Working $working })
         if ($work.Problem) { Show-ChatPanelResult -Ctx $Ctx -Result @{ Kind = 'warning'; Text = $work.Problem }; return }
         $target = $null
         if ($work.ChatIds.Count) { $target = Get-ChatOpsTarget; if (-not $target) { return } }
         $live = (Get-RunningProfileMap)[([string]$profile.Path).TrimEnd('\')]
         $parent = @($Ctx.Views | Where-Object { [string]$_.Chat.ChatId -eq $ParentId })[0]
-        $ask = Get-ChatOpsPrompt -Kind $Kind -Rows $work.Rows -Refused $work.Refused -Keep $work.Keep -ParentTitle ([string]$parent.Title) -ProfileName ([string]$profile.Name) -Running ([bool]$live) -Working $working -TargetText $(if ($target) { Get-StorageTargetText })
+        $ask = Get-ChatOpsPrompt -Kind $Kind -Rows $work.Rows -Refused $work.Refused -Keep $work.Keep -ParentTitle ([string]$parent.Title) -ProfileName ([string]$profile.Name) -Running ([bool]$live) -Working $working -TargetText $(if ($target) { Get-StorageTargetText }) -Moves $Moves
         if ((Show-Message $ask 'Chats' 'YesNo' 'Warning') -ne 'Yes') { return }
         if ($live) {
             Save-InterruptedSessions -Profile $profile -Sessions @(Get-ClaudeWorkingSessions -Profile $profile)   # read again: the box may have been open for a while
@@ -156,6 +164,7 @@ function Complete-ChatOpsJob {
         Close-StorageScan -Scan $Job
         $res = $(if ($p['Error']) { @{ Kind = 'error'; Text = "$Kind failed: $($p['Error'])" } } else { Get-ChatOpsResultText -Kind $Kind -Result @($p['Result'])[0] -Titles $Titles })
         $Ctx.Picked = @{}
+        if ($Ctx.Pending) { $Ctx.Pending = @{}; $Ctx.PendingFor = '' }   # written (or failed, and said so): the records are read again
         try { Update-ChatPanel -Ctx $Ctx -Load } catch { Write-HarnessLog "Chats ${Kind}: reading the chats again failed: $($_.Exception.Message)" }
         Show-ChatPanelResult -Ctx $Ctx -Result $res
     } catch {
@@ -231,53 +240,13 @@ function Get-ChatOpsIds {
     return @(Get-ChatPanelSelections -Ctx $Ctx | ForEach-Object { [string]$_.Chat.ChatId })
 }
 
-# A dragged row takes all ticked chats with it when it is ticked, else the selected rows when it is one of them.
-function Get-ChatDragIds {
-    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Item)
-    $id = [string]$Item.Tag.Chat.ChatId
-    if ($Ctx.Picked.ContainsKey($id)) { return @($Ctx.Picked.Keys) }
-    if ($Item.Selected) { return @($Ctx.List.SelectedItems | ForEach-Object { [string]$_.Tag.Chat.ChatId }) }
-    return @($id)
-}
-
-# The chat under a screen point, '' for empty space or a group header.
-function Get-ChatDropHit {
-    param([Parameter(Mandatory)]$Ctx, [int]$X, [int]$Y)
-    $pt = $Ctx.List.PointToClient((New-Object System.Drawing.Point($X, $Y)))
-    $item = $Ctx.List.GetItemAt($pt.X, $pt.Y)
-    return $(if ($item) { [string]$item.Tag.Chat.ChatId } else { '' })
-}
-
-function Add-ChatOpsDragDrop {
-    param([Parameter(Mandatory)]$Ctx)
-    $ctx = $Ctx
-    $Ctx.List.AllowDrop = $true
-    $Ctx.List.Add_ItemDrag({
-        if ($_.Button -ne 'Left' -or $ctx.Busy) { return }
-        $ctx.Dragged = @(Get-ChatDragIds -Ctx $ctx -Item $_.Item); $ctx.DragHit = $null
-        try { [void]$ctx.List.DoDragDrop('chat-rows', [System.Windows.Forms.DragDropEffects]::Move) } finally { $ctx.Dragged = $null }
-    }.GetNewClosure())
-    $Ctx.List.Add_DragOver({
-        if (-not $ctx.Dragged) { $_.Effect = [System.Windows.Forms.DragDropEffects]::None; return }
-        $hit = Get-ChatDropHit -Ctx $ctx -X $_.X -Y $_.Y
-        # this event repeats with every mouse move: the answer is worked out once per row
-        if ($ctx.DragHit -cne $hit) { $ctx.DragHit = $hit; $ctx.DragOk = (Get-ChatDropPlan -Rows $ctx.Views -ChatIds $ctx.Dragged -HitChatId $hit).Ok }
-        $_.Effect = $(if ($ctx.DragOk) { [System.Windows.Forms.DragDropEffects]::Move } else { [System.Windows.Forms.DragDropEffects]::None })
-    }.GetNewClosure())
-    $Ctx.List.Add_DragDrop({
-        if (-not $ctx.Dragged) { return }
-        $ids = @($ctx.Dragged); $hit = Get-ChatDropHit -Ctx $ctx -X $_.X -Y $_.Y
-        # asked after the drag has ended: a box opened inside it would leave the drag source frozen
-        [void]$ctx.List.BeginInvoke([Action]({ Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -ChatIds $ids -ParentId $hit }.GetNewClosure()))
-    }.GetNewClosure())
-}
-
+# Set parent... and Make top level only stage the move (Ui.ChatStaging); Apply writes it.
 function Invoke-ChatSetParent {
     param([Parameter(Mandatory)]$Ctx)
     $ids = @(Get-ChatOpsIds -Ctx $Ctx)
     if (-not $ids.Count) { return }
     $parent = Show-ChatParentPicker -Candidates @(Get-ChatParentCandidates -Rows $Ctx.Views -ChatIds $ids) -Count $ids.Count
-    if ($null -ne $parent) { Start-ChatOpsAction -Ctx $Ctx -Kind 'SetParent' -ChatIds $ids -ParentId $parent }
+    if ($null -ne $parent) { Set-ChatPendingParent -Ctx $Ctx -ChatIds $ids -ParentId $parent }
 }
 
 # Claude profiles only: other harnesses keep their chats differently.
@@ -295,7 +264,7 @@ function Add-ChatOpsMenu {
     }
     $items.Archive.ShortcutKeyDisplayString = 'Del'
     $items.SetParent.Add_Click({ Invoke-ChatSetParent -Ctx $ctx }.GetNewClosure())
-    $items.TopLevel.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -ChatIds (Get-ChatOpsIds -Ctx $ctx) -ParentId '' }.GetNewClosure())
+    $items.TopLevel.Add_Click({ Set-ChatPendingParent -Ctx $ctx -ChatIds (Get-ChatOpsIds -Ctx $ctx) -ParentId '' }.GetNewClosure())
     $items.Merge.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'Merge' -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
     $items.Content.Add_Click({ Start-ChatContentMerge -Ctx $ctx -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
     $items.Archive.Add_Click({ Start-ChatOpsAction -Ctx $ctx -Kind 'Archive' -ChatIds (Get-ChatOpsIds -Ctx $ctx) }.GetNewClosure())
@@ -308,5 +277,6 @@ function Add-ChatOpsMenu {
     $Ctx.List.Add_KeyDown({
         if ($_.KeyCode -eq 'Delete') { Start-ChatOpsAction -Ctx $ctx -Kind 'Archive' -ChatIds (Get-ChatOpsIds -Ctx $ctx); $_.Handled = $true }
     }.GetNewClosure())
-    Add-ChatOpsDragDrop -Ctx $Ctx
+    Add-ChatStagingControls -Ctx $Ctx
+    Add-ChatDragDrop -Ctx $Ctx
 }

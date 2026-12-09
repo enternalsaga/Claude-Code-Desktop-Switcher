@@ -11,7 +11,7 @@ $fromMainFile = Join-Path ([IO.Path]::GetTempPath()) ('chatops-main-' + [guid]::
 . $fromMainFile
 foreach ($f in 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
     'Storage.DriveArchive', 'Storage.Guard', 'Storage.Archive', 'Storage.Harness', 'Harness.ChatOps', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart',
-    'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.Harness') { . (Join-Path $root "src\$f.ps1") }
+    'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.ChatStaging', 'Ui.ChatDrag', 'Ui.Harness') { . (Join-Path $root "src\$f.ps1") }
 
 # Fake stores under %TEMP% only. No real profile is read, no app is stopped or started.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('chatops-test-' + [guid]::NewGuid().ToString('N'))
@@ -213,6 +213,11 @@ try {
     Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -ChatIds @('local_kid') -ParentId 'local_old'
     & $wait
     Assert (($script:Log -join ';') -ceq 'ask;quit 4242;launch' -and (& $parentOf) -eq 'local_old') "close, change, open again: $($script:Log -join ';') / $($ctx.Status.Text)"
+    # Apply of the staged tree: the pending moves go through the same job in one batch, each with its own parent
+    $ctx.Views = $views; $script:Log = @(); $ctx.BaseViews = $views; $ctx.Pending = @{ local_kid = 'local_new' }
+    Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -Moves @(@{ ChatId = 'local_kid'; ParentId = 'local_new'; ParentTitle = 'T-local_new' })
+    & $wait
+    Assert (($script:Log -join ';') -ceq 'ask;quit 4242;launch' -and (& $parentOf) -eq 'local_new' -and $ctx.Pending.Count -eq 0) "applying the pending moves: $($script:Log -join ';') / $($ctx.Status.Text)"
     # archive through the background job (the same functions in a runspace of their own)
     $archiveAt = $target
     function Get-ChatOpsTarget { return $archiveAt }
@@ -230,15 +235,17 @@ try {
     $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new([System.Windows.Forms.Keys]::Delete)))
     Assert (($script:Started -join ';') -ceq 'Archive:p,q') "Delete archives the selection: $($script:Started -join ';')"
     Assert (((Get-ChatDragIds -Ctx $ctx -Item $ctx.List.Items[0]) | Sort-Object) -join ',' -ceq 'p,q') 'dragging a selected row takes the selection'
-    # a drop on a row of the list itself asks to put the dragged chat under it
-    $script:Started = @(); $ctx.Dragged = @('p'); $ctx.DragHit = $null
-    $at = $ctx.List.PointToScreen((New-Object System.Drawing.Point(($ctx.List.Items[1].Bounds.X + 40), ($ctx.List.Items[1].Bounds.Y + 3))))
+    # a drop on the middle of a row of the list itself stages "put the dragged chat under it" (Ui.ChatStaging)
+    $script:Started = @()
+    function Set-ChatPendingParent { param($Ctx, [string[]]$ChatIds, $ParentId) $script:Started += 'Stage:{0}>{1}' -f ($ChatIds -join ','), $ParentId }
+    Start-ChatDrag -Ctx $ctx -Item $ctx.List.Items[0]; $ctx.Drag.Ids = @('p')
+    $at = $ctx.List.PointToScreen((New-Object System.Drawing.Point(($ctx.List.Items[1].Bounds.X + 40), ($ctx.List.Items[1].Bounds.Y + [int]($ctx.List.Items[1].Bounds.Height / 2)))))
     $under = [string]$ctx.List.Items[1].Tag.Chat.ChatId
     $drag = New-Object System.Windows.Forms.DragEventArgs((New-Object System.Windows.Forms.DataObject), 0, $at.X, $at.Y, [System.Windows.Forms.DragDropEffects]::Move, [System.Windows.Forms.DragDropEffects]::None)
     foreach ($m in 'OnDragOver', 'OnDragDrop') { [void]$ctx.List.GetType().GetMethod($m, [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@($drag.PSObject.BaseObject)) }
     [System.Windows.Forms.Application]::DoEvents()
-    Assert ($under -eq 'q' -and $drag.Effect -eq 'Move' -and ($script:Started -join ';') -ceq 'SetParent:p') "drop on a row: $under $($drag.Effect) $($script:Started -join ';')"
-    $ctx.Dragged = $null
+    Assert ($under -eq 'q' -and $drag.Effect -eq 'Move' -and ($script:Started -join ';') -ceq 'Stage:p>q') "drop on a row: $under $($drag.Effect) $($script:Started -join ';')"
+    Stop-ChatDrag -Ctx $ctx
     $dlg = New-ChatParentPicker -Candidates $ctx.Views -Count 1
     Assert ($dlg.Tag.List.Items.Count -eq 2 -and -not $dlg.Tag.Ok.Enabled) 'picker lists the chats'
     $dlg.Tag.Search.Text = 'oth'

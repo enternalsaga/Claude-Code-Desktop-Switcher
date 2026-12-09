@@ -3057,6 +3057,8 @@ $trayMenu.Add_Opening({
 $notify.Add_MouseClick({ if ($_.Button -eq 'Left') { Show-Switcher } })
 
 $form.Add_FormClosing({
+    # pending moves of a chat tree are lost when the app ends: ask. Hiding in the tray keeps them.
+    if (($script:ExitRequested -or -not $chkTray.Checked -or $_.CloseReason -ne 'UserClosing') -and (Get-Command Confirm-ChatPendingAll -ErrorAction SilentlyContinue) -and -not (Confirm-ChatPendingAll)) { $_.Cancel = $true; return }
     if (-not $script:ExitRequested -and $_.CloseReason -eq 'UserClosing' -and $chkTray.Checked) {
         $_.Cancel = $true
         $form.Hide()

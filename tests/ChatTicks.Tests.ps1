@@ -35,7 +35,7 @@ $row = { param($id) @($ctx.List.Items | Where-Object { $_.Tag.Chat.ChatId -eq $i
 $ticked = { (@($ctx.Picked.Keys) | Sort-Object) -join ',' }
 $boxes = { (@($ctx.List.Items | Where-Object { $_.Checked } | ForEach-Object { $_.Tag.Chat.ChatId }) | Sort-Object) -join ',' }
 $press = { param($keys) $ctx.List.GetType().GetMethod('OnKeyDown', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@([System.Windows.Forms.KeyEventArgs]::new($keys))) }
-$reset = { $ctx.Search.Text = ''; $ctx.Collapsed = @{}; Update-ChatPanel -Ctx $ctx; Clear-ChatPicked -Ctx $ctx }
+$reset = { $ctx.TickPress = $null; $ctx.Search.Text = ''; $ctx.Collapsed = @{}; Update-ChatPanel -Ctx $ctx; Clear-ChatPicked -Ctx $ctx }
 $ctx.MouseButtonsProbe = { [System.Windows.Forms.MouseButtons]::None }   # the real mouse must not decide the outcome
 
 # the pure subtree
@@ -96,6 +96,25 @@ $it = & $row 'o'; $y = $it.Bounds.Top + [int]($it.Bounds.Height / 2)
 Assert ((& $ticked) -ceq 'o') "a click on the box ticks: $(& $ticked)"
 & $click ($it.GetBounds('Label').Left + 40) $y
 Assert ((& $ticked) -ceq 'o' -and $ctx.List.SelectedItems.Count -eq 1) 'a click on the text selects and leaves the tick alone'
+
+# several highlighted rows, one real click on a box (button down, then up, as messages): Windows toggles every selected row
+# itself, one event each, some after the button is up; every highlighted row must end ticked, then unticked, selection kept
+& $reset
+$clickDownUp = { param($x, $y) $l = [IntPtr](($y -shl 16) -bor $x); [void][Test.TickU]::PostMessage($ctx.List.Handle, 0x201, [IntPtr]1, $l); [System.Windows.Forms.Application]::DoEvents(); [void][Test.TickU]::PostMessage($ctx.List.Handle, 0x202, [IntPtr]0, $l); [System.Windows.Forms.Application]::DoEvents() }
+$boxAt = { param($id) $i = & $row $id; $script:boxY = $i.Bounds.Top + [int]($i.Bounds.Height / 2); $script:boxX = $i.GetBounds('Icon').Left - 8 }
+foreach ($id in 'k2', 'o', 'q') { (& $row $id).Selected = $true }
+& $boxAt 'o'; & $clickDownUp $boxX $boxY
+Assert ((& $ticked) -ceq 'k2,o,q' -and (& $boxes) -ceq 'k2,o,q') "one click on a box ticks every highlighted row: $(& $ticked) / $(& $boxes)"
+Assert ($ctx.List.SelectedItems.Count -eq 3) 'the click keeps the highlighted rows'
+$ctx.TickPress = $null
+& $boxAt 'q'; & $clickDownUp $boxX $boxY
+Assert ((& $ticked) -ceq '' -and (& $boxes) -ceq '') "the next click unticks every highlighted row: $(& $ticked) / $(& $boxes)"
+& $reset
+(& $row 'k2').Checked = $true   # mixed: only k2 (the first of the highlighted rows) is ticked, so a click on the unticked o ticks the rest
+foreach ($id in 'k2', 'o', 'q') { (& $row $id).Selected = $true }
+& $boxAt 'o'; & $clickDownUp $boxX $boxY
+Assert ((& $ticked) -ceq 'k2,o,q') "a click on an unticked box ticks all, whatever the first row was: $(& $ticked)"
+$ctx.TickPress = $null
 
 # with the left button down and the pointer off the box, the box does not change; on the box it does
 & $reset

@@ -10,7 +10,7 @@ $fromMainFile = Join-Path ([IO.Path]::GetTempPath()) ('chatmerge-main-' + [guid]
 . $fromMainFile
 foreach ($f in 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
     'Storage.DriveArchive', 'Storage.Guard', 'Storage.Archive', 'Storage.Harness', 'Storage.Compact', 'Storage.Summarize', 'Harness.ChatOps', 'Harness.ChatMerge', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree',
-    'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.ChatMerge') { . (Join-Path $root "src\$f.ps1") }
+    'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.ChatStaging', 'Ui.ChatDrag', 'Ui.ChatMerge') { . (Join-Path $root "src\$f.ps1") }
 
 # No real summary tool is ever started by this test: the call to it is replaced, here and in the background job.
 function Invoke-StorageSummaryCli { param($Tool, $Prompt, $WorkDir, $TimeoutSec, $Progress) return "## Summary`nfake summary by $Tool" }

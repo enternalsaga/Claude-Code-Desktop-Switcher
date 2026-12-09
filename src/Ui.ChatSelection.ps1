@@ -92,10 +92,41 @@ function Test-ChatTickBlocked {
     return (-not (Test-ChatPointerOnTickBox -Ctx $Ctx))
 }
 
+# A click on a box of a selected row: Windows itself applies it to every selected row, one ItemCheck per row, a part of them
+# after the button is up. The panel has already ticked all of them at the first event, so the later ones flipped them back
+# (the owner saw "nothing happens" with several rows highlighted). So the press decides, not the events: the mouse-down on a
+# box notes the row and the value it will get (the opposite of that row's tick); every ItemCheck of the press, until 250 ms
+# after the button is up, takes that value, and only the first one applies it. $Ctx.TickPress = $null forgets the press.
+function Get-ChatPressedTick {
+    param([Parameter(Mandatory)]$Ctx)
+    $p = $Ctx.TickPress
+    if ($p -and [Environment]::TickCount -le $p.Until) { return $p }
+    $Ctx.TickPress = $null
+    return $null
+}
+
+# The mouse went down on the list: when it is on a box, remember the row and what the click has to do to it.
+function Start-ChatTickPress {
+    param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$Location)
+    $press = @{ Item = $null; Want = $null; Applied = $false; Until = ([Environment]::TickCount + 5000) }
+    $hit = $Ctx.List.HitTest($Location)
+    if ($hit.Location -eq 'StateImage' -and $hit.Item) { $press.Item = $hit.Item; $press.Want = (-not $Ctx.Picked.ContainsKey([string]$hit.Item.Tag.Chat.ChatId)) }
+    $Ctx.TickPress = $press
+}
+
 # A box is about to change. The list also reports this while it creates its rows, then with the state the set already has.
 function Invoke-ChatItemCheck {
     param([Parameter(Mandatory)]$Ctx, [Parameter(Mandatory)]$EventArgs)
     if ($Ctx.Refilling) { return }
+    $press = Get-ChatPressedTick -Ctx $Ctx
+    if ($press -and $null -ne $press.Want) {
+        $EventArgs.NewValue = $(if ($press.Want) { [System.Windows.Forms.CheckState]::Checked } else { [System.Windows.Forms.CheckState]::Unchecked })
+        if (-not $press.Applied) {
+            $press.Applied = $true
+            Set-ChatTicks -Ctx $Ctx -ChatIds (Get-ChatTickTargets -Ctx $Ctx -Item $press.Item) -Ticked $press.Want -Except $Ctx.List.Items[$EventArgs.Index]
+        }
+        return
+    }
     $item = $Ctx.List.Items[$EventArgs.Index]
     $want = ($EventArgs.NewValue -eq [System.Windows.Forms.CheckState]::Checked)
     if ($want -eq $Ctx.Picked.ContainsKey([string]$item.Tag.Chat.ChatId)) { return }
@@ -144,6 +175,8 @@ function Add-ChatSelectionHandlers {
     $Ctx.Picked = @{}; $Ctx.PickedFor = ''; $Ctx.Refilling = $false; $Ctx.StatusBase = ''
     $Ctx.List.CheckBoxes = $true
     $ctx = $Ctx
+    $Ctx.List.Add_MouseDown({ Start-ChatTickPress -Ctx $ctx -Location $_.Location }.GetNewClosure())
+    $Ctx.List.Add_MouseUp({ if ($ctx.TickPress) { $ctx.TickPress.Until = [Environment]::TickCount + 250 } }.GetNewClosure())
     $Ctx.List.Add_ItemCheck({ Invoke-ChatItemCheck -Ctx $ctx -EventArgs $_ }.GetNewClosure())
     $Ctx.List.Add_SelectedIndexChanged({ if (-not $ctx.Refilling) { Update-ChatButtons -Ctx $ctx } }.GetNewClosure())
     $Ctx.List.Add_KeyDown({
