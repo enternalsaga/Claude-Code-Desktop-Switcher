@@ -346,10 +346,10 @@ Assert (-not [object]::ReferenceEquals($rowsBefore, $ctx.Views) -and $ctx.Views.
 $items = @($ctx.List.Items)
 $byTitle = @{}; foreach ($i in $items) { $byTitle[$i.Text] = $i }
 Assert (@($ctx.List.Columns | ForEach-Object { $_.Text }) -join '|' -eq ('Title|Folder|Last active ' + [char]0x25BC + '|Drive|In target|Mirror')) 'columns, newest first by default'
-Assert ($byTitle['Same'].SubItems[3].Text -like 'On Drive*' -and $byTitle['Same'].ImageKey -eq 'ok') "Same: $($byTitle['Same'].SubItems[3].Text)"
-Assert ($byTitle['Newer'].SubItems[3].Text -eq 'Newer on Drive (from LAPTOP)' -and $byTitle['Newer'].ImageKey -eq 'down') 'Newer'
+Assert ($byTitle['Same'].SubItems[3].Text -like 'On Drive*' -and $byTitle['Same'].ImageKey -eq 'blank') "Same: $($byTitle['Same'].SubItems[3].Text)"
+Assert ($byTitle['Newer'].SubItems[3].Text -eq 'Newer on Drive (from LAPTOP)' -and $byTitle['Newer'].ImageKey -eq 'blank') 'Newer'
 Assert ($byTitle['Alone'].SubItems[3].Text -eq 'Not on Drive' -and $byTitle['Alone'].SubItems[1].Text -like '*(not found)') 'Alone: not on Drive, folder missing'
-Assert ($ctx.List.SmallImageList.Images.ContainsKey('warn') -and $ctx.List.SmallImageList.Images.ContainsKey('off')) 'status icons are drawn into the image list'
+Assert ($ctx.List.SmallImageList.Images.ContainsKey('blank') -and -not $ctx.List.SmallImageList.Images.ContainsKey('warn') -and $ctx.List.SmallImageList.ImageSize.Width -eq 16) 'the chat list has one blank image, no Drive icons (the tree indent needs the width)'
 Assert (-not $ctx.Buttons.Push.Enabled -and -not $ctx.Buttons.Move.Enabled -and $ctx.Buttons.Continue.Enabled) 'no selection: buttons off, Continue on'
 $byTitle['Newer'].Selected = $true
 Update-ChatButtons -Ctx $ctx

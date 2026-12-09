@@ -185,6 +185,16 @@ function New-ChatStatusBitmap {
     return $bmp
 }
 
+# The chat list shows no Drive icon (its Drive column says the same in words), but the list needs an image for the indent of
+# the tree rows (IndentCount indents by the image width): one fully transparent 16 x 16 image.
+function New-ChatBlankImages {
+    $il = New-Object System.Windows.Forms.ImageList
+    $il.ColorDepth = 'Depth32Bit'; $il.ImageSize = New-Object System.Drawing.Size(16, 16)
+    $bmp = New-Object System.Drawing.Bitmap(16, 16)
+    $il.Images.Add('blank', $bmp) | Out-Null
+    return $il
+}
+
 function New-ChatStatusImages {
     $il = New-Object System.Windows.Forms.ImageList
     $il.ColorDepth = 'Depth32Bit'; $il.ImageSize = New-Object System.Drawing.Size(16, 16)
@@ -242,7 +252,7 @@ function New-HarnessChatPanel {
     $panel.Dock = 'Fill'; $panel.BackColor = $s.Bg
     $list = New-Object System.Windows.Forms.ListView
     $list.View = 'Details'; $list.FullRowSelect = $true; $list.MultiSelect = $true; $list.HideSelection = $false; $list.ShowItemToolTips = $true
-    $list.Dock = 'Fill'; $list.BackColor = [System.Drawing.Color]::White; $list.ForeColor = $s.Ink; $list.SmallImageList = (New-ChatStatusImages)
+    $list.Dock = 'Fill'; $list.BackColor = [System.Drawing.Color]::White; $list.ForeColor = $s.Ink; $list.SmallImageList = (New-ChatBlankImages)
     foreach ($c in @(@('Title', 250), @('Folder', 120), @('Last active', 90), @('Drive', 200), @('In target', 90), @('Mirror', 180))) { [void]$list.Columns.Add((Get-ChatColumnHeader -Name $c[0] -SortColumn $view.sortColumn -Descending $view.descending), $c[1]) }
     $load = New-MainButton -Text 'Load chats' -X 0 -Width 140; $load.Size = New-Object System.Drawing.Size(140, 36); $load.BackColor = $s.Accent; $load.ForeColor = [System.Drawing.Color]::White
     $list.Controls.Add($load)
@@ -408,7 +418,7 @@ function Update-ChatPanel {
         $v = $n.Row
         $glyph = $(if (-not $n.HasChildren) { '' } elseif ($n.Collapsed) { [string][char]0x25B8 + ' ' } else { [string][char]0x25BE + ' ' })
         $it = New-Object System.Windows.Forms.ListViewItem($glyph + $v.Title)
-        $it.ImageKey = $v.ImageKey; $it.Tag = $v; $it.UseItemStyleForSubItems = $false; $it.IndentCount = $n.Depth
+        $it.ImageKey = 'blank'; $it.Tag = $v; $it.UseItemStyleForSubItems = $false; $it.IndentCount = $n.Depth
         $it.Group = $groups[$n.Group.ToLowerInvariant()].Group
         $mirrorText = $(if (Get-Command Get-MirrorChatStatusText -ErrorAction SilentlyContinue) { Get-MirrorChatStatusText -Harness $Ctx.Harness.Name -Chat $v.Chat } else { '' })
         foreach ($t in $v.Folder, $v.When, $v.DriveText, (Get-ChatTargetCellText -Ctx $Ctx -Chat $v.Chat), $mirrorText) { [void]$it.SubItems.Add($t) }
