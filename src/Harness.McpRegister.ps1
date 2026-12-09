@@ -385,11 +385,26 @@ function Write-McpJsonAtomic {
     }
 }
 
+# True when an Antigravity app runs, or when that cannot be checked (then a restart is the safe thing to say). False when the
+# process helpers are not loaded. It never throws.
+function Test-McpAgyRunning {
+    try {
+        if (-not ((Get-Command Test-ProfileIdle -CommandType Function -ErrorAction SilentlyContinue) -and (Get-Command Get-AntigravityProfiles -CommandType Function -ErrorAction SilentlyContinue))) { return $false }
+        foreach ($p in @(Get-AntigravityProfiles)) { if (-not (Test-ProfileIdle -Harness antigravity -Profile $p).Idle) { return $true } }
+        return $false
+    } catch { return $false }
+}
+
+# Antigravity reads mcp_config.json only when it starts, so the file is written even while it runs. The result says whether a
+# running Antigravity has to be restarted: @{ RestartNeeded = [bool] }. -IsRunning is the process check, for example
+# { Test-McpAgyRunning }; without it RestartNeeded is $false. (The MCP dialog runs these functions in a background runspace with a
+# closed function list, Get-McpBackgroundFunctionNames in Ui.Mirror.ps1, so the check is passed in, not called from here.)
 function Register-McpAgy {
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Spec,
         [string]$ConfigPath = (Get-McpAgyDefaultConfigPath),
-        [datetime]$Now = (Get-Date)
+        [datetime]$Now = (Get-Date),
+        [scriptblock]$IsRunning
     )
     $serverName = Get-McpServerName
     $entry = [pscustomobject]@{
@@ -413,24 +428,28 @@ function Register-McpAgy {
     }
     $json = $doc | ConvertTo-Json -Depth 20
     Write-McpJsonAtomic -Path $ConfigPath -Content $json
+    return @{ RestartNeeded = [bool]($IsRunning -and (& $IsRunning)) }
 }
 
 function Unregister-McpAgy {
     param(
         [string]$ConfigPath = (Get-McpAgyDefaultConfigPath),
-        [datetime]$Now = (Get-Date)
+        [datetime]$Now = (Get-Date),
+        [scriptblock]$IsRunning
     )
-    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { return }
+    $nothing = @{ RestartNeeded = $false }
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { return $nothing }
     $doc = Read-McpAgyConfig -ConfigPath $ConfigPath
     $serversProp = $doc.PSObject.Properties['mcpServers']
-    if (-not $serversProp -or $null -eq $serversProp.Value) { return }
+    if (-not $serversProp -or $null -eq $serversProp.Value) { return $nothing }
     $serverName = Get-McpServerName
-    if (-not $doc.mcpServers.PSObject.Properties[$serverName]) { return }
+    if (-not $doc.mcpServers.PSObject.Properties[$serverName]) { return $nothing }
     $bak = '{0}.bak-{1}' -f $ConfigPath, $Now.ToString('yyMMdd-HHmmss')
     Copy-Item -LiteralPath $ConfigPath -Destination $bak -Force
     $doc.mcpServers.PSObject.Properties.Remove($serverName)
     $json = $doc | ConvertTo-Json -Depth 20
     Write-McpJsonAtomic -Path $ConfigPath -Content $json
+    return @{ RestartNeeded = [bool]($IsRunning -and (& $IsRunning)) }
 }
 
 function Get-McpAgyState {

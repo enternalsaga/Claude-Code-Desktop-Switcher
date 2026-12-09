@@ -6,6 +6,7 @@ $profilesSrc = Join-Path $root 'src\Harness.Codex.Profiles.ps1'
     'Get-CodexProfilesRoot','Find-CodexInstall','Get-CodexLabels','Set-CodexLabel','Get-CodexRunningMap','Get-CodexProfiles',
     'Test-CodexProfileName','New-CodexProfile','Rename-CodexProfile','Remove-CodexProfile','Invoke-WithCodexEnv','Start-CodexProfile',
     'Invoke-CodexLogin','Add-CodexAccount','Resolve-CodexProfile','New-CodexShortcut','Invoke-CodexChatFunction','Register-CodexHarness'))
+. (Import-TestFunctions -Files @((Join-Path $root 'src\Harness.ProfileGuard.ps1')) -Names @('Test-ProfileIdle'))
 . (Import-TestFunctions -Files @((Join-Path $root 'src\Harness.Core.ps1')) -Names @(
     'Get-HarnessRequiredCapabilities','Register-Harness','Get-Harness','Reset-HarnessRegistry','Register-Harnesses','Resolve-TransferMode'))
 . (Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')) -Names @('Get-Setting','Set-Setting','Get-LauncherScript','Set-LauncherTarget'))
@@ -92,6 +93,11 @@ try {
     $script:CodexProcessSource = { @([pscustomobject]@{ ProcessId = 77; ExecutablePath = $pkgExe; CommandLine = '"' + $pkgExe + '" --user-data-dir="' + (Join-Path $env:USERPROFILE '.codex-profiles\Work\electron') + '"' }) }
     Assert-Throws { Remove-CodexProfile -Profile $work } 'running profile is not removed'
     Assert (Test-Path -LiteralPath $work.CodexHome) 'still there'
+    $msg = ''; try { Remove-CodexProfile -Profile $work } catch { $msg = $_.Exception.Message }
+    Assert ($msg -like 'profile-running: *') "delete refused while running, with the profile-running reason: $msg"
+    $script:CodexProcessSource = { throw 'WMI is not available' }
+    $msg = ''; try { Remove-CodexProfile -Profile $work } catch { $msg = $_.Exception.Message }
+    Assert ($msg -like 'profile-running: *' -and (Test-Path -LiteralPath $work.CodexHome)) 'a process query that fails refuses too, and the folder is still there'
     $script:CodexProcessSource = { @() }
     $outside = Join-Path $fixture 'outside'
     New-Item -ItemType Directory -Path $outside | Out-Null

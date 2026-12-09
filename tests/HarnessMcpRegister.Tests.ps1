@@ -20,7 +20,7 @@ $mcpRegFile = Join-Path $repoRoot 'src\Harness.McpRegister.ps1'
     'Register-McpClaude', 'Unregister-McpClaude', 'Get-McpClaudeState',
     'Register-McpCodex', 'Unregister-McpCodex', 'Get-McpCodexState',
     'Get-McpAgyDefaultConfigPath', 'Read-McpAgyConfig', 'Write-McpJsonAtomic',
-    'Register-McpAgy', 'Unregister-McpAgy', 'Get-McpAgyState'
+    'Register-McpAgy', 'Unregister-McpAgy', 'Get-McpAgyState', 'Test-McpAgyRunning'
 ))
 
 $temp = New-TestTempDir
@@ -166,7 +166,7 @@ try {
 
     # Missing config file -> creates new without backup and without UTF-8 BOM
     $missingCfg = Join-Path $agyDir 'new-sub\mcp_config.json'
-    Register-McpAgy -Spec $specNode -ConfigPath $missingCfg -Now $t1
+    [void](Register-McpAgy -Spec $specNode -ConfigPath $missingCfg -Now $t1)
     Assert (Test-Path -LiteralPath $missingCfg -PathType Leaf) 'missing mcp_config.json created'
     $missingBaks = @(Get-ChildItem -LiteralPath (Split-Path -Parent $missingCfg) -Filter 'mcp_config.json.bak-*')
     Assert ($missingBaks.Count -eq 0) 'no backup when file did not exist'
@@ -175,8 +175,22 @@ try {
     $parsedNew = [IO.File]::ReadAllText($missingCfg, [Text.Encoding]::UTF8) | ConvertFrom-Json
     Assert ($parsedNew.mcpServers.'harness-transcripts'.args[0] -ceq $spacedPath) 'new config holds path with spaces'
 
+    # RestartNeeded: the file is still written while Antigravity runs, and the result says it must be restarted
+    $flagCfg = Join-Path $agyDir 'flag\mcp_config.json'
+    $rr = Register-McpAgy -Spec $specNode -ConfigPath $flagCfg -Now $t1 -IsRunning { $true }
+    Assert ($rr.RestartNeeded -eq $true -and (Test-Path -LiteralPath $flagCfg -PathType Leaf)) 'mcp restart flag: Antigravity running gives RestartNeeded true and the file is still written'
+    $rr = Register-McpAgy -Spec $specNode -ConfigPath (Join-Path $agyDir 'flag2\mcp_config.json') -Now $t1 -IsRunning { $false }
+    Assert ($rr.RestartNeeded -eq $false) 'mcp restart flag: not running gives RestartNeeded false'
+    $rr = Register-McpAgy -Spec $specNode -ConfigPath (Join-Path $agyDir 'flag3\mcp_config.json') -Now $t1
+    Assert ($rr.RestartNeeded -eq $false) 'mcp restart flag: without a process check it is false'
+    $ur = Unregister-McpAgy -ConfigPath $flagCfg -Now $t1 -IsRunning { $true }
+    Assert ($ur.RestartNeeded -eq $true -and ((Get-McpAgyState -ConfigPath $flagCfg -ServerPath $spacedPath) -eq 'missing')) 'mcp restart flag: unregister while running writes the file and says restart'
+    $ur = Unregister-McpAgy -ConfigPath (Join-Path $agyDir 'does-not-exist.json') -Now $t1 -IsRunning { $true }
+    Assert ($ur.RestartNeeded -eq $false) 'mcp restart flag: nothing to remove means nothing to restart'
+    Assert ((Test-McpAgyRunning) -eq $false) 'Test-McpAgyRunning is false when the process helpers are not loaded (it never throws)'
+
     # Unregister on missing file is a no-op
-    Unregister-McpAgy -ConfigPath (Join-Path $agyDir 'does-not-exist.json') -Now $t1
+    [void](Unregister-McpAgy -ConfigPath (Join-Path $agyDir 'does-not-exist.json') -Now $t1)
 
     # Existing config with two other servers and extra top-level key
     $cfgPath = Join-Path $agyDir 'mcp_config.json'
@@ -199,7 +213,7 @@ try {
     $utf8NoBom = New-Object Text.UTF8Encoding($false)
     [IO.File]::WriteAllText($cfgPath, $initialJson, $utf8NoBom)
 
-    Register-McpAgy -Spec $specNode -ConfigPath $cfgPath -Now $t1
+    [void](Register-McpAgy -Spec $specNode -ConfigPath $cfgPath -Now $t1)
     $bak1 = Join-Path $agyDir 'mcp_config.json.bak-261125-140509'
     Assert (Test-Path -LiteralPath $bak1 -PathType Leaf) 'backup 1 created with -Now stamp'
     Assert (([IO.File]::ReadAllText($bak1, $utf8NoBom)) -ceq $initialJson) 'backup 1 equals original file'
@@ -213,7 +227,7 @@ try {
     Assert ($afterReg.mcpServers.'harness-transcripts'.command -ceq 'node') 'ht command set'
     Assert (@($afterReg.mcpServers.'harness-transcripts'.args)[0] -ceq $spacedPath) 'ht args holds path with spaces'
 
-    Unregister-McpAgy -ConfigPath $cfgPath -Now $t2
+    [void](Unregister-McpAgy -ConfigPath $cfgPath -Now $t2)
     $bak2 = Join-Path $agyDir 'mcp_config.json.bak-261125-140610'
     Assert (Test-Path -LiteralPath $bak2 -PathType Leaf) 'backup 2 created with -Now stamp'
     $allBaks = @(Get-ChildItem -LiteralPath $agyDir -Filter 'mcp_config.json.bak-*')
@@ -279,7 +293,7 @@ try {
     Assert ((Get-McpAgyState -ConfigPath (Join-Path $agyDir 'nope.json') -ServerPath $spacedPath) -ceq 'missing') 'agy state missing file'
     Assert ((Get-McpAgyState -ConfigPath $cfgPath -ServerPath $spacedPath) -ceq 'missing') 'agy state missing key'
     Assert ((Get-McpAgyState -ConfigPath $badPath -ServerPath $spacedPath) -ceq 'bad-json') 'agy state bad-json'
-    Register-McpAgy -Spec $specNode -ConfigPath $cfgPath -Now $t1
+    [void](Register-McpAgy -Spec $specNode -ConfigPath $cfgPath -Now $t1)
     Assert ((Get-McpAgyState -ConfigPath $cfgPath -ServerPath $spacedPath) -ceq 'registered') 'agy state registered'
     Assert ((Get-McpAgyState -ConfigPath $cfgPath -ServerPath 'C:\moved\mcp\harness-transcripts\server.mjs') -ceq 'stale') 'agy state stale'
 

@@ -179,7 +179,13 @@ function Set-Setting {
     }
     $bag[$Name] = $Value
     New-Item -ItemType Directory -Force -Path $script:ProfileRoot | Out-Null
-    ($bag | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $script:SettingsPath -Encoding UTF8
+    # Atomic: write a temp file next to it, then swap it in. The previous file stays as settings.json.bak (none on a first write).
+    $tmp = $script:SettingsPath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($tmp, ($bag | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($true)))
+        if (Test-Path -LiteralPath $script:SettingsPath) { [IO.File]::Replace($tmp, $script:SettingsPath, ($script:SettingsPath + '.bak')) }
+        else { [IO.File]::Move($tmp, $script:SettingsPath) }
+    } finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
 }
 
 function New-InstallInfo {

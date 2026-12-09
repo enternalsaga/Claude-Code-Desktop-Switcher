@@ -140,8 +140,8 @@ function Rename-CodexProfile {
 function Remove-CodexProfile {
     param([Parameter(Mandatory)]$Profile)
     if ($Profile.IsDefault) { throw 'The Default Codex profile cannot be removed.' }
-    $live = Get-CodexProfiles | Where-Object { $_.Id -eq $Profile.Id } | Select-Object -First 1
-    if ($live -and $live.Pid) { throw "'$($Profile.Name)' is running. Close it first." }
+    $idle = Test-ProfileIdle -Harness codex -Profile $Profile
+    if (-not $idle.Idle) { throw "profile-running: $($Profile.Name)$(if ($idle.Reason -eq 'cannot-check') { ' (the running apps could not be checked)' } else { ' is running. Close it first.' })" }
     $root = [IO.Path]::GetFullPath((Get-CodexProfilesRoot)).TrimEnd('\') + '\'
     $dir = [IO.Path]::GetFullPath($Profile.CodexHome)
     if (-not $dir.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or $dir.TrimEnd('\') -eq $root.TrimEnd('\')) { throw "Refusing to delete a folder outside $root" }
