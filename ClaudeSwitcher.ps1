@@ -1366,7 +1366,8 @@ function Install-Switcher {
         # <<< harness-install
     }
     New-SwitcherShortcut -Directory ([Environment]::GetFolderPath('Desktop'))
-    New-SwitcherShortcut -Directory (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs')
+    # apxn Companion owns the switcher's Start menu entry; drop the one older installs made.
+    Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Claude Profile Switcher.lnk') -ErrorAction SilentlyContinue
     # Lets people add an account from Start search without opening the switcher first.
     New-AddAccountShortcut -Directory (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs')
     if (Test-Path -LiteralPath (Get-StartupShortcutPath)) {
