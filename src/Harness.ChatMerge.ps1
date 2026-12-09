@@ -184,18 +184,51 @@ function Invoke-ChatContentMerge {
     }
     $problems = @(Test-ChatTranscript -Lines $lines -SessionId $session)
     if ($problems.Count) { throw ('The merged transcript did not pass the check, so nothing was changed: ' + ($problems -join ', ') + '.') }
-    $utf8 = New-Object Text.UTF8Encoding($false)
     $record = New-ChatMergedRecord -Json ([IO.File]::ReadAllText($newest.Record, [Text.Encoding]::UTF8)) -ChatId $chatId -SessionId $session -Title ([string]$Request.Title) -ParentId ([string]$Request.ParentId) -ParentTitle ([string]$Request.ParentTitle)
-    $transcript = Join-Path (Split-Path -Parent $newest.Transcript) ($session + '.jsonl')
+    $project = Split-Path -Parent $newest.Transcript
     $title = [ordered]@{ type = 'custom-title'; customTitle = [string]$Request.Title; sessionId = $session } | ConvertTo-Json -Compress
-    [IO.File]::WriteAllText($transcript, ((@($lines) + $title) -join "`n") + "`n", $utf8)
-    # the record last: Claude lists a chat only once it is there
-    [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $newest.Record) ($chatId + '.json')), $record, $utf8)
+    # transcript, sidecar folders, then the record last (Claude lists a chat only once it is there), as one unit: a failure takes them all back
+    $txn = New-ChatWriteTxn -Op 'chat-merge'
+    try {
+        [void](Write-FileSafe -Path (Join-Path $project ($session + '.jsonl')) -Text (((@($lines) + $title) -join "`n") + "`n") -Txn $txn)
+        $sidecar = Copy-ChatMergeSidecars -Sources $sources -NewSessionDir (Join-Path $project $session) -Txn $txn
+        [void](Write-FileSafe -Path (Join-Path (Split-Path -Parent $newest.Record) ($chatId + '.json')) -Text $record -Txn $txn)
+        Complete-ChatWriteTxn -Txn $txn
+    } catch {
+        $stuck = @(Undo-ChatWriteTxn -Txn $txn)
+        if ($stuck.Count) { throw ("$($_.Exception.Message) (could not take back: $($stuck -join ', '))") }
+        throw
+    }
     $archived = @(Invoke-ChatArchive -Request $Request -Progress $Progress -CancelToken $CancelToken -LockProbe $LockProbe)
     $gone = @{}; foreach ($r in $archived) { if ($r.Ok) { $gone[$r.ChatId] = $true } }
     $moves = @($Request.Children | Where-Object { $_ } | ForEach-Object { @{ ChatId = $_.ChatId; ParentId = $chatId; ParentTitle = [string]$Request.Title; After = $_.Parent } })
     $moved = @(Invoke-ChatReparent -SessionRoot $Request.Profile.SessionRoot -Moves $moves -Archived $gone -Progress $Progress)
-    return @{ NewId = $chatId; SessionId = $session; Archived = $archived; Moved = $moved }
+    return @{ NewId = $chatId; SessionId = $session; Archived = $archived; Moved = $moved; Sidecar = $sidecar; SidecarNote = 'paths inside the transcript still point at the original chats' }
+}
+
+# Copies every file under each source's <session>\ folder (subagents, tool results...) into the new chat's folder, keeping its relative
+# path. Sources go oldest first; when a later source has a file with the same relative path, that file gets its session id's first 8
+# characters as a prefix. Links are not followed. Paths written inside the transcript are not rewritten.
+function Copy-ChatMergeSidecars {
+    param([Parameter(Mandatory)][array]$Sources, [Parameter(Mandatory)][string]$NewSessionDir, $Txn)
+    $copied = 0; $renamed = 0
+    foreach ($src in $Sources) {
+        $id = [IO.Path]::GetFileNameWithoutExtension([string]$src.Transcript)
+        $dir = Join-Path (Split-Path -Parent ([string]$src.Transcript)) $id
+        if (-not (Test-Path -LiteralPath $dir -PathType Container) -or ((Get-Item -LiteralPath $dir).Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        $base = $dir.TrimEnd('\') + '\'
+        foreach ($f in @(Get-ClaudeFolderFiles -Dir $dir)) {
+            $rel = $f.FullName.Substring($base.Length)
+            $dest = Join-Path $NewSessionDir $rel
+            if (Test-Path -LiteralPath $dest) {
+                $dest = Join-Path (Split-Path -Parent $dest) ($id.Substring(0, [Math]::Min(8, $id.Length)) + '-' + (Split-Path -Leaf $dest))
+                $renamed++
+            }
+            [void](Write-FileSafe -Path $dest -FromFile $f.FullName -Txn $Txn)
+            $copied++
+        }
+    }
+    return @{ Copied = $copied; Renamed = $renamed }
 }
 
 # Which chats go in what order, the new title, where the new chat hangs and which child sessions follow it (pure).

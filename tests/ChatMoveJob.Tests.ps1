@@ -15,7 +15,7 @@ $script:Store = @{}
 function Get-Setting { param($Name) return $script:Store[$Name] }
 function Set-Setting { param($Name, $Value) $script:Store[$Name] = $Value }
 function Write-HarnessLog { param($Message) }
-foreach ($f in 'Harness.Sync.Config', 'Harness.Core', 'Storage.Scan', 'Storage.Inventory', 'Storage.Guard', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.Harness', 'Ui.Sync', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
+foreach ($f in 'Harness.SafeWrite', 'Harness.Sync.Config', 'Harness.Core', 'Storage.Scan', 'Storage.Inventory', 'Storage.Guard', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.Harness', 'Ui.Sync', 'Ui.Storage', 'Ui.StorageActions') { . (Join-Path $root "src\$f.ps1") }
 $script:TempFns = @($fnFile)
 function Get-HarnessDisplayName { param($Harness) 'Claude' }
 function Register-Harnesses { Reset-HarnessRegistry; Register-Harness -Name 'claude' -Adapter @{ Detect = { }; GetProfiles = { }; Launch = { }; ListChats = { }; Export = { throw 'the bundle path must not run' }; ImportNative = { throw 'the bundle path must not run' }; ImportHandoff = { }; ImportNeedsClose = { $false } } }

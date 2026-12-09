@@ -1785,7 +1785,7 @@ function Remove-JsonTopLevelKeys {
 # Returns 'copied', 'updated' (the target had an older copy, now replaced), 'renamed' (the
 # target copy is current but had another title, now the source's) or 'exists'.
 function Copy-CodeSession {
-    param([Parameter(Mandatory)]$Session, [Parameter(Mandatory)]$Store)
+    param([Parameter(Mandatory)]$Session, [Parameter(Mandatory)]$Store, [object]$Txn = $null)
     $dest = Join-Path $Store.FullName $Session.File.Name
     $result = 'copied'
     if (Test-Path -LiteralPath $dest) {
@@ -1796,7 +1796,7 @@ function Copy-CodeSession {
             if ($src -and $dst -and (Test-TitleNeedsSync $src.title $dst.title $dst.previousTitles)) {
                 $text = Set-JsonTopLevelString ([System.IO.File]::ReadAllText($dest)) 'title' $src.title
                 if ($text) {
-                    [System.IO.File]::WriteAllText($dest, $text, (New-Object System.Text.UTF8Encoding($false)))
+                    [void](Write-FileSafe -Path $dest -Text $text -Op 'copy-chat' -Txn $Txn)
                     return 'renamed'
                 }
             }
@@ -1813,7 +1813,7 @@ function Copy-CodeSession {
     $text = $text.Replace("`"$($Session.Account)`"", "`"$targetAccount`"").Replace("`"$($Session.Org)`"", "`"$targetOrg`"")
     # The copy never carries the source's open turn: Claude would show it as interrupted in the target.
     $text = Remove-JsonTopLevelKeys $text @('turnOpenAt', 'interruptedByQuitAt', 'interruptedAwaitingPerson', 'interruptedUnseenResume', 'interruptedByQuitFor', 'interruptedAgentsOnly', 'interruptedAtPermissionsCard', 'crashCutAgents')
-    [System.IO.File]::WriteAllText($dest, $text, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Write-FileSafe -Path $dest -Text $text -Op 'copy-chat' -Txn $Txn)
     return $result
 }
 

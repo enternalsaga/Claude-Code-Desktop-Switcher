@@ -332,7 +332,7 @@ function Import-CodexNative {
             }
         }
         New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
-        Copy-Item -LiteralPath $from -Destination $dest -Force
+        [void](Write-FileSafe -Path $dest -FromFile $from -Op 'codex-import')
         # One rollout per thread: drop the older file of the other suffix (.jsonl vs .jsonl.zst) once the new one is in.
         foreach ($old in @($siblings | Where-Object { $_ -ne $dest -and (Test-Path -LiteralPath $_ -PathType Leaf) })) { Remove-Item -LiteralPath $old -Force }
         return $(if (& $tryRegister) { 'copied' } else { 'copied-unregistered' })

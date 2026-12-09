@@ -8,7 +8,7 @@ $fromMain = Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')
 $fromMainFile = Join-Path ([IO.Path]::GetTempPath()) ('chatmerge-main-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [IO.File]::WriteAllText($fromMainFile, $fromMain.ToString(), (New-Object Text.UTF8Encoding($true)))
 . $fromMainFile
-foreach ($f in 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
+foreach ($f in 'Harness.SafeWrite', 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
     'Storage.DriveArchive', 'Storage.Guard', 'Storage.Archive', 'Storage.Harness', 'Storage.Compact', 'Storage.Summarize', 'Harness.ChatOps', 'Harness.ChatMerge', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree',
     'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart', 'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.ChatStaging', 'Ui.ChatDrag', 'Ui.ChatMerge') { . (Join-Path $root "src\$f.ps1") }
 
@@ -18,6 +18,7 @@ function Get-StorageAvailableSummaryTools { param($Installed) return @('claude')
 
 # Fake stores under %TEMP% only. No real profile is read, no app is stopped or started.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('chatmerge-test-' + [guid]::NewGuid().ToString('N'))
+$script:SwitcherHome = Join-Path $tmp 'switcherhome'   # the backups of the safe writes stay inside the fixture
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Write-Text($path, $text) { New-Item -ItemType Directory -Path (Split-Path $path) -Force | Out-Null; [IO.File]::WriteAllText($path, $text, $utf8) }
 # a message line the way Claude Code writes it: parentUuid first
@@ -113,6 +114,45 @@ try {
     $first = $written[0] | ConvertFrom-Json
     Assert ($written.Count -eq 2 -and $first.type -eq 'user' -and -not $first.parentUuid -and $first.version -eq '9.9' -and $first.message.content.StartsWith("Context from earlier sessions:`n`n## Older (") -and $first.message.content -match 'S2') "a new chat that holds only the opening message: $($first.message.content)"
     Assert (@($r.Archived | Where-Object { $_.Ok }).Count -eq 2) 'the originals are archived'
+
+    # ---- sidecar folders: the merged chat carries the sources' subagents and tool results -----------------------------------
+    Remove-Item (Join-Path $store 'acct\org\*') -Force
+    & $add 'local_a' $a 1759300000000 'Older' $linesA ''
+    & $add 'local_b' $b 1759400000000 'Newer' $linesB ''
+    Write-Text (Join-Path $proj "$slug\$a\subagents\agent-1.jsonl") 'sub of A'
+    Write-Text (Join-Path $proj "$slug\$a\tool-results\x.txt") 'result X'
+    Write-Text (Join-Path $proj "$slug\$b\subagents\agent-1.jsonl") 'sub of B'
+    Write-Text (Join-Path $proj "$slug\$b\tool-results\y.txt") 'result Y'
+    $req = & $request 'append'; $req.Children = @()
+    $r = Invoke-ChatContentMerge -Request $req -LockProbe $free
+    $nd = Join-Path $proj "$slug\$($r.SessionId)"
+    # merge carries sidecars: both sources' files are in the new <session>\ folder with their relative paths
+    Assert ((Test-Path (Join-Path $nd 'tool-results\x.txt')) -and (Test-Path (Join-Path $nd 'tool-results\y.txt')) -and ([IO.File]::ReadAllText((Join-Path $nd 'subagents\agent-1.jsonl')) -eq 'sub of A')) 'the sources sidecar files are in the new chat folder'
+    # sidecar clash: the same relative name in both sources: both kept, the later one prefixed with its first 8 session-id characters
+    Assert (([IO.File]::ReadAllText((Join-Path $nd "subagents\$($b.Substring(0, 8))-agent-1.jsonl")) -eq 'sub of B')) 'a clashing sidecar file is kept under a prefixed name'
+    Assert ($r.Sidecar.Copied -eq 4 -and $r.Sidecar.Renamed -eq 1 -and $r.SidecarNote -like '*still point at the original chats*') "sidecar result: $($r.Sidecar | ConvertTo-Json -Compress)"
+    Assert (-not @(Get-ChildItem -LiteralPath (Join-Path $proj $slug) -Recurse -Force | Where-Object { $_.Name -like '*.tmp-*' }).Count) 'merge left temp files'
+
+    # merge failure leaves nothing: the record write fails after the transcript and the sidecars, so nothing new stays and nothing is archived
+    Remove-Item (Join-Path $store 'acct\org\*') -Force
+    Remove-Item (Join-Path $proj "$slug\*") -Recurse -Force
+    & $add 'local_a' $a 1759300000000 'Older' $linesA ''
+    & $add 'local_b' $b 1759400000000 'Newer' $linesB ''
+    Write-Text (Join-Path $proj "$slug\$a\tool-results\x.txt") 'result X'
+    $beforeProj = @(Get-ChildItem -LiteralPath (Join-Path $proj $slug) -Recurse -Force | ForEach-Object FullName | Sort-Object)
+    $beforeStore = @(Get-ChildItem -LiteralPath (Join-Path $store 'acct\org') -Force | ForEach-Object Name | Sort-Object)
+    $beforeArchived = @(Get-StorageArchiveIndex -Target $target).Count
+    $realWrite = (Get-Command Write-FileSafe).ScriptBlock
+    function Write-FileSafe {
+        param([string]$Path, [string]$Text, [byte[]]$Bytes, [string]$FromFile, $Txn, [string]$Op, [scriptblock]$Verify)
+        if ($Path -like '*\local_*.json') { $PSBoundParameters['Verify'] = { $false } }
+        & $realWrite @PSBoundParameters
+    }
+    $emsg = ''; try { [void](Invoke-ChatContentMerge -Request $req -LockProbe $free) } catch { $emsg = $_.Exception.Message }
+    Set-Item -Path Function:\Write-FileSafe -Value $realWrite
+    Assert ($emsg -like 'write-verify-failed:*') "the record failure is passed on: $emsg"
+    Assert ((@(Get-ChildItem -LiteralPath (Join-Path $proj $slug) -Recurse -Force | ForEach-Object FullName | Sort-Object) -join '|') -eq ($beforeProj -join '|')) 'a failed merge left a transcript or a sidecar folder behind'
+    Assert ((@(Get-ChildItem -LiteralPath (Join-Path $store 'acct\org') -Force | ForEach-Object Name | Sort-Object) -join '|') -eq ($beforeStore -join '|') -and @(Get-StorageArchiveIndex -Target $target).Count -eq $beforeArchived) 'a failed merge archived or left a record'
 
     # ---- the whole action from the window: summarize with the app open, then close, write, open again ---------------------------
     $script:Log = @(); $script:Alive = $true; $script:Mode = 'summary'

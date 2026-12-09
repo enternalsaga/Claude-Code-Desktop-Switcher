@@ -10,7 +10,9 @@ foreach ($name in @('Get-SessionActivity','Get-SessionActivityAt','Read-ChatJson
 }
 function Assert($condition, $message) { if (-not $condition) { throw $message } }
 
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\Harness.SafeWrite.ps1')
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('claude-update-test-' + [guid]::NewGuid().ToString('N'))
+$script:SwitcherHome = Join-Path $fixture 'SwitcherHome'   # the backup store stays inside the fixture
 $from = Join-Path $fixture 'src\source-account\source-org'
 $to   = Join-Path $fixture 'dst\target-account\target-org'
 New-Item -ItemType Directory -Path $from, $to -Force | Out-Null

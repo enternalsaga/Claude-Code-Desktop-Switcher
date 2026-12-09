@@ -15,7 +15,9 @@ $ui = Join-Path $root 'src\Ui.Harness.ps1'
 
 # Claude to Claude on this machine: Invoke-HarnessTransfer copies the chat file with Copy-CodeSession and writes no bundle.
 # The result must be the one the bundle path (Export-ClaudeChat + Import-ClaudeNative) gives for the same chat.
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\Harness.SafeWrite.ps1')
 $fixture = New-TestTempDir
+$script:SwitcherHome = Join-Path $fixture 'SwitcherHome'   # the backup store stays inside the fixture
 try {
     $cwd = 'C:\work\demo_project'
     $cli = 'cli-session-1'

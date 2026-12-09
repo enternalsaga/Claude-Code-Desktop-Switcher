@@ -9,7 +9,7 @@ $fromMain = Import-TestFunctions -Files @((Join-Path $root 'ClaudeSwitcher.ps1')
 $fromMainFile = Join-Path ([IO.Path]::GetTempPath()) ('chatops-main-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [IO.File]::WriteAllText($fromMainFile, $fromMain.ToString(), (New-Object Text.UTF8Encoding($true)))
 . $fromMainFile
-foreach ($f in 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
+foreach ($f in 'Harness.SafeWrite', 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
     'Storage.DriveArchive', 'Storage.Guard', 'Storage.Archive', 'Storage.Harness', 'Harness.ChatOps', 'Ui.ChatStatus', 'Ui.Main', 'Ui.MainChats', 'Ui.ChatTree', 'Ui.ChatTarget', 'Ui.ChatSelection', 'Ui.ChatRestart',
     'Ui.MainChatActions', 'Ui.Storage', 'Ui.StorageActions', 'Ui.ChatOps', 'Ui.ChatStaging', 'Ui.ChatDrag', 'Ui.Harness') { . (Join-Path $root "src\$f.ps1") }
 

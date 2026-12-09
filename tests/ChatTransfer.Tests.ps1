@@ -9,7 +9,9 @@ foreach ($name in @('Get-FirstValue','Get-SessionActivity','Get-SessionActivityA
     . ([scriptblock]::Create($node.Extent.Text))
 }
 function Assert($condition, $message) { if (-not $condition) { throw $message } }
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\Harness.SafeWrite.ps1')
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('claude-transfer-test-' + [guid]::NewGuid().ToString('N'))
+$script:SwitcherHome = Join-Path $fixture 'SwitcherHome'   # the backup store stays inside the fixture
 $originalLocal = $env:LOCALAPPDATA
 try {
     $env:LOCALAPPDATA = Join-Path $fixture 'Local'
@@ -32,6 +34,21 @@ try {
     Assert ($copied.sessionId -eq 'same-transcript' -and $copied.path -eq 'C:\source-account\scratch') 'Transcript or path changed'
     Assert (@(Get-CodeSessions -Source $secondary).Count -eq 1) 'Redirected source chat missing'
     Assert ((Copy-CodeSession -Session $sessions[0] -Store $store) -eq 'exists') 'Existing chat overwritten'
+
+    # updated copy backs up: an older target record is replaced and its old bytes stay in the backup store
+    $targetFile = Join-Path $targetStore 'local_test.json'
+    [IO.File]::WriteAllText($targetFile, $chat.Replace('"Sample"', '"Older copy"').Replace('source-account', 'target-account').Replace('source-org', 'target-org'))
+    $oldBytes = [IO.File]::ReadAllText($targetFile)
+    (Get-Item -LiteralPath $targetFile).LastWriteTimeUtc = [datetime]'2000-01-01'
+    $fresh = @(Get-CodeSessions -Source $sourceProfile)
+    (Get-Item -LiteralPath (Join-Path $sourceStore 'local_test.json')).LastWriteTimeUtc = [datetime]::UtcNow
+    $fresh = @(Get-CodeSessions -Source $sourceProfile)
+    $txn = New-ChatWriteTxn -Op 'copy-test'
+    Assert ((Copy-CodeSession -Session $fresh[0] -Store $store -Txn $txn) -eq 'updated') 'an older target copy is not updated'
+    $kept = @(Get-ChildItem -LiteralPath (Join-Path $script:SwitcherHome 'backups') -Recurse -File | Where-Object { $_.Name -like 'copy-test-*local_test.json' })
+    Assert ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq $oldBytes) 'the replaced record is not in the backup store'
+    Assert ($txn.Backups.Count -eq 1) 'the update is not in the transaction'
+    Complete-ChatWriteTxn -Txn $txn
 
     # a chat copied while its source was mid-turn: the target record carries none of the open-turn or interrupted keys
     $busy = @'
@@ -94,4 +111,4 @@ try {
         Get-ChildItem -LiteralPath $resolved -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
         Remove-Item -LiteralPath $resolved
     }
-}
+}

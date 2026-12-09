@@ -150,9 +150,11 @@ try {
 . (Import-TestFunctions -Files @($chats) -Names @('ConvertTo-CodexToolOutput', 'Get-CodexToolArg', 'Test-CodexSystemMessage', 'ConvertFrom-CodexRollout', 'ConvertFrom-CodexItems',
     'Get-CodexThreadRow', 'Get-CodexRolloutRelPath', 'Get-CodexTranscriptEntries', 'Export-CodexChat', 'Get-CodexConfigProvider', 'Test-CodexProviderSupported', 'Import-CodexNative', 'Test-CodexImportNeedsClose'))
 
+. (Join-Path (Split-Path $chats -Parent) 'Harness.SafeWrite.ps1')
 $fixture = New-TestTempDir
 try {
-    $fakeKey = 'sk-' + 'ant-TEST' + ('Z' * 30)
+    $script:SwitcherHome = Join-Path $fixture 'swhome'   # the backup store of the safe writes stays inside the fixture
+    $fakeKey ='sk-' + 'ant-TEST' + ('Z' * 30)
     $threadId = 'bbbbbbbb-0000-0000-0000-000000000001'
     $rolloutName = "rollout-2026-11-11T10-00-00-$threadId.jsonl"
     $srcHome = Join-Path $fixture 'srchome'
@@ -254,6 +256,15 @@ try {
     New-CodexStateFixture -Path (Join-Path $unHome 'state_5.sqlite') -InsertSql @("insert into threads(id,rollout_path,source,model_provider,updated_at) values('$threadId','x','vscode','openai',1)")
     $u4 = Import-CodexNative -BundlePath $bundle -Profile $unProfile -Register $reg
     Assert ($u4 -eq 'exists' -and $script:registered.Count -eq 0) 'exists once the threads row is there; no registration'
+    # codex overwrite backs up: an older, different rollout is replaced by the bundle's, and the old bytes are kept in the store
+    $unRollout = Join-Path $unHome "sessions\2026\11\11\$rolloutName"
+    [IO.File]::WriteAllText($unRollout, 'OLD ROLLOUT', (New-Object Text.UTF8Encoding($false)))
+    (Get-Item -LiteralPath $unRollout).LastWriteTimeUtc = [datetime]'2000-01-01'
+    $u5 = Import-CodexNative -BundlePath $bundle -Profile $unProfile -Register $reg
+    Assert ($u5 -eq 'copied' -and (Get-FileSha256Hex $unRollout) -eq (Get-FileSha256Hex $rollout)) "the older rollout is replaced, got $u5"
+    $kept = @(Get-ChildItem -LiteralPath (Join-Path $script:SwitcherHome 'backups') -Recurse -File | Where-Object { $_.Name -like "codex-import-*$rolloutName" })
+    Assert ($kept.Count -eq 1 -and [IO.File]::ReadAllText($kept[0].FullName) -eq 'OLD ROLLOUT') 'the replaced rollout is in the backup store'
+    $script:registered = @()
 
     # X4: an older sibling with the other suffix is replaced, so one thread never has two rollout files
     $sibHome = Join-Path $fixture 'sibhome'

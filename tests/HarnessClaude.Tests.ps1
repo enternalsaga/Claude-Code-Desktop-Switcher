@@ -18,7 +18,9 @@ function Assert-FilesIdentical($a, $b, $what) {
 Assert ((ConvertTo-ClaudeProjectSlug 'H:\AI_Software\Claude-Code-Desktop-Switcher') -eq 'H--AI-Software-Claude-Code-Desktop-Switcher') 'slug example'
 Assert ((ConvertTo-ClaudeProjectSlug 'C:\a_b\c d') -eq 'C--a-b-c-d') 'slug other chars'
 
+. (Join-Path $root 'src\Harness.SafeWrite.ps1')
 $fixture = New-TestTempDir
+$script:SwitcherHome = Join-Path $fixture 'SwitcherHome'   # the backup store of the safe writes stays inside the fixture
 try {
     $script:ClaudeApp = [pscustomobject]@{ Kind = 'Classic' }
     $cwd = 'C:\work\demo_project'
@@ -250,10 +252,30 @@ try {
         $r = Import-ClaudeNative -BundlePath $xb2 -Store (Get-Item -LiteralPath $dstX) -ClaudeHome $homeX -PathRoots @{ Proj = $rootHere }
         Assert ($r.Status -eq 'updated') "newer bundle: $($r.Status)"
         Assert (([IO.File]::ReadAllText((Join-Path $newProj "$cliX.jsonl"))).Contains('second version')) 'transcript replaced by the newer one'
-        $baks = @(Get-ChildItem -LiteralPath $newProj -Filter "$cliX.jsonl.bak-*")
-        Assert ($baks.Count -eq 1 -and ([IO.File]::ReadAllText($baks[0].FullName)).Contains('first version')) 'the old transcript is kept as .bak'
+        # no bak next to transcript: the old transcript is in the backup store, nothing is left beside it
+        Assert (@(Get-ChildItem -LiteralPath $newProj -Force -Filter '*.bak-*').Count -eq 0 -and @(Get-ChildItem -LiteralPath $newProj -Force | Where-Object { $_.Name -like '*.tmp-*' }).Count -eq 0) 'files left next to the transcript'
+        $baks = @(Get-ChildItem -LiteralPath (Join-Path $script:SwitcherHome 'backups') -Recurse -File | Where-Object { $_.Name -like "claude-import-*$cliX.jsonl" })
+        Assert ($baks.Count -eq 1 -and ([IO.File]::ReadAllText($baks[0].FullName)).Contains('first version')) 'the old transcript is kept in the backup store'
         $r = Import-ClaudeNative -BundlePath $xb -Store (Get-Item -LiteralPath $dstX) -ClaudeHome $homeX -PathRoots @{ Proj = $rootHere }
-        Assert ($r.Status -eq 'exists' -and ([IO.File]::ReadAllText((Join-Path $newProj "$cliX.jsonl"))).Contains('second version') -and @(Get-ChildItem -LiteralPath $newProj -Filter "$cliX.jsonl.bak-*").Count -eq 1) 'an older bundle changes nothing'
+        Assert ($r.Status -eq 'exists' -and ([IO.File]::ReadAllText((Join-Path $newProj "$cliX.jsonl"))).Contains('second version') -and @(Get-ChildItem -LiteralPath (Join-Path $script:SwitcherHome 'backups') -Recurse -File | Where-Object { $_.Name -like "claude-import-*$cliX.jsonl" }).Count -eq 1) 'an older bundle changes nothing'
+
+        # import rolls back: the record step fails after the transcript and the folder were written
+        $realCopy = (Get-Command Copy-CodeSession).ScriptBlock
+        function Copy-CodeSession { throw 'injected record failure' }
+        try {
+            $dstR = Join-Path $fixture 'profR\claude-code-sessions\acctB\orgB'; New-Item -ItemType Directory -Path $dstR -Force | Out-Null
+            $homeR = Join-Path $fixture 'claudehomeR'
+            $emsg = ''; try { [void](Import-ClaudeNative -BundlePath $xb -Store (Get-Item -LiteralPath $dstR) -ClaudeHome $homeR -PathRoots @{ Proj = $rootHere }) } catch { $emsg = $_.Exception.Message }
+            Assert ($emsg -like '*injected record failure*') "the failure is passed on: $emsg"
+            Assert (-not (Test-Path -LiteralPath (Join-Path $homeR "projects\$(ConvertTo-ClaudeProjectSlug $newCwd)\$cliX.jsonl")) -and -not (Test-Path -LiteralPath (Join-Path $homeR 'projects')) -and @(Get-ChildItem -LiteralPath $dstR).Count -eq 0) 'a failed import left the transcript, the folder or a record behind'
+            # an older transcript is put back
+            & $writeChatX 1900000000000
+            [IO.File]::WriteAllText((Join-Path $projX "$cliX.jsonl"), '{"type":"user","timestamp":"t1","message":{"role":"user","content":"third version"}}' + "`n")
+            $xb3 = Join-Path $fixture 'out\x3.hbundle.zip'
+            [void](Export-ClaudeChat -Session @(Get-CodeSessions -Source $profX)[0] -OutPath $xb3 -ClaudeHome $home1 -MachineId 'machine-A' -MachineName 'PCA' -PathRoots @{ Proj = 'C:\work' })
+            $emsg = ''; try { [void](Import-ClaudeNative -BundlePath $xb3 -Store (Get-Item -LiteralPath $dstX) -ClaudeHome $homeX -PathRoots @{ Proj = $rootHere }) } catch { $emsg = $_.Exception.Message }
+            Assert ($emsg -like '*injected*' -and ([IO.File]::ReadAllText((Join-Path $newProj "$cliX.jsonl"))).Contains('second version')) 'an older transcript was not restored'
+        } finally { Set-Item -Path Function:\Copy-CodeSession -Value $realCopy }
 
         # a bundle from another machine is untrusted input: ids that are not what Claude writes are refused before any write
         foreach ($evil in @(@{ Name = 'traversal'; Json = '..\\..\\x' }, @{ Name = 'newline'; Json = 'abc\n' }, @{ Name = 'slash'; Json = 'a/b' })) {

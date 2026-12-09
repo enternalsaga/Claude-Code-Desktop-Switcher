@@ -167,7 +167,7 @@ function Resolve-ClaudeScratchCwd {
 # are only added when missing (accounts there share ~\.claude\projects) and the result is Copy-CodeSession's
 # string. A bundle from another machine gets its working folder mapped through -PathRoots: the chat json's
 # cwd fields are rewritten, the transcript goes under the new folder's project (a newer one replaces the old,
-# kept as .bak-<time>), and the result is @{ Status; CwdMissing; Cwd } or @{ Status = 'needs-root'; Root }.
+# the old one kept in the backup store), the whole write is one transaction, and the result is @{ Status; CwdMissing; Cwd } or @{ Status = 'needs-root'; Root }.
 function Import-ClaudeNative {
     param(
         [Parameter(Mandatory)][string]$BundlePath, [Parameter(Mandatory)]$Store,
@@ -209,19 +209,24 @@ function Import-ClaudeNative {
             $have = Join-Path $Store.FullName $local.Name
             $replace = ($null -ne $session.Activity) -and (Test-Path -LiteralPath $have) -and ($session.Activity -gt (Get-SessionActivityAt $have))
         }
-        if ($cwd) {
-            $project = Find-ClaudeProjectDir -ClaudeHome $ClaudeHome -Cwd $cwd -Cli $cli
-            foreach ($f in @($m.files | Where-Object { $_.path -ne $localRow.path -and $_.role -eq 'native' })) {
-                $dest = Join-Path $project (($f.path -replace '^native/', '') -replace '/', '\')
-                if (Test-Path -LiteralPath $dest) {
-                    if (-not ($replace -and $f.path -eq "native/$cli.jsonl")) { continue }
-                    Move-Item -LiteralPath $dest -Destination ($dest + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
+        # The transcript, its folder and the record are one unit: any error takes back what this import wrote (the record goes last).
+        $txn = New-ChatWriteTxn -Op 'claude-import'
+        try {
+            if ($cwd) {
+                $project = Find-ClaudeProjectDir -ClaudeHome $ClaudeHome -Cwd $cwd -Cli $cli
+                foreach ($f in @($m.files | Where-Object { $_.path -ne $localRow.path -and $_.role -eq 'native' })) {
+                    $dest = Join-Path $project (($f.path -replace '^native/', '') -replace '/', '\')
+                    if ((Test-Path -LiteralPath $dest) -and -not ($replace -and $f.path -eq "native/$cli.jsonl")) { continue }
+                    [void](Write-FileSafe -Path $dest -FromFile (Join-Path $work ($f.path -replace '/', '\')) -Txn $txn)   # a replaced transcript is backed up by the helper
                 }
-                New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
-                Copy-Item -LiteralPath (Join-Path $work ($f.path -replace '/', '\')) -Destination $dest
             }
+            $status = Copy-CodeSession -Session $session -Store $Store -Txn $txn
+            Complete-ChatWriteTxn -Txn $txn
+        } catch {
+            $stuck = @(Undo-ChatWriteTxn -Txn $txn)
+            if ($stuck.Count) { throw ("$($_.Exception.Message) (could not take back: $($stuck -join ', '))") }
+            throw
         }
-        $status = Copy-CodeSession -Session $session -Store $Store
         if (-not $cross) { return $status }
         return @{ Status = $status; CwdMissing = [bool]($cwd -and -not (Test-Path -LiteralPath $cwd -PathType Container)); Cwd = $cwd }
     } finally {
