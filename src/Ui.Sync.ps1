@@ -40,7 +40,9 @@ function Get-SyncSession {
 # Export the chat, encrypt it onto Drive, keep the newest 3 bundles of this machine, and delete the plain local bundle.
 # -Profile is the profile the chat came from (kept in the sync state). Returns the index row.
 function Invoke-SyncPush {
-    param([Parameter(Mandatory)]$Chat, [Parameter(Mandatory)][string]$SourceHarness, $Profile, [string]$BundleDir = (Join-Path (Get-HandoffDir) 'bundles'), [string]$PreviousBundleId)
+    param([Parameter(Mandatory)]$Chat, [Parameter(Mandatory)][string]$SourceHarness, $Profile, [string]$BundleDir = (Join-Path (Get-HandoffDir) 'bundles'), [string]$PreviousBundleId, [array]$Plan)
+    # With -Plan (Get-SyncPushPlan) only a chat the plan lists as 'push' is sent; anything else returns $null.
+    if ($PSBoundParameters.ContainsKey('Plan') -and -not @($Plan | Where-Object { [string]$_.ChatKey -eq ($SourceHarness + ':' + [string]$Chat.ChatId) -and $_.Action -eq 'push' }).Count) { return $null }
     $s = Get-SyncSession
     $pushChat = $Chat.PSObject.Copy()
     if ($Profile -and -not $pushChat.PSObject.Properties['Profile']) { $pushChat | Add-Member -NotePropertyName Profile -NotePropertyValue $Profile }
@@ -86,8 +88,14 @@ function New-SyncPullResult {
 # Invoke-HarnessImport's plus Divergence; Status 'needs-root' (with Root) means the caller asks for that folder, calls
 # Set-SyncPathRoot and pulls again. The decrypted bundle never outlives the call.
 function Invoke-SyncPull {
-    param([Parameter(Mandatory)]$Row, [Parameter(Mandatory)]$Target, [scriptblock]$OnDiverged)
+    param([Parameter(Mandatory)]$Row, [Parameter(Mandatory)]$Target, [scriptblock]$OnDiverged, [array]$Plan)
     $s = Get-SyncSession
+    # With -Plan (Get-SyncPullPlan) only a row the plan lists is imported: another row gets Status 'not-in-plan', and a listed row whose
+    # bundle has gone from Drive since the plan was made gets 'row-gone'. Nothing is written for either.
+    if ($PSBoundParameters.ContainsKey('Plan')) {
+        if (-not @($Plan | Where-Object { [string]$_.ChatKey -eq [string]$Row.chatKey -and [string]$_.BundleId -eq [string]$Row.bundleId }).Count) { return (New-SyncPullResult -Status 'not-in-plan') }
+        if (-not (Test-SyncRowOnDrive -Root $s.Root -Row $Row)) { return (New-SyncPullResult -Status 'row-gone') }
+    }
     $zip = Receive-SyncBundle -Root $s.Root -Row $Row -Key $s.Key
     try {
         $manifest = Read-SyncBundleManifest -Path $zip
@@ -113,6 +121,7 @@ function Invoke-SyncPull {
             $state = Get-SyncState
             $state[[string]$Row.chatKey] = @{ lastBundleId = [string]$Row.bundleId; localChatId = [string]$manifest.source.chatId; harness = [string]$Target.Harness; profileId = [string]$Target.Id; localActivityAtSync = $activity }
             Set-SyncState -State $state
+            try { Set-SyncOrigin -ChatKey ([string]$Row.chatKey) -Origin (Get-SyncPullOrigin -Row $Row -Manifest $manifest) } catch { }   # where it came from: bookkeeping, never fails the pull
         }
         return $res
     } finally { Remove-SyncReceived -Path $zip }

@@ -6,6 +6,7 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'src\Harness.Sync.Crypto.ps1')
 . (Join-Path $root 'src\Harness.Sync.Config.ps1')
 . (Join-Path $root 'src\Harness.Sync.Store.ps1')
+. (Join-Path $root 'src\Harness.Sync.Plan.ps1')
 
 # The "Drive" is a temp folder, the settings are a temp file, the passphrase is made up and the key derivation is
 # lowered to 1000 rounds. Nothing touches a real Drive, registry or profile.
@@ -300,6 +301,53 @@ try {
     $s2 = Push-Lin $idB 'PCB' 'lin2' 900 $s0.bundleId
     $c = @(Get-SyncCatalog -Root $drive -Key $key | Where-Object { $_.chatKey -eq 'claude:lin2' })
     Assert ($c.Count -eq 1 -and $c[0].bundleId -eq $s1.bundleId) "two heads: the latest activity wins, got $($c.bundleId -join ',')"
+
+    # ---------------------------------------------------------------- pull plan: what each row would do, nothing written
+    $stateBefore = if (Test-Path -LiteralPath (Get-SyncStatePath)) { [IO.File]::ReadAllText((Get-SyncStatePath)) } else { '' }
+    $filesBefore = @(Get-ChildItem -LiteralPath $drive -Recurse -File).Count
+    $planNew = @(Get-SyncPullPlan -Rows @($r2) -State @{} -LocalChats @{})
+    Assert ($planNew.Count -eq 1 -and $planNew[0].Action -eq 'new' -and $planNew[0].ChatKey -eq 'claude:lin1' -and $planNew[0].BundleId -eq $r2.bundleId) "plan: new: $($planNew | ConvertTo-Json -Compress)"
+    $st = @{ 'claude:lin1' = @{ lastBundleId = $r2.bundleId; localActivityAtSync = 5 } }
+    Assert ((@(Get-SyncPullPlan -Rows @($r2) -State $st -LocalChats @{ 'claude:lin1' = @{ Activity = 5 } }))[0].Action -eq 'same') 'plan: same'
+    $st = @{ 'claude:lin1' = @{ lastBundleId = $r0.bundleId; localActivityAtSync = 10 } }
+    Assert ((@(Get-SyncPullPlan -Rows @($r2) -State $st -LocalChats @{ 'claude:lin1' = @{ Activity = 10 } }))[0].Action -eq 'update') 'plan: update'
+    Assert ((@(Get-SyncPullPlan -Rows @($r2) -State $st -LocalChats @{ 'claude:lin1' = @{ Activity = 99 } }))[0].Action -eq 'diverged') 'plan: diverged'
+    # unknown machine: no name anywhere, so the plan says so and does not throw
+    Assert ($planNew[0].From.MachineName -eq '(unknown machine)' -and $planNew[0].From.MachineId -eq $idB -and $planNew[0].From.PushedAt -eq $r2.pushedAt) "plan: unknown machine: $($planNew[0].From | ConvertTo-Json -Compress)"
+    Assert ((@(Get-SyncPullPlan -Rows @($r2) -State @{} -Machines @{ $idB = 'PCB' }))[0].From.MachineName -eq 'PCB' -and (@(Get-SyncPullPlan -Rows @($r2) -State @{} -Machines @{ $idB = @{ Name = 'PC-B' } }))[0].From.MachineName -eq 'PC-B') 'plan: machine name from the machine list'
+    $catRow = @(Get-SyncCatalog -Root $drive -Key $key | Where-Object { $_.chatKey -eq 'claude:lin1' })[0]
+    Assert ((@(Get-SyncPullPlan -Rows @($catRow) -State @{}))[0].From.MachineName -eq 'PCB' -and (@(Get-SyncPullPlan -Rows @($catRow) -State @{}))[0].Title -eq 'Lineage lin1') 'plan: a catalog row brings its machine name and title'
+
+    # ---------------------------------------------------------------- push plan
+    Use-Machine $idA 'MACHINE-A'
+    $all = @(Get-SyncAllRows -Root $drive)
+    $chatLin = [pscustomobject]@{ ChatKey = 'claude:lin1'; Activity = 1000 }
+    $stSame = @{ 'claude:lin1' = @{ lastBundleId = $r1.bundleId; localActivityAtSync = 1000 } }
+    $pp = @(Get-SyncPushPlan -Chats @($chatLin) -State $stSame -Rows $all)
+    Assert ($pp.Count -eq 1 -and $pp[0].Action -eq 'same' -and $pp[0].RetentionDeletes.Count -eq 0) "push same skipped: $($pp | ConvertTo-Json -Compress)"
+    $pp = @(Get-SyncPushPlan -Chats @([pscustomobject]@{ ChatKey = 'claude:lin1'; Activity = 2000 }) -State $stSame -Rows $all)
+    Assert ($pp[0].Action -eq 'push') 'push plan: a chat that moved is pushed'
+    $pp = @(Get-SyncPushPlan -Chats @([pscustomobject]@{ ChatKey = 'claude:lin1'; Activity = 2000 }) -State @{} -Rows $all)
+    Assert ($pp[0].Action -eq 'push') 'push plan: a chat with no sync state is pushed'
+    # retention list: local_c9 has 3 own versions here, so one more push drops the oldest of them (and only that file)
+    $c9rows = @($all | Where-Object { $_.chatKey -eq 'claude:local_c9' -and $_.machineId -eq $idA } | Sort-Object lastActivityAt)
+    $pp = @(Get-SyncPushPlan -Chats @([pscustomobject]@{ ChatKey = 'claude:local_c9'; Activity = 9999 }) -State @{} -Rows $all)
+    Assert ($c9rows.Count -eq 3 -and $pp[0].RetentionDeletes.Count -eq 1 -and $pp[0].RetentionDeletes[0] -eq $c9rows[0].path) "retention list: $($pp[0].RetentionDeletes -join ',')"
+    Assert (@(Get-ChildItem -LiteralPath $drive -Recurse -File).Count -eq $filesBefore -and $stateBefore -eq $(if (Test-Path -LiteralPath (Get-SyncStatePath)) { [IO.File]::ReadAllText((Get-SyncStatePath)) } else { '' })) 'plans write nothing'
+
+    # ---------------------------------------------------------------- merge-only: a bundle another machine builds on is never removed
+    $ref = @(); foreach ($i in 1..5) { $ref += (Push-Lin $idA 'MACHINE-A' 'ref1' (10 * $i)) }
+    $refB = Push-Lin $idB 'PCB' 'ref1' 55 $ref[0].bundleId     # B continued from A's OLDEST version
+    Use-Machine $idA 'MACHINE-A'
+    $shaIdxB = Get-FileSha256Hex (Join-Path $drive "index\$idB.jsonl")
+    $bBundle = Join-Path $drive ($refB.path -replace '/', '\')
+    Remove-SyncOldBundles -Root $drive -Keep 3
+    $gone = { param($r) -not (Test-Path -LiteralPath (Join-Path $drive ($r.path -replace '/', '\'))) }
+    Assert (-not (& $gone $ref[0])) 'referenced bundle kept: the oldest version, which B built on, was deleted'
+    Assert ((& $gone $ref[1]) -and -not (& $gone $ref[2]) -and -not (& $gone $ref[4])) 'push deletes only own old: the other old version goes, the newest three stay'
+    Assert ((Get-FileSha256Hex (Join-Path $drive "index\$idB.jsonl")) -eq $shaIdxB -and (Test-Path -LiteralPath $bBundle)) 'the other machine index and bundle are untouched'
+    $mineRows = @([IO.File]::ReadAllLines($indexA) | Where-Object { $_ } | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.chatKey -eq 'claude:ref1' })
+    Assert (($mineRows.bundleId -contains $ref[0].bundleId) -and $mineRows.Count -eq 4) "the index keeps what the files keep: $($mineRows.Count)"
 } finally {
     $env:COMPUTERNAME = $savedName
     Remove-TestTempDir $tmp

@@ -6,6 +6,7 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'src\Harness.Sync.Crypto.ps1')
 . (Join-Path $root 'src\Harness.Sync.Config.ps1')
 . (Join-Path $root 'src\Harness.Sync.Store.ps1')
+. (Join-Path $root 'src\Harness.Sync.Plan.ps1')
 . (Join-Path $root 'src\Ui.Tray.ps1')
 . (Join-Path $root 'src\Ui.Harness.ps1')
 . (Join-Path $root 'src\Ui.Sync.ps1')
@@ -195,6 +196,39 @@ try {
     $res = Invoke-SyncPull -Row $row3 -Target $profA1
     Assert ($res.Status -eq 'copied' -and $res.CwdMissing -eq $true) 'CwdMissing is passed on'
     $script:nativeResult = 'copied'
+
+    # ---- pull and push follow a preview plan, and a pull remembers where the chat came from
+    $chat2 = [pscustomobject]@{ Harness = 'fakea'; ChatId = 'chat-2'; Title = 'Second chat'; Activity = 1700000000500 }
+    Use-Machine $idA 'PCA'
+    $planPushOff = @(@{ ChatKey = 'fakea:chat-2'; Action = 'same'; RetentionDeletes = @() })
+    Assert ($null -eq (Invoke-SyncPush -Chat $chat2 -SourceHarness 'fakea' -Profile $profA1 -BundleDir (Join-Path $tmp 'pushb') -Plan $planPushOff) -and -not (Test-Path -LiteralPath (Join-Path $drive 'bundles\fakea\fakea_chat-2'))) 'push follows plan: a chat the plan calls same is not sent'
+    $rowC2push = Invoke-SyncPush -Chat $chat2 -SourceHarness 'fakea' -Profile $profA1 -BundleDir (Join-Path $tmp 'pushb') -Plan @(@{ ChatKey = 'fakea:chat-2'; Action = 'push'; RetentionDeletes = @() })
+    Assert ($rowC2push.chatKey -eq 'fakea:chat-2') 'push follows plan: a chat the plan calls push is sent'
+    Use-Machine $idB 'PCB'
+    $cat = @(Get-SyncCatalog -Root $drive -Key $key)
+    $rowC1 = @($cat | Where-Object { $_.chatKey -eq 'fakea:chat-1' })[0]; $rowC2 = @($cat | Where-Object { $_.chatKey -eq 'fakea:chat-2' })[0]
+    $script:chatsOf['a2'] = @()
+    $plan = @(Get-SyncPullPlan -Rows @($rowC2) -State (Get-SyncState) -LocalChats @{})
+    $filesBefore = @(Get-ChildItem -LiteralPath $drive -Recurse -File | ForEach-Object { $_.FullName + '|' + $_.Length }) -join ';'
+    $script:imports.Clear()
+    $res = Invoke-SyncPull -Row $rowC1 -Target $profA2 -Plan $plan
+    Assert ($res.Status -eq 'not-in-plan' -and $script:imports.Count -eq 0) "pull follows plan: a row outside the plan is not imported: $($res.Status)"
+    $res = Invoke-SyncPull -Row $rowC2 -Target $profA2 -Plan $plan
+    Assert ($res.Status -eq 'copied' -and $script:imports.Count -eq 1 -and $script:imports[0][0] -eq 'native') "pull follows plan: the planned row is imported: $($res.Status)"
+    Assert ((@(Get-ChildItem -LiteralPath $drive -Recurse -File | ForEach-Object { $_.FullName + '|' + $_.Length }) -join ';') -eq $filesBefore) 'pull never deletes or changes anything on Drive'
+    $o = Get-ChatOrigin -ChatKey 'fakea:chat-2'
+    Assert ($o.MachineId -eq $idA -and $o.MachineName -eq 'PCA' -and $o.BundleId -eq $rowC2.bundleId -and $o.PulledAt -and $null -ne $o.ProfileLabel) "origin recorded: $($o | ConvertTo-Json -Compress)"
+    Assert ($null -eq (Get-ChatOrigin -ChatKey 'fakea:never-pulled')) 'origin is kept only for what was pulled'
+    $script:imports.Clear()
+    $script:chatsOf['a2'] = @([pscustomobject]@{ ChatId = 'chat-2'; Activity = $rowC2.lastActivityAt })
+    $res = Invoke-SyncPull -Row $rowC2 -Target $profA2
+    Assert ($res.Status -eq 'same' -and $res.Divergence -eq 'same' -and $script:imports.Count -eq 0) 'no plan unchanged: without -Plan a pull behaves as before'
+    # row gone: the plan lists the row, but its bundle is no longer on Drive when it runs
+    $planGone = @(Get-SyncPullPlan -Rows @($rowC1) -State @{} -LocalChats @{})
+    Remove-Item -LiteralPath (Resolve-SyncBundlePath -Root $drive -RelPath ([string]$rowC1.path)) -Force
+    $script:imports.Clear()
+    $res = Invoke-SyncPull -Row $rowC1 -Target $profA2 -Plan $planGone
+    Assert ($res.Status -eq 'row-gone' -and $script:imports.Count -eq 0) "row gone: skipped and reported, not imported: $($res.Status)"
 
     # errors the dialog explains
     Get-ChildItem -LiteralPath (Join-Path $drive 'bundles') -Recurse -File -Filter '*.enc' | Remove-Item -Force

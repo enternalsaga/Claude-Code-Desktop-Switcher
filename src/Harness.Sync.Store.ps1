@@ -380,9 +380,9 @@ function Remove-SyncReceived {
 
 # new | update | same | diverged, by decision D4: only a chat that has not moved since the last sync may be updated in place.
 function Get-SyncDivergence {
-    param([Parameter(Mandatory)]$Row, $LocalChat)
+    param([Parameter(Mandatory)]$Row, $LocalChat, $State)
     if (-not $LocalChat) { return 'new' }
-    $state = Get-SyncState
+    $state = $(if ($PSBoundParameters.ContainsKey('State')) { $State } else { Get-SyncState })
     $s = $(if ($state.ContainsKey([string]$Row.chatKey)) { $state[[string]$Row.chatKey] } else { $null })
     if ($s -and [string]$Row.bundleId -eq [string]$s.lastBundleId) { return 'same' }
     if ($s -and $null -ne $s.localActivityAtSync -and $null -ne $LocalChat.Activity -and $LocalChat.Activity -le $s.localActivityAtSync) { return 'update' }
@@ -398,11 +398,9 @@ function Remove-SyncOldBundles {
     $machine = Get-SyncMachine
     $indexPath = Join-Path $Root "index\$($machine.Id).jsonl"
     $rows = @(Read-SyncIndexRows -Path $indexPath -MachineId $machine.Id)
-    $drop = @{}
-    foreach ($g in ($rows | Group-Object chatKey)) {
-        $newest = @($g.Group | Sort-Object @{ Expression = { $_.pushedAt }; Descending = $true }, @{ Expression = { $_.lastActivityAt }; Descending = $true })
-        foreach ($r in ($newest | Select-Object -Skip $Keep)) { $drop[[string]$r.bundleId] = $r }
-    }
+    # a bundle that another machine's newest version names as its predecessor stays, even beyond $Keep
+    $others = @(Get-SyncAllRows -Root $Root | Where-Object { [string]$_.machineId -ne [string]$machine.Id })
+    $drop = Get-SyncBundleDrops -OwnRows $rows -OtherRows $others -Keep $Keep
     $kept = @($rows | Where-Object { -not $drop.ContainsKey([string]$_.bundleId) })
     $text = ConvertTo-SyncIndexText -Rows $kept
     if (-not (Test-Path -LiteralPath $indexPath) -or (Read-SyncAllText -Path $indexPath) -ne $text) { Write-SyncFileAtomic -Path $indexPath -Text $text }
