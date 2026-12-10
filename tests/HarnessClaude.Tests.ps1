@@ -310,6 +310,22 @@ try {
     [void](Export-HarnessHandoffFiles -BundlePath $bundle -HandoffDir $handoffDir)
     Assert (@([IO.File]::ReadAllLines((Join-Path $handoffDir 'handoff-log.jsonl'))).Count -eq 2) 'handoff log appends'
 
+    # a bundle id that is not a GUID would name a file outside the handoff folder
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $forged = Join-Path $fixture 'forged.hbundle.zip'
+    Copy-Item -LiteralPath $bundle -Destination $forged
+    $zip = [IO.Compression.ZipFile]::Open($forged, 'Update')
+    try {
+        $entry = $zip.GetEntry('manifest.json')
+        $reader = New-Object IO.StreamReader($entry.Open())
+        $json = $reader.ReadToEnd(); $reader.Dispose(); $entry.Delete()
+        $writer = New-Object IO.StreamWriter($zip.CreateEntry('manifest.json').Open())
+        $writer.Write($json.Replace([string]$m.bundleId, '..\\escaped')); $writer.Dispose()
+    } finally { $zip.Dispose() }
+    $msg = $null; try { [void](Export-HarnessHandoffFiles -BundlePath $forged -HandoffDir $handoffDir) } catch { $msg = $_.Exception.Message }
+    Assert ($msg -like '*bundle id is not a GUID*') "a forged bundle id is refused: $msg"
+    Assert (-not (Test-Path -LiteralPath (Join-Path $fixture 'escaped.md')) -and @([IO.File]::ReadAllLines((Join-Path $handoffDir 'handoff-log.jsonl'))).Count -eq 2) 'and nothing is written or logged'
+
     # registration
     Register-Harnesses
     $h = Get-Harness -Name 'claude'

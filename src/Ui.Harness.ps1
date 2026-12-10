@@ -19,6 +19,9 @@ function Export-HarnessHandoffFiles {
     $work = Join-Path ([IO.Path]::GetTempPath()) ('handoff-' + [guid]::NewGuid().ToString('N'))
     try {
         $m = Read-HarnessBundle -Path $BundlePath -ExtractTo $work
+        # the id comes from inside the bundle and names a file: only a GUID may do that
+        $guid = [guid]::Empty
+        if (-not [guid]::TryParseExact([string]$m.bundleId, 'D', [ref]$guid)) { throw 'bundle-invalid: the bundle id is not a GUID' }
         New-Item -ItemType Directory -Path $HandoffDir -Force | Out-Null
         $md = Join-Path $HandoffDir "$($m.bundleId).md"
         Copy-Item -LiteralPath (Join-Path $work 'transcript.md') -Destination $md -Force
