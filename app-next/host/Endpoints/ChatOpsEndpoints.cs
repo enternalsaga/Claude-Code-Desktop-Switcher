@@ -51,7 +51,33 @@ public static class ChatOpsEndpoints
         {
             var (profiles, claudeHome, writer, state) = Parts();
             return new ChatPipeline(profiles, claudeHome, writer, state, launcher,
-                ArchiveFolder(Settings.Get("Storage.ArchiveTarget")), message => Console.WriteLine($"chats: {message}"));
+                ArchiveFolder(Settings.Get("Storage.ArchiveTarget")), Log, Transfer(profiles, claudeHome, writer, state));
+        }
+
+        private static void Log(string message) => Console.WriteLine($"chats: {message}");
+
+        /// <summary>Chats between the apps. Bundles and handoff files go where the old switcher keeps them.</summary>
+        private TransferService Transfer(Func<IReadOnlyList<ChatProfile>> profiles, string claudeHome, SafeWriter writer, IProfileState state)
+        {
+            var codex = CodexServices.Windows();
+            var agy = AgyServices.Windows();
+            var sync = new SyncSettings(Settings, new DriveFsSystem());
+            ExportOptions Options(string label)
+            {
+                var machine = sync.Machine();
+                return new(label, machine.Id, machine.Name, sync.PathRoots());
+            }
+            CodexAppServer Server(string home) =>
+                CodexAppServer.Start(codex.App.Find().CodexExe ?? throw new IOException("codex.exe was not found."), home);
+            var handoffs = Path.Combine(Home, "handoff");
+            return new TransferService(
+            [
+                // Claude is installed: this pipeline is only made when it was found
+                new ClaudeTransfer(() => true, profiles, claudeHome, writer, state, Options, handoffs, Log),
+                new CodexTransfer(() => codex.App.Find().Installed, codex.Profiles, codex.Guard, writer, codex.Register, Server,
+                    claudeHome, Options, handoffs, Log),
+                new AgyTransferHarness(agy.Profiles, codex.Guard, writer, Options, handoffs, Log),
+            ], handoffs);
         }
 
         public ChatRepair Repair()

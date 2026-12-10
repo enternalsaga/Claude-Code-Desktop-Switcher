@@ -1,21 +1,24 @@
 namespace Switcher.Core;
 
 /// <summary>
-/// One staged drag. Kind is move, reparent, merge or archive. A move copies the chats (from <paramref name="ProfileId"/>, or from where
+/// One staged drag. Kind is move, reparent, merge, archive or transfer (chats of <paramref name="SourceHarness"/> into the
+/// profile <paramref name="TargetProfileId"/> of <paramref name="TargetHarness"/>; no target harness = handoff file only). A move copies the chats (from <paramref name="ProfileId"/>, or from where
 /// they are newest) into <paramref name="TargetProfileId"/>, under <paramref name="TargetParentId"/> when given. A reparent sets
 /// <paramref name="ParentId"/> (null or "" = top level). A merge joins the chats of <paramref name="ProfileId"/>, oldest first;
 /// with Mode "newer" it keeps the newest and archives the others (Title and ParentId are not used). An archive step archives
 /// the chats of <paramref name="ProfileId"/>.
 /// </summary>
 public sealed record ChatStep(string StepId, string Kind, IReadOnlyList<string> ChatIds, string? ProfileId = null,
-    string? TargetProfileId = null, string? TargetParentId = null, string? ParentId = null, string? Mode = null, string? Title = null);
+    string? TargetProfileId = null, string? TargetParentId = null, string? ParentId = null, string? Mode = null, string? Title = null,
+    string? SourceHarness = null, string? TargetHarness = null);
 
 /// <summary>
 /// One step and chat. Kind is the step's, or "reattach" for a child that follows a merge. Status: would-do, done, skipped,
-/// superseded, failed or not-run. Result is the new chat of a merge, or what a move did (copied, updated, renamed).
+/// superseded, failed or not-run. Result is the new chat of a merge, or what a move did (copied, updated, renamed). A transfer
+/// row plans its mode in Result and, once applied, carries what happened in <paramref name="Transfer"/>.
 /// </summary>
 public sealed record BatchRow(string StepId, string Kind, string ChatId, string ProfileId, string Status, string Reason = "",
-    string? Result = null);
+    string? Result = null, TransferResult? Transfer = null);
 
 /// <summary><paramref name="WillRestart"/>: the ids of the profiles Apply closes first and opens again afterwards.</summary>
 public sealed record BatchPlan(IReadOnlyList<ChatStep> Steps, IReadOnlyList<BatchRow> Rows, IReadOnlyList<string> WillRestart);
@@ -36,7 +39,7 @@ public sealed record ChatProfile(string Id, string Name, string Path, string Ses
 /// <paramref name="archiveFolder"/> is the local Storage archive that merged originals go to; null when none is set.
 /// </summary>
 public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profiles, string claudeHome, SafeWriter writer,
-    IProfileState state, IProfileLauncher launcher, string? archiveFolder, Action<string>? log = null)
+    IProfileState state, IProfileLauncher launcher, string? archiveFolder, Action<string>? log = null, TransferService? transfer = null)
 {
     private const string WouldDo = "would-do", Done = "done", Skipped = "skipped", Superseded = "superseded", Failed = "failed", NotRun = "not-run";
     private static readonly StringComparer Same = StringComparer.OrdinalIgnoreCase;
@@ -59,12 +62,13 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
                 "reparent" => PlanReparent(step, world),
                 "merge" => PlanMerge(step, world, newId),
                 "archive" => PlanArchive(step, world),
+                TransferKind => PlanTransfer(step, world),
                 _ => step.ChatIds.Select(id => new BatchRow(step.StepId, step.Kind, id, "", Skipped, "unknown-step")).ToList(),
             });
         }
 
         var restart = new List<string>();
-        foreach (var id in rows.Where(r => r.Status == WouldDo).Select(r => r.ProfileId).Distinct(Same).ToList())
+        foreach (var id in rows.Where(r => r.Status == WouldDo && r.Kind != TransferKind).Select(r => r.ProfileId).Distinct(Same).ToList())
         {
             var idle = state.Check(world.Profile(id)!.Path);
             if (idle.Idle) continue;
@@ -147,6 +151,11 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
                 continue;
             }
             progress?.Report(new CoreProgress(i, steps.Count, $"Step {i + 1} of {steps.Count}: {step.Kind}…"));
+            if (step.Kind == TransferKind)
+            {
+                rows = Replace(rows, mine, r => RunTransfer(step, r, ct));
+                continue;
+            }
             var profile = all.First(p => Same.Equals(p.Id, mine[0].ProfileId));
             if (!state.Check(profile.Path).Idle)
             {

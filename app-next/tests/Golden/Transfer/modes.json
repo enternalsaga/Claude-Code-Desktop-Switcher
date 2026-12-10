@@ -1,0 +1,47 @@
+[
+    {
+        "from":  "antigravity",
+        "to":  "antigravity",
+        "mode":  "native"
+    },
+    {
+        "from":  "antigravity",
+        "to":  "claude",
+        "mode":  "handoff"
+    },
+    {
+        "from":  "antigravity",
+        "to":  "codex",
+        "mode":  "handoff"
+    },
+    {
+        "from":  "claude",
+        "to":  "antigravity",
+        "mode":  "handoff"
+    },
+    {
+        "from":  "claude",
+        "to":  "claude",
+        "mode":  "native"
+    },
+    {
+        "from":  "claude",
+        "to":  "codex",
+        "mode":  "codex-import"
+    },
+    {
+        "from":  "codex",
+        "to":  "antigravity",
+        "mode":  "handoff"
+    },
+    {
+        "from":  "codex",
+        "to":  "claude",
+        "mode":  "handoff"
+    },
+    {
+        "from":  "codex",
+        "to":  "codex",
+        "mode":  "native"
+    }
+]

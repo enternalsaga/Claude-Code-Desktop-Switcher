@@ -99,7 +99,7 @@ function grouped<T>(items: T[], key: (item: T) => string): T[][] {
 }
 
 const step = (stepId: string, kind: string, chatIds: string[], rest: Partial<ChatStep>): ChatStep => ({
-  stepId, kind, chatIds, profileId: null, targetProfileId: null, targetParentId: null, parentId: null, mode: null, title: null, ...rest,
+  stepId, kind, chatIds, profileId: null, targetProfileId: null, targetParentId: null, parentId: null, mode: null, title: null, sourceHarness: null, targetHarness: null, ...rest,
 });
 
 // a chat that goes under another staged one is copied after it

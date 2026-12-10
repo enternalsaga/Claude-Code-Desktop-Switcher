@@ -38,6 +38,7 @@ export interface BatchRow {
   status: string;
   reason: string;
   result: string | null;
+  transfer: TransferResult | null;
 }
 
 export interface BridgeError {
@@ -72,6 +73,8 @@ export interface ChatStep {
   parentId: string | null;
   mode: string | null;
   title: string | null;
+  sourceHarness: string | null;
+  targetHarness: string | null;
 }
 
 export interface ChatsApplyRequest {
@@ -576,6 +579,20 @@ export interface SyncStatusView {
   machine: string;
   accounts: DriveChoice[];
   roots: PathRoot[];
+}
+
+export interface TransferResult {
+  mode: string;
+  status: string;
+  reason: string;
+  bundle: string | null;
+  threadId: string | null;
+  path: string | null;
+  prompt: string | null;
+  url: string | null;
+  root: string | null;
+  cwdMissing: boolean;
+  targetNewer: boolean;
 }
 
 export interface UiRendered {
