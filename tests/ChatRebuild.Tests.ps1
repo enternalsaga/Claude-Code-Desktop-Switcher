@@ -370,6 +370,15 @@ try {
     $threw = $null; $r5 = $null; try { $r5 = @(Find-MissingChats -Harness claude -Profile $fProf -ClaudeRoots $both -ClaudeHome (Join-Path $tmp 'nowhere')); $null = Find-MissingChats -Harness claude -Profile $null -ClaudeRoots @() -ClaudeHome (Join-Path $tmp 'nowhere'); $null = Find-MissingChats -Harness 'nonsense' -Profile $fProf } catch { $threw = $_.Exception.Message }
     Assert (-not $threw -and $r5.Count -eq 0) "never throws: no projects folder gives an empty list ($threw)"
     Assert ($snapshot -ceq ((Get-ChildItem (Join-Path $tmp 'find') -Recurse -File | ForEach-Object { $_.FullName + ':' + $_.Length + ':' + $_.LastWriteTimeUtc.Ticks }) -join '|')) 'the finder writes nothing'
+    # junctions whose target is gone, at every folder level that is listed, hide nothing else
+    $before = @(Find-MissingChats -Harness claude -Profile $fProf -ClaudeRoots $both -ClaudeHome $fHome | ForEach-Object { $_.Id + ':' + $_.Reason }) -join ','
+    $gone = Join-Path $tmp 'find\gone'; New-Item -ItemType Directory -Path $gone -Force | Out-Null
+    $links = @((Join-Path $mineRoot 'broken-account'), (Join-Path $mineRoot 'acct\broken-org'), (Join-Path $fHome 'projects\broken'))
+    foreach ($link in $links) { cmd /c mklink /J "$link" "$gone" | Out-Null }
+    [IO.Directory]::Delete($gone)
+    $after = @(Find-MissingChats -Harness claude -Profile $fProf -ClaudeRoots $both -ClaudeHome $fHome | ForEach-Object { $_.Id + ':' + $_.Reason }) -join ','
+    foreach ($link in $links) { [IO.Directory]::Delete($link) }
+    Assert ($before -and $after -ceq $before) "a dangling junction changes nothing in the result ($after)"
 
     # Codex
     $fcHome = Join-Path $tmp 'find\codex-home'; New-Item -ItemType Directory -Path $fcHome -Force | Out-Null

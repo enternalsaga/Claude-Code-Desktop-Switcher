@@ -130,7 +130,8 @@ function Get-RebuildRecordFiles {
     foreach ($root in $Roots) {
         if (-not $root -or -not [IO.Directory]::Exists($root)) { continue }
         foreach ($acct in (New-Object IO.DirectoryInfo $root).GetDirectories()) {
-            foreach ($org in $acct.GetDirectories()) { foreach ($f in $org.GetFiles('local_*.json')) { $f } }
+            $orgs = @(); try { $orgs = $acct.GetDirectories() } catch { }   # a junction whose target is gone cannot be listed
+            foreach ($org in $orgs) { try { $org.GetFiles('local_*.json') } catch { } }
         }
     }
 }

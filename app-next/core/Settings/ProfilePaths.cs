@@ -65,6 +65,8 @@ public sealed class ProfilePaths(string localAppData, string defaultProfilePath,
     {
         var root = new DirectoryInfo(CodeSessionRoot(profilePath, isDefault));
         if (!root.Exists) return null;
-        return root.GetDirectories().SelectMany(a => a.GetDirectories()).OrderByDescending(d => d.LastWriteTimeUtc).FirstOrDefault()?.FullName;
+        // a junction whose target is gone still looks like a folder, and could be the newest one
+        return SafeScan.SubFolders(root).SelectMany(SafeScan.SubFolders).Where(d => d.LinkTarget is not { } target || Directory.Exists(target))
+            .OrderByDescending(d => d.LastWriteTimeUtc).FirstOrDefault()?.FullName;
     }
 }

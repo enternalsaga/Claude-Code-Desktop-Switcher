@@ -59,7 +59,8 @@ function Find-ClaudeMissingChats {
     $pid2 = Get-RebuildProfileId $Profile
     $items = New-Object Collections.Generic.List[object]
     foreach ($dir in (New-Object IO.DirectoryInfo $projects).GetDirectories()) {
-        foreach ($f in $dir.GetFiles('*.jsonl')) {
+        $found = @(); try { $found = $dir.GetFiles('*.jsonl') } catch { }   # a junction whose target is gone has nothing to list
+        foreach ($f in $found) {
             if ($f.Name -notmatch '\A([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.jsonl\z') { continue }
             $id = $Matches[1]; $reason = $null; $fixable = $false
             $entries = @(); if ($index.ContainsKey($id)) { $entries = $index[$id].ToArray() }
