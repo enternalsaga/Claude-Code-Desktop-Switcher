@@ -48,7 +48,7 @@ public sealed class StorageSummarizer(StorageMachine machine, string workDir, IR
                 // a store that cannot hold the summary is refused before anything is spent
                 _ = StorageTrimmer.LocalOnly(store);
                 var stored = archiver.SafetyArchive(session, store, machineId);
-                var prompt = Prompt(Input((transcripts ?? StorageTranscripts.Entries)(session), session));
+                var prompt = Prompt(Input((transcripts ?? StorageTrimmer.Transcript)(session), session));
                 Directory.CreateDirectory(run);
                 var text = runner(tool, prompt, run, cancel).Trim();
                 if (text.Length == 0) throw new StorageException("summary-empty: the tool returned no text.");

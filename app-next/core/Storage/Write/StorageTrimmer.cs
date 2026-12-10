@@ -175,11 +175,19 @@ public sealed class StorageTrimmer(StorageMachine machine, string workDir, Func<
         LocalArchiveStore.WriteText(Sidecar(folder, key, ".trim.json"), info.ToJsonString(ArchiveFile.Compact));
     }
 
+    /// <summary>The entries of a session for the trim copy and the summary; Codex and Antigravity readers come with S14 and S15.</summary>
+    internal static List<TranscriptEntry> Transcript(StorageSession session)
+    {
+        var path = session.Harness == "claude" ? session.Parts.FirstOrDefault(p => p.Role == "transcript")?.Path : null;
+        return path is not null ? ClaudeExport.Entries(path)
+            : throw new StorageException("transcript-missing: this session has no transcript file to read.");
+    }
+
     // the chat with every tool output over 16 KB cut, redacted like a handoff
     private TrimResult Copy(StorageSession session, IArchiveStore store)
     {
         var folder = LocalOnly(store).MonthFolder(session.Harness);
-        var entries = HandoffMarkdown.Protect((transcripts ?? StorageTranscripts.Entries)(session));
+        var entries = HandoffMarkdown.Protect((transcripts ?? Transcript)(session));
         var md = new StringBuilder($"# {session.Title}\n\n- Session: {session.Key}\n");
         if (!string.IsNullOrEmpty(session.Cwd)) md.Append($"- Working directory: {session.Cwd}\n");
         md.Append('\n');
