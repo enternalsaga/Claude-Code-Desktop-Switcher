@@ -1,0 +1,14 @@
+:root { font: 13px 'Segoe UI', sans-serif; color-scheme: light dark; }
+body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
+header { display: flex; gap: 8px; align-items: center; padding: 8px; }
+#status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#spinner { width: 10px; height: 10px; flex: none; border: 2px solid transparent; border-top-color: #d97757; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#quota { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+.quota { padding: 4px 8px; border: 1px solid #8886; border-radius: 4px; }
+.quota.stale { opacity: 0.6; }
+#chats { flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; }
+/* off-screen rows are not laid out or painted, so a long list needs no virtualisation code */
+li { display: grid; grid-template-columns: 1fr 180px 170px 120px; gap: 8px; padding: 6px 8px; border-top: 1px solid #8883; content-visibility: auto; contain-intrinsic-size: auto 31px; }
+li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parent { opacity: 0.6; }

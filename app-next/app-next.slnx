@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="host/Switcher.Host.csproj" />
+  <Project Path="tests/Switcher.Tests.csproj" />
+</Solution>

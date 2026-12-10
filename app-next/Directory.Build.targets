@@ -1,0 +1,8 @@
+<Project>
+  <!-- the WebView2 package also references its WPF control, which drags in a second WindowsBase (MSB3277); only WinForms is used -->
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>
