@@ -105,6 +105,18 @@ export interface PingResult {
   reply: string;
 }
 
+export interface ProfileLaunchRequest {
+  profileId: string;
+}
+
+export interface ProfileOpenFolderRequest {
+  profileId: string;
+}
+
+export interface ProfileQuitRequest {
+  profileId: string;
+}
+
 export interface ProfileQuota {
   harness: string;
   profileId: string;
@@ -116,10 +128,42 @@ export interface ProfileQuota {
   note: string;
 }
 
+export interface ProfileRestartRequest {
+  profileId: string;
+}
+
+export interface ProfileRunResult {
+  status: string;
+  reason: string | null;
+}
+
+export interface ProfileStopResult {
+  stopped: number;
+  failed: number;
+}
+
+export interface ProfileStopStuckRequest {
+  profileId: string;
+}
+
+export interface ProfileStuckRequest {
+  profileId: string;
+}
+
+export interface ProfileStuckResult {
+  stuck: boolean;
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
   isDefault: boolean;
+}
+
+export interface ProfilesUpdates {
+  from: string | null;
+  to: string | null;
+  reopened: string[];
 }
 
 export interface QuotaAllResult {
@@ -148,7 +192,14 @@ export interface Methods {
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
   'ping': { params: undefined; result: PingResult };
+  'profile.launch': { params: ProfileLaunchRequest; result: ProfileRunResult };
+  'profile.openFolder': { params: ProfileOpenFolderRequest; result: ProfileRunResult };
+  'profile.quit': { params: ProfileQuitRequest; result: ProfileRunResult };
+  'profile.restart': { params: ProfileRestartRequest; result: ProfileRunResult };
+  'profile.stopStuck': { params: ProfileStopStuckRequest; result: ProfileStopResult };
+  'profile.stuck': { params: ProfileStuckRequest; result: JobStarted; job: ProfileStuckResult };
   'profiles.list': { params: undefined; result: ProfileSummary[] };
+  'profiles.updates': { params: undefined; result: ProfilesUpdates };
   'quota.all': { params: undefined; result: QuotaAllResult };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
 }

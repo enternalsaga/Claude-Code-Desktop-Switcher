@@ -1,51 +1,13 @@
 // The chats page of a profile (scenes sc01-sc03, sc05, P27, P28), read only.
 import { useEffect } from 'preact/hooks';
-import { Icon } from '../../components/Icon';
-import { MenuButton, type MenuEntry } from '../../components/Menu';
-import { openMissing } from '../../dialogs/missing/store';
-import { harnesses, loadedAt, loading, profiles, selected, type ShellProfile } from '../../shell/store';
+import { loadedAt, loading, profiles, selected } from '../../shell/store';
 import { ChatList } from './ChatList';
 import { CommandBar } from './CommandBar';
+import { ProfileHeader } from '../profile/ProfileHeader';
 import { openChats, stateOf, type ProfileChats } from './store';
 import { Toolbar } from './Toolbar';
 import { viewOf, type View } from './view';
 import './chats.css';
-
-const later = 'Available in a later version';
-
-const profileMenu = (p: ShellProfile): MenuEntry[] => {
-  const claude = p.harness === 'claude';
-  return [
-    { label: 'Add account', icon: 'plus', keys: 'Ctrl+N', disabled: later },
-    ...(claude ? [{ label: 'Rename…', icon: 'pencil', keys: 'F2', disabled: later } as const] : []),
-    { label: 'Add shortcuts', icon: 'shortcut', disabled: later },
-    ...(claude ? [{ label: 'Open folder', icon: 'folder', disabled: later } as const] : []),
-    'separator',
-    { label: 'Why is a chat missing?', icon: 'search', disabled: claude ? undefined : later, onSelect: () => openMissing(p) },
-    { label: 'Stop stuck processes', icon: 'stop', disabled: later },
-    ...(claude ? ['separator' as const, { label: 'Delete…', icon: 'trash', keys: 'Del', disabled: later } as const] : []),
-  ];
-};
-
-function Header({ profile }: { profile: ShellProfile }) {
-  const label = harnesses.find((h) => h.id === profile.harness)!.label;
-  const meta = [label, profile.running ? 'running' : 'idle', profile.isOriginal && 'your original'].filter(Boolean).join(' · ');
-  return (
-    <div class="ph">
-      <div class="tl">
-        <h1>{profile.name}</h1>
-        <div class="meta">{meta}</div>
-      </div>
-      <button type="button" class="btn" aria-disabled="true" title={later}>
-        <Icon name={profile.running ? 'swap' : 'play'} />
-        {profile.running ? 'Switch to' : 'Launch'}
-      </button>
-      <MenuButton key={profile.key} label="Profile actions" entries={profileMenu(profile)}>
-        <Icon name="dots" />
-      </MenuButton>
-    </div>
-  );
-}
 
 function status(state: ProfileChats, view: View | undefined) {
   if (!view) return '';
@@ -80,7 +42,7 @@ export function ChatsPage() {
   const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked);
   return (
     <>
-      <Header profile={profile} />
+      <ProfileHeader profile={profile} />
       <Toolbar profileId={profile.id} state={state} />
       <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />
       <CommandBar profile={profile} state={state} />
