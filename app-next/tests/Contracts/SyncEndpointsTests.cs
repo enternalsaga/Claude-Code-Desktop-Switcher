@@ -140,6 +140,23 @@ public sealed class SyncEndpointsTests : IDisposable, IDriveFsSource, IProfileSt
     }
 
     [Fact]
+    public async Task A_row_says_where_each_profiles_copy_of_the_chat_stands()
+    {
+        await Setup(a);
+        await Setup(b);
+        Chat(a, 1000);
+        await Push(a);
+        Assert.Empty(Only(await Ok(b, "sync.refresh"))["copies"]!.AsArray());
+
+        var copy = Only(new JsonObject { ["rows"] = Only(await Ok(a, "sync.refresh"))["copies"]!.DeepClone() });
+        Assert.Equal(("a", "local_c1", "UpToDate"), (Text(copy, "profileId"), Text(copy, "chatId"), Text(copy, "status")));
+
+        Chat(a, 2000, "more");
+        var moved = Assert.Single(Only(await Ok(a, "sync.refresh"))["copies"]!.AsArray())!;
+        Assert.Equal("LocalNewer", Text(moved, "status"));
+    }
+
+    [Fact]
     public async Task A_chat_changed_on_both_is_a_conflict_that_waits_for_a_choice()
     {
         await Setup(a);

@@ -1,10 +1,12 @@
 // The tree of the profile's chats: project groups, chats under the chat that started them, a tick per row.
 import type { ChatRow, ChatsListResult } from '../../bridge';
+import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
+import { driveWords, marksOf, type Mark } from './driveStatus';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
@@ -13,6 +15,17 @@ const head = ['', 'Title', 'Last active', 'Drive', 'Move to'];
 // the From pane of the Transfer view
 const fromCols = '30px minmax(0,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
+
+function DriveCell({ mark }: { mark?: Mark }) {
+  if (!mark) return null;
+  const [label, icon] = driveWords[mark.tone];
+  return (
+    <span class={`ds ${mark.tone}`} title={mark.from ? `${label} · from ${mark.from}` : label}>
+      <Icon name={icon} />
+      {label}
+    </span>
+  );
+}
 
 function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; to?: ToPane }) {
   const on = ticked.has(chat.id);
@@ -26,8 +39,7 @@ function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; ch
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
         <span class="tm">{chat.when}</span>,
-        // Drive is filled by the lane that brings sync
-        ...(to ? [] : ['']),
+        ...(to ? [] : [<DriveCell mark={marksOf(profileId)?.(chat.id)} />]),
         <span class="mt" title={mark}>{mark}</span>,
       ]}
     />
@@ -56,7 +68,7 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
   const empty = !view ? 'Reading chats…' : !view.total ? 'This profile has no chats.' : !view.shown ? 'No chat matches.' : '';
   return (
     <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : cols} head={to ? fromHead : head}>
-      {view?.groups.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim()} to={to} />)}
+      {view?.groups.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marksOf(profileId))} to={to} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
   );

@@ -2,6 +2,7 @@
 import type { ProfileQuota, QuotaWindow } from '../bridge';
 import { addAccount } from '../dialogs/profile/store';
 import { Icon, type IconName } from '../components/Icon';
+import { drive, needsAction } from '../pages/drive/store';
 import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
 import { clock } from './time';
 
@@ -59,19 +60,29 @@ const pages: { id: Page; label: string; icon: IconName }[] = [
   { id: 'storage', label: 'Storage', icon: 'storage' },
 ];
 
+/** Chats on Drive that wait for this machine; none while Drive has not been read. */
+const waiting = (id: Page) => (id === 'drive' ? drive.value?.rows.filter(needsAction).length ?? 0 : 0);
+
 function NavButton({ id, label, icon }: { id: Page; label: string; icon: IconName }) {
   const on = page.value === id;
   return (
     <button type="button" class={`nv${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => (page.value = id)}>
       <Icon name={icon} />
       <span>{label}</span>
+      {waiting(id) > 0 && (
+        <span class="badge" style={{ marginLeft: 'auto' }}>
+          {waiting(id)}
+          <span class="sr"> need action</span>
+        </span>
+      )}
     </button>
   );
 }
 
 function RailButton({ id, label, icon }: { id: Page; label: string; icon: IconName }) {
+  const name = waiting(id) ? `${label}, ${waiting(id)} need action` : label;
   return (
-    <button type="button" class="ib" aria-label={label} title={label} aria-current={page.value === id ? 'page' : undefined} onClick={() => (page.value = id)}>
+    <button type="button" class="ib" aria-label={name} title={name} aria-current={page.value === id ? 'page' : undefined} onClick={() => (page.value = id)}>
       <Icon name={icon} />
     </button>
   );

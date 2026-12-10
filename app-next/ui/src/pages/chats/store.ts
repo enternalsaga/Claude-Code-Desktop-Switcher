@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import { BridgeFailure, call, runJob, type ChatsListResult } from '../../bridge';
 import { statusText } from '../../shell/statusText';
 import { hideNotice, showNotice } from '../../shell/store';
+import type { Show } from './driveStatus';
 
 export interface Refresh {
   done: number;
@@ -18,11 +19,13 @@ export interface ProfileChats {
   /** Project keys the list is narrowed to; none for all. */
   projects: string[];
   search: string;
+  /** The Show filter, on where the chats stand against Drive. */
+  show: Show;
   /** The profile id chosen in the Move-to menu; the next profile until one is chosen. */
   target?: string;
 }
 
-const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], search: '' };
+const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], search: '', show: 'all' };
 
 export const chats = signal<Record<string, ProfileChats>>({});
 /** List | Transfer, for the window as long as it is open. */

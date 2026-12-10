@@ -1,4 +1,4 @@
-// The Drive page's state, kept for as long as the window is open. Nothing on Drive is read until Refresh.
+// What was read of Drive, kept for as long as the window is open: for the Drive page, the chats list and the sidebar badge.
 import { signal } from '@preact/signals';
 import { BridgeFailure, call, runJob, type DriveRow, type DriveView, type SyncStatusView } from '../../bridge';
 import { statusText } from '../../shell/statusText';

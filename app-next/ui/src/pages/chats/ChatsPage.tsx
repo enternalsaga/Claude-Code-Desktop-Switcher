@@ -3,12 +3,14 @@ import { useEffect } from 'preact/hooks';
 import { dragHint } from '../../components/treeDrag/treeDrag';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
 import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../shell/store';
+import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
 import { shown } from './actions/staging';
 import { Strip } from './actions/Strip';
 import { ChatList } from './ChatList';
 import { CommandBar, targetOf } from './CommandBar';
+import { marksOf } from './driveStatus';
 import { ProfileHeader } from '../profile/ProfileHeader';
 import { openChats, stateOf, transferView, type ProfileChats } from './store';
 import { Transfer } from './transfer/Transfer';
@@ -22,7 +24,8 @@ function status(state: ProfileChats, view: View | undefined) {
   if (q) return `${view.shown} match “${q}” · ${view.total} chats`;
   const n = state.ticked.size;
   const hidden = view.hiddenTicks ? ` (${view.hiddenTicks} hidden by the filter)` : '';
-  return `${view.total} chats${n ? ` · ${n} ticked${hidden}` : ''}`;
+  const count = view.shown < view.total && state.show !== 'all' ? `${view.shown} of ${view.total}` : view.total;
+  return `${count} chats${n ? ` · ${n} ticked${hidden}` : ''}`;
 }
 
 const toCount = (profile: ShellProfile, state: ProfileChats) => {
@@ -40,6 +43,8 @@ export function ChatsPage() {
   useEffect(() => {
     if (profile) void openChats(profile.id);
   }, [profile?.id, at]);
+  // Drive is read when the page opens and on a refresh, never while the list is drawn; nothing happens until sync is set up
+  useEffect(() => void refreshDrive(), [at]);
 
   if (!profile) {
     return (
@@ -56,7 +61,7 @@ export function ChatsPage() {
   const read = stateOf(profile.id);
   // the list, the command bar and the dialogs all work on the tree as it is drawn
   const state = read.data ? { ...read, data: shown(profile.id, read.data) } : read;
-  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked);
+  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(profile.id));
   const claude = profile.harness === 'claude';
   const transfer = claude && transferView.value;
   return (

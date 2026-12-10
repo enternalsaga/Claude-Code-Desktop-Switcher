@@ -30,7 +30,10 @@ public sealed record SyncSetupCheck(bool Existing);
 public sealed record SyncSetupResult(IReadOnlyList<string> Problems, bool FirstMachine);
 
 /// <summary>Status: NotHere, UpToDate, LocalNewer, DriveNewer or Diverged. ProfileId: where Pull to offers to put it first.</summary>
-public sealed record DriveRow(string ChatKey, string Title, string Harness, string From, string When, double Activity, string Status, string? ProfileId);
+public sealed record DriveRow(string ChatKey, string Title, string Harness, string From, string When, double Activity, string Status, string? ProfileId,
+    IReadOnlyList<DriveCopy> Copies);
+/// <summary>A profile's own copy of that chat, for its chat list: UpToDate, LocalNewer, DriveNewer or Diverged.</summary>
+public sealed record DriveCopy(string ProfileId, string ChatId, string Status);
 public sealed record DriveView(IReadOnlyList<DriveRow> Rows, DateTime RefreshedAt);
 
 /// <summary>Action: pull, push, skip or conflict.</summary>
@@ -170,14 +173,19 @@ public static class SyncEndpoints
             var local = !row.Harness.Equals("claude", StringComparison.OrdinalIgnoreCase) ? null
                 : chats[id].OrderByDescending(x => Same.Equals(x.ProfileId, last?.ProfileId)).ThenByDescending(x => x.Activity).FirstOrDefault();
             var catalog = new CatalogRow(row.ChatKey, row.BundleId, row.LastActivityAt, item.MachineName);
-            var status = ChatStatuses.OfCatalogRow(catalog, local, entries);
-            // the same bundle as at the last sync, but the chat has moved on since
-            if (status == "UpToDate" && ChatStatuses.Of(local!, "claude", ChatStatuses.Index([catalog]), entries).Sync == "LocalNewer")
-                status = "LocalNewer";
+            var index = ChatStatuses.Index([catalog]);
+            string StatusOf(ListedChat? copy)
+            {
+                var status = ChatStatuses.OfCatalogRow(catalog, copy, entries);
+                // the same bundle as at the last sync, but the chat has moved on since
+                return status == "UpToDate" && ChatStatuses.Of(copy!, "claude", index, entries).Sync == "LocalNewer" ? "LocalNewer" : status;
+            }
+            var copies = !row.Harness.Equals("claude", StringComparison.OrdinalIgnoreCase) ? []
+                : chats[id].Select(x => new DriveCopy(x.ProfileId, x.ChatId, StatusOf(x))).ToList();
             var from = origins.Get(row.ChatKey) is { } o && Same.Equals(o.BundleId, row.BundleId) && o.ProfileLabel.Length > 0
                 ? $"{item.MachineName} · {o.ProfileLabel}" : item.MachineName;
             return new DriveRow(row.ChatKey, item.Title, row.Harness, from, ChatStatuses.FormatWhen(row.LastActivityAt, DateTime.Now),
-                row.LastActivityAt, status, local?.ProfileId ?? last?.ProfileId);
+                row.LastActivityAt, StatusOf(local), local?.ProfileId ?? last?.ProfileId, copies);
         }).ToList();
     }
 

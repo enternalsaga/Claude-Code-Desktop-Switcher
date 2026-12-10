@@ -1,0 +1,53 @@
+// Where each chat of a profile stands against Drive, taken from the rows the Drive page reads.
+import { computed } from '@preact/signals';
+import type { IconName } from '../../components/Icon';
+import { drive } from '../drive/store';
+
+export type Tone = 'ok' | 'push' | 'pull' | 'both' | 'off';
+export type Show = 'all' | 'need' | 'off' | 'on';
+
+export interface Mark {
+  tone: Tone;
+  /** Machine and profile the Drive copy came from; '' for a chat that is not on Drive. */
+  from: string;
+}
+
+export const driveWords: Record<Tone, [label: string, icon: IconName]> = {
+  ok: ['Synced', 'check'],
+  push: ['Push', 'push'],
+  pull: ['Pull', 'pull'],
+  both: ['Both changed', 'warn'],
+  off: ['Not on Drive', 'drive'],
+};
+
+export const shows: [Show, string][] = [['all', 'All'], ['need', 'Needs action'], ['off', 'Not on Drive'], ['on', 'On Drive']];
+
+const tones: Record<string, Tone> = { UpToDate: 'ok', LocalNewer: 'push', DriveNewer: 'pull', Diverged: 'both' };
+
+const byProfile = computed(() => {
+  const view = drive.value;
+  if (!view) return undefined;
+  const all = new Map<string, Map<string, Mark>>();
+  for (const row of view.rows)
+    for (const copy of row.copies) {
+      const marks = all.get(copy.profileId) ?? new Map<string, Mark>();
+      all.set(copy.profileId, marks.set(copy.chatId, { tone: tones[copy.status], from: row.from }));
+    }
+  return all;
+});
+
+/** How a chat of the profile stands; undefined while Drive has not been read. */
+export type MarkOf = (chatId: string) => Mark | undefined;
+
+export function marksOf(profileId: string): MarkOf | undefined {
+  const all = byProfile.value;
+  if (!all) return undefined;
+  const marks = all.get(profileId);
+  return (chatId) => marks?.get(chatId) ?? { tone: 'off', from: '' };
+}
+
+export function showsChat(show: Show, mark: Mark): boolean {
+  if (show === 'need') return mark.tone === 'pull' || mark.tone === 'both';
+  if (show === 'off') return mark.tone === 'off';
+  return show === 'all' || mark.tone !== 'off';
+}

@@ -91,6 +91,12 @@ export interface DriveChoice {
   mounted: boolean;
 }
 
+export interface DriveCopy {
+  profileId: string;
+  chatId: string;
+  status: string;
+}
+
 export interface DriveRow {
   chatKey: string;
   title: string;
@@ -100,6 +106,7 @@ export interface DriveRow {
   activity: number;
   status: string;
   profileId: string | null;
+  copies: DriveCopy[];
 }
 
 export interface DriveView {

@@ -4,10 +4,10 @@ import { Icon } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { refresh as refreshShell } from '../../shell/store';
 import { clock } from '../../shell/time';
+import { marksOf, shows, type Show } from './driveStatus';
 import { transferView, update, type ProfileChats, type Refresh } from './store';
 
-const driveLater = 'Drive sync comes in a later version';
-const shows = ['All', 'Needs action', 'Not on Drive', 'On Drive'];
+const driveUnread = 'Drive has not been read: set up Drive sync or refresh it on the Drive page';
 
 const nameOf = (p: ChatProject | undefined) => p?.name ?? '?';
 
@@ -75,6 +75,7 @@ function Loaded({ at }: { at?: string | null }) {
 
 export function Toolbar({ profileId, state, claude }: { profileId: string; state: ProfileChats; claude: boolean }) {
   const transfer = claude && transferView.value;
+  const read = claude && !!marksOf(profileId);
   return (
     <div class="tool">
       <div class="seg" role="group" aria-label="View">
@@ -85,10 +86,10 @@ export function Toolbar({ profileId, state, claude }: { profileId: string; state
           Transfer
         </button>
       </div>
-      <select class="cmb" aria-label="Show">
-        {shows.map((show) => (
-          <option disabled={show !== 'All'} title={show === 'All' ? undefined : driveLater}>
-            Show: {show}
+      <select class="cmb" aria-label="Show" value={read ? state.show : 'all'} onChange={(e) => update(profileId, { show: e.currentTarget.value as Show })}>
+        {shows.map(([value, label]) => (
+          <option value={value} disabled={value !== 'all' && !read} title={value === 'all' || read ? undefined : driveUnread}>
+            Show: {label}
           </option>
         ))}
       </select>
