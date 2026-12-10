@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { MissingDialog } from '../dialogs/missing/MissingDialog';
 import { Notices } from './Notices';
 import { CurrentPage } from './Pages';
 import { Sidebar } from './Sidebar';
@@ -29,6 +30,7 @@ export function App() {
         <Notices />
         <CurrentPage id={page.value} />
       </main>
+      <MissingDialog />
     </div>
   );
 }

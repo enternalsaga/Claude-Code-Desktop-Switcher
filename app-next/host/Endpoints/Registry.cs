@@ -12,5 +12,6 @@ public static class Registry
     {
         calls.Handle<JobCancelRequest, JobCancelResult>(r => Task.FromResult(new JobCancelResult(calls.Jobs.Cancel(r.JobId))));
         AppEndpoints.Register(calls, host);
+        MissingEndpoints.Register(calls);
     }
 }

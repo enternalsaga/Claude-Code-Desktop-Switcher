@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { Icon } from '../components/Icon';
 import { MenuButton, type MenuEntry } from '../components/Menu';
+import { openMissing } from '../dialogs/missing/store';
 import { harnesses, loadedAt, loading, profiles, refresh, selected, type Page, type ShellProfile } from './store';
 import { clock } from './time';
 
@@ -38,7 +39,7 @@ const profileMenu = (p: ShellProfile): MenuEntry[] => {
     { label: 'Add shortcuts', icon: 'shortcut', disabled: later },
     ...(claude ? [{ label: 'Open folder', icon: 'folder', disabled: later } as const] : []),
     'separator',
-    { label: 'Why is a chat missing?', icon: 'search', disabled: later },
+    { label: 'Why is a chat missing?', icon: 'search', disabled: claude ? undefined : later, onSelect: () => openMissing(p) },
     { label: 'Stop stuck processes', icon: 'stop', disabled: later },
     ...(claude ? ['separator' as const, { label: 'Delete…', icon: 'trash', keys: 'Del', disabled: later } as const] : []),
   ];

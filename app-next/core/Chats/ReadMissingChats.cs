@@ -24,7 +24,8 @@ public static class MissingChats
     /// <paramref name="claudeHome"/> the .claude folder.
     /// </summary>
     public static List<MissingChat> FindClaude(string profileId, string sessionRoot, IEnumerable<string> allRoots, string claudeHome,
-        bool includeListedElsewhere = false, Action<string>? log = null, CancellationToken ct = default)
+        bool includeListedElsewhere = false, Action<string>? log = null, IProgress<CoreProgress>? progress = null,
+        CancellationToken ct = default)
     {
         try
         {
@@ -32,9 +33,12 @@ public static class MissingChats
             if (!projects.Exists) return [];
             var index = ListedIndex(allRoots, ct);
             var items = new List<MissingChat>();
-            foreach (var file in projects.GetDirectories().SelectMany(d => d.GetFiles("*.jsonl")))
+            var files = projects.GetDirectories().SelectMany(d => d.GetFiles("*.jsonl")).ToList();
+            var done = 0;
+            foreach (var file in files)
             {
                 ct.ThrowIfCancellationRequested();
+                if (done++ % 50 == 0) progress?.Report(new CoreProgress(done - 1, files.Count, "Reading transcripts…"));
                 var match = Guid.Match(file.Name);
                 if (!match.Success) continue;
                 var id = match.Groups[1].Value;
@@ -67,7 +71,8 @@ public static class MissingChats
         foreach (var root in roots)
         {
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
-            var files = new DirectoryInfo(root).GetDirectories().SelectMany(a => a.GetDirectories()).SelectMany(o => o.GetFiles("local_*.json"));
+            var files = new DirectoryInfo(root).GetDirectories().SelectMany(a => Entries(a.GetDirectories))
+                .SelectMany(o => Entries(() => o.GetFiles("local_*.json")));
             foreach (var file in files)
             {
                 ct.ThrowIfCancellationRequested();
@@ -84,6 +89,13 @@ public static class MissingChats
             }
         }
         return index;
+    }
+
+    // shared chats leave junctions in the record folders, and one whose target is gone has nothing to list
+    private static T[] Entries<T>(Func<T[]> list)
+    {
+        try { return list(); }
+        catch (Exception ex) when (ex is DirectoryNotFoundException or UnauthorizedAccessException) { return []; }
     }
 
     private static void Add(Dictionary<string, List<ListedRecord>> index, string id, ListedRecord record)

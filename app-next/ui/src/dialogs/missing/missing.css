@@ -1,0 +1,3 @@
+/* the shared .dlg .lv has no minimum: keep room for the progress line and a few rows while the scan runs */
+.dlg .lv{min-height:120px}
+.emp.prog{margin-left:0}

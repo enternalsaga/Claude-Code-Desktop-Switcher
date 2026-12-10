@@ -65,6 +65,10 @@ export interface JobProgressEvent {
   text: string;
 }
 
+export interface JobStarted {
+  jobId: string;
+}
+
 export interface LockHolders {
   file: string;
   holders: FileHolder[];
@@ -72,6 +76,25 @@ export interface LockHolders {
 
 export interface LocksWhoRequest {
   profileId: string;
+}
+
+export interface MissingChat {
+  harness: string;
+  profileId: string;
+  id: string;
+  path: string;
+  reason: string;
+  fixable: boolean;
+  title: string;
+  lastActivity: string;
+}
+
+export interface MissingFindRequest {
+  profileId: string;
+}
+
+export interface MissingList {
+  chats: MissingChat[];
 }
 
 export interface PingResult {
@@ -107,6 +130,7 @@ export interface Methods {
   'chats.list': { params: ChatsListRequest; result: ChatList };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
+  'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
   'ping': { params: undefined; result: PingResult };
   'profiles.list': { params: undefined; result: ProfileSummary[] };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
