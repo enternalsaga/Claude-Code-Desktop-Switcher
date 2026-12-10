@@ -172,6 +172,23 @@ public sealed class IdentityTests : IDisposable
         Assert.False(File.Exists(work));
     }
 
+    [Fact]
+    public void The_profile_writes_move_the_shortcuts_to_the_new_name_where_they_were()
+    {
+        var install = new InstallInfo("Classic", AnyExe, "1", null, At("data"));
+        var made = new ProfileShortcuts(Icons(), Launcher(), install, At(".switcher"));
+        var (menu, desk) = (At("menu"), At("desk"));
+        IProfileShortcuts shortcuts = new LauncherProfileShortcuts(made, [menu, desk]);
+        shortcuts.Create(Item("Account 2", "DL1"), menu);
+
+        var removed = shortcuts.Remove("DL1");
+        Assert.Equal([Path.Combine(menu, "Claude - DL1.lnk")], removed);
+        foreach (var link in removed) shortcuts.Create(Item("Account 2", "XMA"), Path.GetDirectoryName(link)!);
+
+        Assert.True(File.Exists(Path.Combine(menu, "Claude - XMA.lnk")));
+        Assert.False(Directory.Exists(desk));
+    }
+
     private sealed class FakeIcons : IProfileIcons
     {
         public string PathFor(ProfileListItem profile) => @"C:\i.ico";

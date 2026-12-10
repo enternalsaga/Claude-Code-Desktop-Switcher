@@ -22,6 +22,15 @@ public sealed class LauncherAppControl(ProfileLauncher launcher, GracefulQuit qu
     }
 }
 
+/// <summary>The profile writes' door (S10): rename and delete carry the profile's shortcuts with them.</summary>
+/// <param name="directories">Where Remove looks; the host gives <see cref="ProfileShortcuts.UserDirectories"/>.</param>
+public sealed class LauncherProfileShortcuts(ProfileShortcuts shortcuts, IReadOnlyList<string> directories) : IProfileShortcuts
+{
+    public IReadOnlyList<string> Remove(string label) => ProfileShortcuts.Remove(label, directories);
+
+    public void Create(ProfileListItem profile, string directory) => shortcuts.Profile(profile, directory);
+}
+
 /// <summary>
 /// The sign-in router's door (S8): opens the link through the launcher, then gives the new window the profile's taskbar
 /// identity (Start-ClaudeWithLink, Wait-LaunchedIdentity). The router runs and exits, so the watch is waited for here.
