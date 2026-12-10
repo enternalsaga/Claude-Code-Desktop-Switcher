@@ -47,6 +47,43 @@ public sealed class SourceLauncherTests
         Assert.Equal("True", PowerShell($"Test-UpToDate ([datetime]'2025-01-01') (Get-SourceTimes '{temp.Path}')"));
     }
 
+    // The whole hop, with the command line Windows makes from the registered '... -HandleLink "%1"' and a host that only writes
+    // down what it got. The copy of the script has a current build, so nothing is built; its log would go to the temp folder.
+    [Fact]
+    public void A_link_reaches_the_host_through_the_script_as_Windows_gave_it()
+    {
+        using var temp = new TempFolder();
+        File.Copy(Path.Combine(TempFolder.AppFolder(), "SessionManager.ps1"), Path.Combine(temp.Path, "SessionManager.ps1"));
+        foreach (var folder in new[] { "host", "core", @"ui\src", @"ui\dist", @"host\bin\Release\net10.0-windows10.0.19041.0" })
+            Directory.CreateDirectory(Path.Combine(temp.Path, folder));
+        temp.Write(@"ui\dist\index.html", "");
+        var exe = Path.Combine(temp.Path, @"host\bin\Release\net10.0-windows10.0.19041.0\Switcher.Host.exe");
+        PowerShell($$"""
+            Add-Type -OutputType ConsoleApplication -OutputAssembly '{{exe}}' -TypeDefinition 'public static class P { public static int Main(string[] a) {
+                System.IO.File.WriteAllLines(System.AppDomain.CurrentDomain.BaseDirectory + "args.txt", a); return 7; } }'
+            """);
+        var stamp = temp.Write(@"host\bin\Release\built.stamp", "");
+        File.SetLastWriteTimeUtc(stamp, DateTime.UtcNow.AddHours(1));
+
+        string[] Handle(string link)
+        {
+            var start = new ProcessStartInfo("powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(temp.Path, "SessionManager.ps1")}\" -HandleLink \"{link}\"")
+            { UseShellExecute = false, CreateNoWindow = true };
+            start.Environment["LOCALAPPDATA"] = temp.Path;
+            using var process = Process.Start(start)!;
+            if (!process.WaitForExit(60_000)) { process.Kill(entireProcessTree: true); Assert.Fail("The script did not end."); }
+            // the host's exit code is the script's
+            Assert.Equal(7, process.ExitCode);
+            return File.ReadAllLines(Path.Combine(Path.GetDirectoryName(exe)!, "args.txt"));
+        }
+
+        const string link = "claude://login/magic?code=a%20b&x=$(whoami);y='1'|z#frag";
+        Assert.Equal(["-HandleLink", link], Handle(link));
+        // a quote splits the link into more arguments: the host must see that, and refuses
+        Assert.False(HostOptions.IsHandleLinkAlone(Handle("claude://x\" -Launch \"Work")));
+    }
+
     // what Windows reads back from the line must be the arguments the script got: a quote in a link may not add one
     [Fact]
     public void An_argument_stays_one_argument()

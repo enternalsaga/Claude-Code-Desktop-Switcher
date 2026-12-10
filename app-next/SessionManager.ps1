@@ -1,6 +1,8 @@
 # Runs Session Manager from this folder: shortcuts, "start with Windows" and the claude:// handler all run this script. It
 # passes its arguments to the host (-Launch, -Tray, -AddAccount, -HandleLink) and builds first only when a source is newer than
-# the last build. No param block and no log of the arguments: a claude:// link comes from a browser and can carry a code.
+# the last build. It stays until the host it started exits and returns that exit code (apxn Companion reads it); a start that only
+# hands over to a running Session Manager ends at once. No param block and no log of the arguments: a claude:// link comes from a
+# browser and can carry a code.
 $ErrorActionPreference = 'Stop'
 
 # Pure: is a build made at $Built (null: none) newer than everything that goes into it?
@@ -46,8 +48,15 @@ try {
         [IO.File]::Exists($exe) -and [IO.File]::Exists($page) -and (Test-UpToDate (Get-WriteTime $stamp) $sources)
     }
 
-    # a running Session Manager holds its files: the new sources are built at the next start after it quits
-    function Test-Running { @(Get-Process -Name 'Switcher.Host' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count -gt 0 }
+    # A running Session Manager holds its files, so nothing is built: this start goes through the built host, which hands over,
+    # and the new sources are built at the next start after it quits. The mutex is the app's (SingleInstance); a -Launch that
+    # runs on its own holds no mutex, only the files.
+    function Test-Running {
+        if (-not [IO.File]::Exists($exe)) { return $false }
+        $mutex = $null
+        if ([System.Threading.Mutex]::TryOpenExisting('Local\ClaudeSwitcherNext', [ref]$mutex)) { $mutex.Dispose(); return $true }
+        @(Get-Process -Name 'Switcher.Host' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count -gt 0
+    }
 
     function Invoke-Tool([string]$Name, [scriptblock]$Command) {
         # a native tool's stderr is not a PowerShell error
@@ -63,6 +72,7 @@ try {
             # another start may have built it while this one waited
             if (-not (Test-Built) -and -not (Test-Running)) {
                 $started = [DateTime]::UtcNow
+                [Console]::WriteLine('Session Manager: building...')
                 # the build's cache settings must not reach the apps the host starts
                 $before = [Environment]::GetEnvironmentVariables('Process')
                 . (Join-Path $PSScriptRoot 'env.ps1')
@@ -85,6 +95,7 @@ try {
                 }
                 [IO.File]::WriteAllText($stamp, '')
                 [IO.File]::SetLastWriteTimeUtc($stamp, $started)
+                [Console]::WriteLine("Session Manager: built in $([int]([DateTime]::UtcNow - $started).TotalSeconds) s.")
             }
         } finally { $lock.ReleaseMutex() }
     }
@@ -92,7 +103,9 @@ try {
     $start = New-Object System.Diagnostics.ProcessStartInfo $exe
     $start.Arguments = (@($args) | ForEach-Object { Format-Argument $_ }) -join ' '
     $start.UseShellExecute = $false
-    $null = [System.Diagnostics.Process]::Start($start)
+    $process = [System.Diagnostics.Process]::Start($start)
+    $process.WaitForExit()
+    exit $process.ExitCode
 } catch {
     $message = $_.Exception.Message
     $log = Join-Path $env:LOCALAPPDATA 'ClaudeProfiles\switcher-error.log'
