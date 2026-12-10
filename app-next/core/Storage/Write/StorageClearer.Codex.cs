@@ -86,6 +86,7 @@ public sealed partial class StorageClearer
         try
         {
             using var edit = new SqliteWriter(state);
+            ZeroWhatIsDeleted(edit);
             edit.Transaction(() => edit.Query("update threads set title = ?, first_user_message = ? where id = ?", Cleared, Cleared, session.Id));
             edit.Checkpoint();
         }
@@ -97,6 +98,7 @@ public sealed partial class StorageClearer
     private static void Forget(string history, string thread)
     {
         using var edit = new SqliteWriter(history);
+        ZeroWhatIsDeleted(edit);
         edit.Transaction(() =>
         {
             foreach (var table in CachedTables) edit.Query($"delete from {table} where thread_id = ?", thread);
@@ -104,6 +106,9 @@ public sealed partial class StorageClearer
         edit.Check();
         edit.Checkpoint();
     }
+
+    // so that deleted text does not stay readable in free space; per connection, and the checkpoint after it empties the -wal
+    private static void ZeroWhatIsDeleted(SqliteWriter database) => database.Query("PRAGMA secure_delete = ON");
 
     private static bool Migrated(SqliteWriter database, int count) =>
         database.Query("select version from _sqlx_migrations order by version").SequenceEqual(Enumerable.Range(1, count).Select(n => n.ToString()));

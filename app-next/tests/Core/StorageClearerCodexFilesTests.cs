@@ -176,6 +176,25 @@ public sealed class StorageClearerCodexFilesTests : IDisposable
     }
 
     [Fact]
+    public void TheDeletedTextIsNotLeftInTheHistoryFile()
+    {
+        Seed("paginated");
+        // in wal mode, as Codex writes it; long enough to fill pages that are freed as a whole
+        CodexFixture.Execute(HistoryFile, "pragma journal_mode = wal;" +
+            $"insert into thread_items (thread_id, item_json) values ('{A}', replace(hex(zeroblob(20000)), '00', 'GONEMARK'));" +
+            $"insert into thread_items (thread_id, item_json) values ('{A}', 'GONEMARK');" +
+            $"insert into thread_items (thread_id, item_json) values ('{B}', 'KEPTMARK')");
+        string Bytes() => string.Concat(new[] { HistoryFile, HistoryFile + "-wal" }.Where(File.Exists)
+            .Select(file => System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(file))));
+        Assert.Contains("GONEMARK", Bytes());
+
+        Assert.True(Clear().Ok);
+
+        Assert.DoesNotContain("GONEMARK", Bytes());
+        Assert.Contains("KEPTMARK", Bytes());
+    }
+
+    [Fact]
     public void TheHistoryCacheIsNotRebuilt()
     {
         Seed("paginated");
