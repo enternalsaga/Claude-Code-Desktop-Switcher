@@ -110,18 +110,31 @@ function Get-ChatSummaryMessage {
 }
 
 # The record of the new chat: the newest chat's, with new ids and title and without what belongs to the old conversation.
+# The optional -Cwd (sets cwd and originCwd), -CreatedAt, -LastActivityAt (instead of now), both in ms, and -DropKeys (more keys to take away)
+# are for a record made for a chat that exists on disk only (Harness.ChatRebuild.ps1); a merge does not pass them.
 function New-ChatMergedRecord {
-    param([Parameter(Mandatory)][string]$Json, [Parameter(Mandatory)][string]$ChatId, [Parameter(Mandatory)][string]$SessionId, [Parameter(Mandatory)][string]$Title, [string]$ParentId = '', [string]$ParentTitle = '')
-    $text = Remove-JsonTopLevelKeys $Json @('previousTitles', 'priorCliSessionIds', 'priorCliSessionLeftAt', 'cliSessionIdsLeftSinceAnswer', 'lastAssistantCliSessionId', 'lastAssistantUuid', 'bridgeSessionIds',
+    param([Parameter(Mandatory)][string]$Json, [Parameter(Mandatory)][string]$ChatId, [Parameter(Mandatory)][string]$SessionId, [Parameter(Mandatory)][string]$Title, [string]$ParentId = '', [string]$ParentTitle = '',
+          [string]$Cwd, [Nullable[long]]$CreatedAt = $null, [Nullable[long]]$LastActivityAt = $null, [string[]]$DropKeys)
+    $extraKeys = @($DropKeys | Where-Object { $_ }); if ($null -ne $CreatedAt) { $extraKeys += 'createdAt' }
+    $text = Remove-JsonTopLevelKeys $Json (@('previousTitles', 'priorCliSessionIds', 'priorCliSessionLeftAt', 'cliSessionIdsLeftSinceAnswer', 'lastAssistantCliSessionId', 'lastAssistantUuid', 'bridgeSessionIds',
         'forkedFromSessionId', 'forkedAtMessageUuid', 'spawnedFrom', 'startChain', 'turnOpenAt', 'lastTurnEdgeAt', 'interruptedByQuitAt', 'interruptedAwaitingPerson', 'interruptedUnseenResume', 'interruptedByQuitFor',
         'interruptedAgentsOnly', 'interruptedAtPermissionsCard', 'crashCutAgents', 'pendingSystemReminder', 'queuedSideSessionNotes', 'sideSessionNotes', 'peerReceipts', 'rewindEdges', 'transcriptModelStates',
-        'postTurnSummary', 'postTurnSummaryFor', 'turnWrapUp', 'lastTurnReport', 'standingAsk', 'backgroundTaskSuggestions', 'resolvedBackgroundTaskSuggestions', 'error', 'errorAt', 'queryCrashes', 'isArchived', 'lastActivityAt')
+        'postTurnSummary', 'postTurnSummaryFor', 'turnWrapUp', 'lastTurnReport', 'standingAsk', 'backgroundTaskSuggestions', 'resolvedBackgroundTaskSuggestions', 'error', 'errorAt', 'queryCrashes', 'isArchived', 'lastActivityAt') + $extraKeys)
     foreach ($pair in @(@('sessionId', $ChatId), @('cliSessionId', $SessionId), @('title', $Title))) {
         $next = Set-JsonTopLevelString $text $pair[0] $pair[1]
         if (-not $next) { throw "The record of the newest chat has no $($pair[0])." }
         $text = $next
     }
-    $text = $text.Substring(0, $text.LastIndexOf('}')).TrimEnd() + ',"isArchived":false,"lastActivityAt":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + '}'
+    $added = ''
+    if ($Cwd) {
+        foreach ($key in 'cwd', 'originCwd') {
+            $next = Set-JsonTopLevelString $text $key $Cwd
+            if ($next) { $text = $next } else { $added += ',"' + $key + '":' + (ConvertTo-Json $Cwd -Compress) }
+        }
+    }
+    if ($null -ne $CreatedAt) { $added += ',"createdAt":' + [long]$CreatedAt }
+    $activity = $(if ($null -ne $LastActivityAt) { [long]$LastActivityAt } else { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() })
+    $text = $text.Substring(0, $text.LastIndexOf('}')).TrimEnd() + ',"isArchived":false,"lastActivityAt":' + $activity + $added + '}'
     if ($ParentId) { $text = Set-ChatParentText -Json $text -ParentId $ParentId -ParentTitle $ParentTitle }
     return $text
 }

@@ -1,0 +1,2 @@
+{"parentUuid":null,"isSidechain":false,"userType":"external","cwd":"C:\\work\\alpha","sessionId":"S","type":"user","message":{"role":"user","content":"Fix the login redirect. It loops after sign-in."},"uuid":"u1","timestamp":"2026-12-01T08:00:00.000Z"}
+{"type":"ai-title","aiTitle":"Only an AI title","sessionId":"S"}

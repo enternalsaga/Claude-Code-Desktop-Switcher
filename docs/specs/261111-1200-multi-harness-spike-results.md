@@ -264,3 +264,12 @@ Chạy 2026-11-12 bằng `tools\spikes\S11-ClaudeCwdRemap.ps1` trên một profi
 - **Trả lời câu "có phải viết lại cwd trong từng dòng jsonl không": không bắt buộc** để chat hiện và mở được lịch sử (A). Viết lại cũng không gây hại (B chat tiếp được). Trường liên quan trên mỗi dòng jsonl là `cwd` (khóa cấp cao nhất); dòng mới Claude Code ghi sau khi resume tự mang cwd mới. Khuyến nghị: không viết lại các dòng cũ (giữ nguyên native, ít rủi ro sửa nhầm), nhưng đặt jsonl dưới slug của cwd mới và viết lại `cwd`, `originCwd`, `workingDirectory` ở cấp cao nhất của local json.
 - **Lưu ý cho lane C:** cwd bên trong jsonl có thể khác `cwd` trong local json (chat đã đổi thư mục giữa chừng; mẫu thử là trường hợp này). Vì vậy không dùng cwd trong jsonl để suy ra slug; dùng cwd của local json, như `Find-ClaudeProjectDir` đang làm.
 - **Chưa kiểm:** resume chat A bằng cách gõ tin nhắn; chat có thư mục `<cli>\` (subagents, tool-results) khi đổi slug; cwd đích không tồn tại trên máy.
+
+## R4: có cách an toàn để đổi provider của một thread Codex không? — **KHÔNG**
+
+Đọc mã nguồn openai/codex (commit 6ca75f, 2026-12-09) bằng gh api, chỉ đọc; chi tiết ở 	ools\spikes\Spike-R4-CodexProviderAlign.md. Chưa kiểm với codex.exe đang cài.
+
+- **Không có RPC nào đổi 	hreads.model_provider.** 	hread/metadata/update chỉ nhận projectId, gitInfo, daybreakEnabled. 	hread/resume có modelProvider nhưng README nói một yêu cầu resume chọn provider khác không đổi được provider đã lưu của thread.
+- Đọc lại rollout đã sửa session_meta.model_provider có cập nhật dòng không thì không có bằng chứng, và muốn thử phải sửa rollout (bị cấm).
+- Phát hiện phụ: 	hread/metadata/update cũng tạo lại dòng SQLite còn thiếu của thread đã có rollout (test 	hread_metadata_update_repairs_missing_sqlite_row_for_stored_thread). Không đổi cách đăng ký: 	hread/read đã được kiểm ở S8.
+- **Kết luận:** provider-mismatch vẫn chỉ báo cáo (skipped). Task 3 của plan rebuild không động vào nó.

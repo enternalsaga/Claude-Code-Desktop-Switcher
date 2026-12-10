@@ -201,6 +201,10 @@ try {
     Assert ($dlg.Tag.Append.Checked -and -not $dlg.Tag.Summary.Enabled) 'without a summary tool only Append is offered'
     $dlg.Dispose(); $form.Dispose()
 
+    # merge unchanged: the optional parameters added for the rebuild do not change what a merge gets (only lastActivityAt is "now")
+    $src = '{"sessionId":"local_old","cliSessionId":"old","title":"T","cwd":"C:\\w","createdAt":5,"lastActivityAt":7,"previousTitles":["a"],"isArchived":true,"model":"m"}'
+    $made = New-ChatMergedRecord -Json $src -ChatId 'local_new' -SessionId 'new' -Title 'N'
+    Assert (($made -replace '"lastActivityAt":\d+', '"lastActivityAt":NOW') -ceq '{"sessionId":"local_new","cliSessionId":"new","title":"N","cwd":"C:\\w","createdAt":5,"model":"m","isArchived":false,"lastActivityAt":NOW}') "New-ChatMergedRecord without the new parameters gives the same text as before: $made"
     'ChatMerge tests passed'
 } finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
