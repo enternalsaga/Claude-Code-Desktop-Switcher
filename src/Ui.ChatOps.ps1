@@ -74,7 +74,7 @@ function Get-ChatOpsWork {
 # Closes a running profile the normal way. $false when it is still running afterwards.
 function Stop-ChatOpsProfile {
     param([Parameter(Mandatory)]$Profile, [Parameter(Mandatory)][int]$ProcessId)
-    $script:LastClaudeQuitMode = Stop-ProcessGracefully -ProcessId $ProcessId
+    $script:LastClaudeQuitMode = Stop-ProcessGracefully -ProcessId $ProcessId -ExpectedName 'claude'
     $deadline = (Get-Date).AddSeconds(15)
     while ((Get-RunningProfileMap)[([string]$Profile.Path).TrimEnd('\')] -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
     return (-not (Get-RunningProfileMap)[([string]$Profile.Path).TrimEnd('\')])

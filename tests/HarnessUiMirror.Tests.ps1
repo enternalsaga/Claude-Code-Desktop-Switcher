@@ -11,9 +11,12 @@ Add-Type -AssemblyName System.Drawing
 . (Join-Path $root 'src\Harness.Antigravity.Chats.ps1')
 . (Join-Path $root 'src\Harness.Mirror.ps1')
 . (Join-Path $root 'src\Harness.McpRegister.ps1')
+. (Join-Path $root 'src\Harness.Antigravity.Profiles.ps1')
+. (Join-Path $root 'src\Harness.ProfileGuard.ps1')
 . (Import-TestFunctions -Files @((Join-Path $root 'src\Ui.Main.ps1')) -Names @('Get-MainUiStyle'))
 . (Import-TestFunctions -Files @((Join-Path $root 'src\Ui.MainChats.ps1')) -Names @('New-MainButton'))
 . (Join-Path $root 'src\Ui.Mirror.ps1')
+. (Join-Path $root 'src\Ui.McpBridge.ps1')
 
 $fixture = New-TestTempDir
 try {
@@ -106,6 +109,39 @@ try {
         return @{ ExitCode = 0; StdOut = 'ok'; StdErr = '' }
     }
     $spec = Get-McpServerSpec -ServerPath $safeServer -NodePath 'node'
+
+    # Antigravity actions pass the running probe through and return its restart flag.
+    $origRegAgy = (Get-Command Register-McpAgy).ScriptBlock
+    $origUnregAgy = (Get-Command Unregister-McpAgy).ScriptBlock
+    $origTestAgyRunning = (Get-Command Test-McpAgyRunning).ScriptBlock
+    $script:agyIsRunningPassed = $false
+    try {
+        function Register-McpAgy {
+            param($Spec, $Now, $ConfigPath, [scriptblock]$IsRunning)
+            $script:agyIsRunningPassed = ($null -ne $IsRunning -and (& $IsRunning))
+            return @{ RestartNeeded = $true }
+        }
+        function Unregister-McpAgy {
+            param($Now, $ConfigPath, [scriptblock]$IsRunning)
+            $script:agyIsRunningPassed = ($null -ne $IsRunning -and (& $IsRunning))
+            return @{ RestartNeeded = $true }
+        }
+        function Test-McpAgyRunning { return $true }
+        $agyActionRow = [pscustomobject]@{ Harness = 'antigravity'; State = 'missing'; Profile = $null }
+        $agyResult = Invoke-McpTargetAction -Row $agyActionRow -Action 'register' -Spec $spec
+        Assert ($agyResult.RestartNeeded -eq $true -and $script:agyIsRunningPassed) 'antigravity register passes IsRunning and returns RestartNeeded'
+        $agyResult = Invoke-McpTargetAction -Row $agyActionRow -Action 'remove' -Spec $spec
+        Assert ($agyResult.RestartNeeded -eq $true -and $script:agyIsRunningPassed) 'antigravity remove passes IsRunning and returns RestartNeeded'
+    } finally {
+        Set-Item Function:\Register-McpAgy $origRegAgy
+        Set-Item Function:\Unregister-McpAgy $origUnregAgy
+        Set-Item Function:\Test-McpAgyRunning $origTestAgyRunning
+    }
+
+    foreach ($requiredFn in @('Test-McpAgyRunning', 'Test-ProfileIdle', 'Find-AgyMainProcessId', 'Get-AntigravityProfiles', 'Get-AgyHooks')) {
+        Assert ((Get-McpBackgroundFunctionNames) -contains $requiredFn -and (Get-Command $requiredFn -ErrorAction SilentlyContinue)) "MCP background list includes $requiredFn"
+    }
+
     Invoke-McpTargetAction -Row $rows[0] -Action 'register' -Spec $spec -Run $fakeRun
     Assert ($cliCalls.Count -eq 2 -and $cliCalls[0] -like 'claude mcp remove*' -and $cliCalls[1] -like 'claude mcp add-json*') "stale claude unregisters then registers: $($cliCalls -join ' | ')"
 
@@ -384,6 +420,7 @@ try {
     # ---- MCP post-action status shows Antigravity load instruction ----
     $agyNote = Get-McpRegisterNote -Target 'antigravity'
     Assert ((Get-McpPostActionStatus -Action 'register' -Outcomes @{ antigravity = @{ State = 'ok'; Reason = '' } }) -ceq $agyNote) 'register agy ok -> shows agy note'
+    Assert ((Get-McpPostActionStatus -Action 'register' -Outcomes @{ antigravity = @{ State = 'ok'; Reason = ''; RestartNeeded = $true } }) -ceq 'Antigravity needs a restart to pick this up.') 'running agy action shows explicit restart notice'
     Assert ((Get-McpPostActionStatus -Action 'register' -Outcomes @{ antigravity = @{ State = 'error'; Reason = 'boom' } }) -ceq 'Ready.') 'register agy error -> Ready.'
     Assert ((Get-McpPostActionStatus -Action 'remove' -Outcomes @{ antigravity = @{ State = 'ok'; Reason = '' } }) -ceq 'Ready.') 'remove agy -> Ready.'
     Assert ((Get-McpPostActionStatus -Action 'register' -Outcomes @{ claude = @{ State = 'ok'; Reason = '' } }) -ceq 'Ready.') 'register claude only -> Ready.'

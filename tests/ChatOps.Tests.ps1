@@ -189,7 +189,8 @@ try {
     $script:Log = @(); $script:Alive = $true; $script:Answer = 'Yes'; $script:Quits = $true
     function Get-ClaudeWorkingSessions { param($Profile, $ExcludeIds) return @() }
     function Get-RunningProfileMap { if ($script:Alive) { return @{ (Join-Path $tmp 'p1') = 4242 } }; return @{} }
-    function Stop-ProcessGracefully { param($ProcessId) $script:Log += "quit $ProcessId"; if ($script:Quits) { $script:Alive = $false }; return 'graceful' }
+    $script:ExpectedGracefulName = $null
+    function Stop-ProcessGracefully { param($ProcessId, $ExpectedName) $script:ExpectedGracefulName = $ExpectedName; $script:Log += "quit $ProcessId"; if ($script:Quits) { $script:Alive = $false }; return 'graceful' }
     function Invoke-LaunchProfile { param($Target) $script:Log += 'launch'; $script:Alive = $true; return $true }
     function Show-Message { param($Text, $Caption, $Buttons, $Icon) $script:Log += 'ask'; return $script:Answer }
     function Show-InterruptedNotice { param($Profile, $QuitMode) }
@@ -213,6 +214,7 @@ try {
     Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -ChatIds @('local_kid') -ParentId 'local_old'
     & $wait
     Assert (($script:Log -join ';') -ceq 'ask;quit 4242;launch' -and (& $parentOf) -eq 'local_old') "close, change, open again: $($script:Log -join ';') / $($ctx.Status.Text)"
+    Assert ($script:ExpectedGracefulName -ceq 'claude') 'chat operations graceful quit verifies the claude executable'
     # Apply of the staged tree: the pending moves go through the same job in one batch, each with its own parent
     $ctx.Views = $views; $script:Log = @(); $ctx.BaseViews = $views; $ctx.Pending = @{ local_kid = 'local_new' }
     Start-ChatOpsAction -Ctx $ctx -Kind 'SetParent' -Moves @(@{ ChatId = 'local_kid'; ParentId = 'local_new'; ParentTitle = 'T-local_new' })
