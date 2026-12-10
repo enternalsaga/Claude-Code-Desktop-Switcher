@@ -26,5 +26,6 @@ public static class Registry
         McpEndpoints.Register(calls);
         StorageWriteEndpoints.Register(calls);
         DialogEndpoints.Register(calls, host.PickFolder ?? ((_, _) => Task.FromResult<string?>(null)));
+        MirrorEndpoints.Register(calls);
     }
 }

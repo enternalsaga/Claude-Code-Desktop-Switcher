@@ -231,6 +231,69 @@ export interface McpRows {
   rows: McpRow[];
 }
 
+export interface MirrorChatRequest {
+  harness: string;
+  profileId: string;
+  chatId: string;
+}
+
+export interface MirrorChatState {
+  pinned: boolean;
+  canPin: boolean;
+  codexSync: boolean;
+  canOpen: boolean;
+}
+
+export interface MirrorCodexSyncRequest {
+  chatId: string;
+  codexProfileId: string | null;
+}
+
+export interface MirrorOpenRequest {
+  harness: string;
+  chatId: string;
+}
+
+export interface MirrorPinRequest {
+  harness: string;
+  profileId: string;
+  chatId: string;
+}
+
+export interface MirrorPinned {
+  harness: string;
+  chatId: string;
+  text: string;
+}
+
+export interface MirrorReflectRequest {
+  harness: string;
+  chatId: string;
+  targetHarness: string;
+  targetProfileId: string;
+}
+
+export interface MirrorReflectResult {
+  status: string;
+  reason: string | null;
+  mode: string | null;
+  prompt: string | null;
+}
+
+export interface MirrorResult {
+  status: string;
+  reason: string | null;
+}
+
+export interface MirrorStatusResult {
+  pins: MirrorPinned[];
+}
+
+export interface MirrorUnpinRequest {
+  harness: string;
+  chatId: string;
+}
+
 export interface MissingChat {
   harness: string;
   profileId: string;
@@ -715,6 +778,13 @@ export interface Methods {
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'mcp.apply': { params: McpApplyRequest; result: JobStarted; job: McpRows };
   'mcp.rows': { params: undefined; result: JobStarted; job: McpRows };
+  'mirror.chat': { params: MirrorChatRequest; result: MirrorChatState };
+  'mirror.codexSync': { params: MirrorCodexSyncRequest; result: MirrorResult };
+  'mirror.open': { params: MirrorOpenRequest; result: MirrorResult };
+  'mirror.pin': { params: MirrorPinRequest; result: MirrorResult };
+  'mirror.reflect': { params: MirrorReflectRequest; result: MirrorReflectResult };
+  'mirror.status': { params: undefined; result: MirrorStatusResult };
+  'mirror.unpin': { params: MirrorUnpinRequest; result: MirrorResult };
   'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
   'missing.repair': { params: MissingRepairRequest; result: JobStarted; job: RepairResult };
   'ping': { params: undefined; result: PingResult };
