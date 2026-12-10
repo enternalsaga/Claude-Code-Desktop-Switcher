@@ -70,7 +70,15 @@ public sealed class CodexAppServerTests : IDisposable
     public void Registering_waits_for_the_thread_row()
     {
         var home = Home("h");
-        Assert.False(CodexThreads.Register(home, Cli, Start, TimeSpan.FromSeconds(20) / 10));
+        // the short window below is the wait for the row: starting PowerShell must not count against it on a busy machine
+        CodexAppServer Warm(string codexHome)
+        {
+            var server = Start(codexHome);
+            server.Call("initialize", null, Long);
+            server.Call("thread/read", null, Long);
+            return server;
+        }
+        Assert.False(CodexThreads.Register(home, Cli, Warm, TimeSpan.FromSeconds(2)));
         CodexFixture.Execute(Path.Combine(home.CodexHome, "state_5.sqlite"), $"create table threads (id text primary key); insert into threads values('{Cli}')");
         Assert.True(CodexThreads.Register(home, Cli, Start, Long));
     }
