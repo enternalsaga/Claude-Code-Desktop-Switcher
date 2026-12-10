@@ -14,11 +14,12 @@ public static class MissingEndpoints
     private static MissingList Find(string profileId, IProgress<CoreProgress> progress, CancellationToken cancel)
     {
         progress.Report(new CoreProgress(0, 0, "Reading chat records…"));
-        var profiles = ProfileStore.Local().List();
+        var all = ProfilesList.Local();
+        var profiles = all.Get(skipStatus: true);
         var profile = profiles.FirstOrDefault(p => p.Id == profileId) ?? throw new BridgeException(BridgeError.Invalid, $"no profile '{profileId}'");
         string? failure = null;
         var home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-        var chats = MissingChats.FindClaude(profile.Id, profile.SessionRoot, profiles.Select(p => p.SessionRoot), home,
+        var chats = MissingChats.FindClaude(profile.Id, all.SessionRoot(profile), profiles.Select(all.SessionRoot), home,
             log: m => failure = m, progress: progress, ct: cancel);
         // the service answers an error with an empty list, which must not read as "nothing is missing"
         return failure is null ? new MissingList(chats) : throw new BridgeException(BridgeError.Internal, failure);
