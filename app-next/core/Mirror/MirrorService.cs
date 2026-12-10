@@ -8,6 +8,15 @@ public sealed record MirrorCodexProfile(string Id, bool IsDefault);
 /// <summary>Imports a Claude transcript into a Codex profile; the answer is imported, exists, skipped or not-detected.</summary>
 public delegate Task<string> MirrorCodexImport(string sourcePath, string codexProfileId, CancellationToken cancel);
 
+public static class MirrorCodexSync
+{
+    /// <summary>The sync through Codex's own importer; a profile that is gone fails the job, so it is tried again.</summary>
+    public static MirrorCodexImport Through(CodexExternalImport import, Func<IReadOnlyList<CodexProfile>> profiles) =>
+        (sourcePath, profileId, _) => profiles().FirstOrDefault(p => p.Id == profileId) is { } profile
+            ? Task.FromResult(import.FromSource(sourcePath, profile).Status)
+            : throw new CodexException($"Codex profile not found: {profileId}");
+}
+
 /// <summary>
 /// The live mirror. Watchers and their events only put keys on a queue; everything else happens in <see cref="Tick"/> and the
 /// other calls, which the host makes from one thread of its choice (every 500 ms).

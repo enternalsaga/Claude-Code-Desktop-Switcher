@@ -7,13 +7,14 @@ public delegate List<TranscriptEntry> MirrorReader(string harness, string path, 
 
 public static class MirrorReaders
 {
-    /// <summary>
-    /// Claude transcripts are read here; <paramref name="others"/> reads Codex and Antigravity once their readers exist.
-    /// Without it a pin of those shows an error and nothing is written.
-    /// </summary>
-    public static MirrorReader Default(MirrorReader? others = null) => (harness, path, chatId) =>
-        harness == "claude" ? ClaudeExport.Entries(path)
-            : others?.Invoke(harness, path, chatId) ?? throw new IOException($"transcript-missing: there is no reader for {harness} chats yet.");
+    /// <summary>Each harness read by its own transcript reader; a pin of an unknown one shows an error and nothing is written.</summary>
+    public static MirrorReader Default() => (harness, path, _) => harness switch
+    {
+        "claude" => ClaudeExport.Entries(path),
+        "codex" => CodexRollout.Entries(path),
+        "antigravity" => AgyTranscript.Read(path).Entries,
+        _ => throw new IOException($"transcript-missing: there is no reader for {harness} chats."),
+    };
 }
 
 /// <summary>The mirror file of one pin (Export-MirrorPin): a redacted handoff of its transcript.</summary>

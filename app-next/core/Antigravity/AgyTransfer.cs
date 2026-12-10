@@ -104,6 +104,14 @@ public static class AgyTransfer
     private static long Written(string database) => new[] { database, database + "-wal" }.Where(File.Exists)
         .Max(f => new DateTimeOffset(File.GetLastWriteTimeUtc(f)).ToUnixTimeMilliseconds());
 
+    // the old files go back where the app looks for them; one that cannot stays as its .bak
+    private static void PutBack(List<(string From, string To)> moved)
+    {
+        foreach (var (from, to) in moved)
+            try { File.Move(to, from, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>
     /// Puts a bundle's conversation into the app's data folder. The app must be closed, as it rewrites its own files;
     /// conversation_summaries.db is left alone because the app restores the conversation by itself when it starts.
@@ -129,14 +137,28 @@ public static class AgyTransfer
             {
                 if (!(long.TryParse(source["lastActivityAt"]?.ToString(), out var activity) && activity > Written(target))) return new("exists");
                 status = "updated";
+            }
+            var moved = new List<(string From, string To)>();
+            try
+            {
                 // what is replaced is kept beside it
                 var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-                foreach (var suffix in new[] { "", "-wal", "-shm" })
-                    if (File.Exists(target + suffix)) File.Move(target + suffix, $"{target}{suffix}.bak-{stamp}", true);
+                if (status == "updated")
+                    foreach (var suffix in new[] { "", "-wal", "-shm" })
+                        if (File.Exists(target + suffix))
+                        {
+                            File.Move(target + suffix, $"{target}{suffix}.bak-{stamp}", true);
+                            moved.Add((target + suffix, $"{target}{suffix}.bak-{stamp}"));
+                        }
+                writer.CopyFrom(target, Path.Combine(work, "native", "conversations", id + ".db"), op: "agy-import");
+                var wal = Path.Combine(work, "native", "conversations", id + ".db-wal");
+                if (File.Exists(wal)) writer.CopyFrom(target + "-wal", wal, op: "agy-import");
             }
-            writer.CopyFrom(target, Path.Combine(work, "native", "conversations", id + ".db"), op: "agy-import");
-            var wal = Path.Combine(work, "native", "conversations", id + ".db-wal");
-            if (File.Exists(wal)) writer.CopyFrom(target + "-wal", wal, op: "agy-import");
+            catch
+            {
+                PutBack(moved);
+                throw;
+            }
             var brain = new DirectoryInfo(Path.Combine(work, "native", "brain", id));
             // file by file: files only this side has (browser_recordings, newer notes) stay
             if (brain.Exists)

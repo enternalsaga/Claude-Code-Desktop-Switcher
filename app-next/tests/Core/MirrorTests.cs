@@ -178,18 +178,22 @@ public sealed class MirrorTests : IDisposable
     }
 
     [Fact]
-    public void TheDefaultReaderReadsClaudeAndSaysSoForTheRest()
+    public void TheDefaultReaderReadsEveryHarnessAndSaysSoForAnUnknownOne()
     {
         var path = tmp.Write("a.jsonl", """{"type":"user","message":{"role":"user","content":"Hello."}}""" + "\n");
         var reader = MirrorReaders.Default();
         Assert.Equal("Hello.", Assert.Single(reader("claude", path, "x")).Text);
-        Assert.StartsWith("transcript-missing", Assert.Throws<IOException>(() => reader("codex", path, "x")).Message);
+        var rollout = tmp.Write("r.jsonl", """{"type":"response_item","payload":{"type":"message","role":"user","content":[{"text":"From Codex."}]}}""" + "\n");
+        Assert.Equal("From Codex.", Assert.Single(reader("codex", rollout, "x")).Text);
+        var agy = tmp.Write("g.jsonl", """{"type":"USER_INPUT","content":"From Antigravity."}""" + "\n");
+        Assert.Equal("From Antigravity.", Assert.Single(reader("antigravity", agy, "x")).Text);
+        Assert.StartsWith("transcript-missing", Assert.Throws<IOException>(() => reader("other", path, "x")).Message);
 
-        var pin = new MirrorPin { Harness = "codex", Id = "c1", SourcePath = path, MirrorPath = Path.Combine(Dir, "codex-c1.md") };
+        var pin = new MirrorPin { Harness = "other", Id = "c1", SourcePath = path, MirrorPath = Path.Combine(Dir, "other-c1.md") };
         MirrorPins.Write(Dir, [pin]);
         using var service = new MirrorService(Dir, reader, clock: () => now);
         service.Start();
-        Assert.StartsWith("transcript-missing", service.StatusText("codex", "c1"));
+        Assert.StartsWith("transcript-missing", service.StatusText("other", "c1"));
         Assert.False(File.Exists(pin.MirrorPath));
     }
 

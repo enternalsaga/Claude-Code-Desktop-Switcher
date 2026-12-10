@@ -14,7 +14,7 @@ public static class HarnessHandoff
     private static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Writes the bundle's transcript to the handoff folder, logs the handoff and makes the opening prompt.</summary>
-    public static HandoffFile Write(string bundlePath, string handoffFolder, string target)
+    public static HandoffFile Write(string bundlePath, string handoffFolder, string target, string titleSuffix = "")
     {
         var work = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"handoff-{Guid.NewGuid():N}");
         try
@@ -31,7 +31,7 @@ public static class HarnessHandoff
                 ["bundleId"] = manifest.BundleId, ["source"] = harness, ["target"] = target, ["at"] = DateTime.UtcNow.ToString("o"),
             };
             File.AppendAllText(System.IO.Path.Combine(handoffFolder, "handoff-log.jsonl"), entry.ToJsonString(Compact) + "\n", new UTF8Encoding(false));
-            var prompt = $"Continue the work from the {harness} session \"{manifest.Source["title"]}\". Read the context in {markdown}, then summarize the current state before continuing.";
+            var prompt = $"Continue the work from the {harness} session \"{manifest.Source["title"]}{titleSuffix}\". Read the context in {markdown}, then summarize the current state before continuing.";
             return new(markdown, prompt, manifest);
         }
         finally

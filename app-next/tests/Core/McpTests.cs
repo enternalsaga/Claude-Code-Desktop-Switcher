@@ -62,6 +62,15 @@ public sealed class McpTests : IDisposable
         Assert.Throws<McpException>(() => McpRegister.RegisterCodex(Answer(), @"C:\codex\work", "", McpRegister.Spec(@"C:\a&b\server.mjs")));
         Assert.Throws<McpException>(() => McpRegister.UnregisterCodex(Answer(), "", ""));
         Assert.Equal(count, ran.Count);
+
+        // claude as an npm shim: cmd.exe would read the JSON again
+        var unsafeSpec = McpRegister.Spec(@"C:\a&b\server.mjs");
+        var refused = Assert.Throws<McpException>(() => McpRegister.RegisterClaude(Answer(), unsafeSpec, resolve: _ => @"C:\npm\claude.CMD"));
+        Assert.Contains("unsafe cmd.exe characters", refused.Message);
+        Assert.Equal(count, ran.Count);
+        McpRegister.RegisterClaude(Answer(), unsafeSpec, resolve: _ => @"C:\bin\claude.exe");
+        McpRegister.RegisterClaude(Answer(), spec, resolve: _ => @"C:\npm\claude.cmd");
+        Assert.Equal(count + 2, ran.Count);
     }
 
     [Fact]

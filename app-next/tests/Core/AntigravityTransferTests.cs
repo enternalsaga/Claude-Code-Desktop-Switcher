@@ -162,6 +162,23 @@ public sealed class AntigravityTransferTests : IDisposable
         Assert.Empty(Directory.GetFiles(folder, "*.tmp-*"));
     }
 
+    [Fact]
+    public void A_failed_copy_puts_the_old_database_back()
+    {
+        var bundle = fx.At("newer.zip");
+        HarnessBundle.Create(bundle, new JsonObject
+        {
+            ["harness"] = "antigravity", ["chatId"] = Id, ["lastActivityAt"] = 4_000_000_000_000, ["antigravity"] = new JsonObject { ["kind"] = "app" },
+        }, [new BundleInput("native", $"native/conversations/{Id}.db", Content: "new"), new BundleInput("native", $"native/conversations/{Id}.db-wal", Content: "wal")]);
+        var profile = fx.Profile(dataDir: fx.At("target"));
+        var database = fx.Temp.Write($@"target\conversations\{Id}.db", "old");
+        Directory.CreateDirectory(database + "-wal"); // the second copy cannot be put in place
+
+        Assert.Equal("failed", Import(bundle, profile).Status);
+        Assert.Equal("old", File.ReadAllText(database));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(database)!, "*.bak-*"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("a/b")]

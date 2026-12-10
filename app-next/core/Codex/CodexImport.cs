@@ -97,31 +97,12 @@ public sealed class CodexImport(SafeWriter writer, ProfileGuard guard, Func<Code
     public static CodexHandoffPlan Handoff(string bundlePath, CodexProfile profile, string handoffFolder,
         IReadOnlyDictionary<string, string> roots, string titleSuffix = "")
     {
-        var work = Work("handoff");
-        try
-        {
-            var manifest = HarnessBundle.Read(bundlePath, work);
-            // the id comes from inside the bundle and names a file: only a GUID may do that
-            if (!Guid.TryParseExact(manifest.BundleId, "D", out _)) throw new CodexException("bundle-invalid: the bundle id is not a GUID");
-            Directory.CreateDirectory(handoffFolder);
-            var markdown = Path.Combine(handoffFolder, manifest.BundleId + ".md");
-            File.Copy(Path.Combine(work, "transcript.md"), markdown, overwrite: true);
-            var harness = manifest.Source["harness"]?.ToString() ?? "";
-            var entry = new JsonObject
-            {
-                ["bundleId"] = manifest.BundleId, ["source"] = harness, ["target"] = "codex", ["at"] = DateTime.UtcNow.ToString("o"),
-            };
-            File.AppendAllText(Path.Combine(handoffFolder, "handoff-log.jsonl"), entry.ToJsonString(Compact) + "\n", new UTF8Encoding(false));
-            var title = manifest.Source["title"] + titleSuffix;
-            var prompt = $"Continue the work from the {harness} session \"{title}\". Read the context in {markdown}, then summarize the current state before continuing.";
-
-            var cwd = manifest.Source["cwd"] as JsonObject;
-            var folder = CwdRefs.Resolve(new CwdRef(cwd?["absolute"]?.ToString(), cwd?["root"]?.ToString(), cwd?["relative"]?.ToString()), roots);
-            var url = DeepLink(prompt, folder is not null && Directory.Exists(folder) ? folder : "");
-            return profile.IsDefault && url.Length <= MaxUrl
-                ? new CodexHandoffPlan("deeplink", markdown, prompt, url) : new CodexHandoffPlan("clipboard", markdown, prompt);
-        }
-        finally { Delete(work); }
+        var (markdown, prompt, manifest) = HarnessHandoff.Write(bundlePath, handoffFolder, "codex", titleSuffix);
+        var cwd = manifest.Source["cwd"] as JsonObject;
+        var folder = CwdRefs.Resolve(new CwdRef(cwd?["absolute"]?.ToString(), cwd?["root"]?.ToString(), cwd?["relative"]?.ToString()), roots);
+        var url = DeepLink(prompt, folder is not null && Directory.Exists(folder) ? folder : "");
+        return profile.IsDefault && url.Length <= MaxUrl
+            ? new CodexHandoffPlan("deeplink", markdown, prompt, url) : new CodexHandoffPlan("clipboard", markdown, prompt);
     }
 
     private static string Work(string name) => Path.Combine(Path.GetTempPath(), $"{name}-{Guid.NewGuid():N}");

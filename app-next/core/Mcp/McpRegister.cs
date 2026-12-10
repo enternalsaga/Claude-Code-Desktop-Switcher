@@ -102,8 +102,18 @@ public static class McpRegister
 
     public static string ClaudeState(McpRunner run, string? serverPath) => State(run, "claude", serverPath, null);
 
-    public static void RegisterClaude(McpRunner run, McpServerSpec spec, Action<string>? log = null) =>
+    /// <summary>
+    /// When claude is a .cmd or .bat shim (an npm install), cmd.exe reads the JSON again, so the node and server paths in it
+    /// must hold none of its special characters. <paramref name="resolve"/> finds claude.
+    /// </summary>
+    public static void RegisterClaude(McpRunner run, McpServerSpec spec, Action<string>? log = null, Func<string, string?>? resolve = null)
+    {
+        var shim = Path.GetExtension((resolve ?? (exe => McpCli.Resolve(exe)))("claude"));
+        if (shim is not null && (shim.Equals(".cmd", StringComparison.OrdinalIgnoreCase) || shim.Equals(".bat", StringComparison.OrdinalIgnoreCase)) &&
+            !spec.Args.Prepend(spec.Command).All(IsPathSafeForCmd))
+            throw new McpException($"Claude Code is a {shim} script here, and the Node or server path contains unsafe cmd.exe characters (& % ^ ! \" < > |).");
         Change(run, "claude", "claude mcp add-json", ["mcp", "add-json", ServerName, ClaudeJson(spec), "--scope", "user"], null, log);
+    }
 
     public static void UnregisterClaude(McpRunner run, Action<string>? log = null) =>
         Change(run, "claude", "claude mcp remove", ["mcp", "remove", ServerName, "--scope", "user"], null, log);

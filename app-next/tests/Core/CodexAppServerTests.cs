@@ -76,7 +76,7 @@ public sealed class CodexAppServerTests : IDisposable
     }
 
     [Fact]
-    public void A_Claude_session_is_imported_once_through_Codex()
+    public async Task A_Claude_session_is_imported_once_through_Codex()
     {
         var home = Home("h");
         var claude = fx.At(".claude");
@@ -87,6 +87,10 @@ public sealed class CodexAppServerTests : IDisposable
         Assert.Equal("not-detected", import.FromSource(jsonl, home).Status);
         File.WriteAllText(Path.Combine(home.CodexHome, "detect.txt"), jsonl.ToUpperInvariant());
         Assert.Equal(new CodexExternalImportResult("imported", "new-thread"), import.FromSource(jsonl, home));
+
+        var sync = MirrorCodexSync.Through(import, () => [home]);
+        Assert.Equal("imported", await sync(jsonl, "h", CancellationToken.None));
+        await Assert.ThrowsAsync<CodexException>(() => sync(jsonl, "gone", CancellationToken.None));
 
         var bundle = fx.At("claude.zip");
         HarnessBundle.Create(bundle, new JsonObject
