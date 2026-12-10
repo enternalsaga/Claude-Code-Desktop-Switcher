@@ -1,0 +1,13 @@
+/* Copied from docs/reports/ui-redesign/option-a/option-a.tpl.html (option A, round 4). */
+:root{
+  /* from Get-MainUiStyle of the PowerShell app */
+  --bg:#FAF9F5; --panel:#FFFFFF; --ink:#262624; --accent:#CB7B5D; --line:#DCD9D2;
+  --fs:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --fm:Consolas,"Cascadia Mono",ui-monospace,monospace;
+  /* approved by the owner, 2026-12-10 */
+  --accent-fill:#A9573A; /* fill of primary buttons and badges: white text reaches 5:1 */
+  /* additions of the mockup */
+  --muted:#6B6963;       /* muted text at 4.5:1 */
+  --run:#2E7D4A; --sel:#F3EEE9; --staged:#EEF3FA; --staged-ink:#1F4E79; --notice:#FBF3E4; --notice-line:#E9D5AE; 
+  --warn:#A85F00; --err:#B3261E; --info:#2563A8; /* status text at 4.5:1 or more */
+  --hover:#F2F0EB; --track:#E6E3DC; --bar:#8C877F; --chrome:#F3F1EC; --ctl:#C9C5BD;
+}

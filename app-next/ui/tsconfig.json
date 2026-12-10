@@ -5,6 +5,9 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noUnusedLocals": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "skipLibCheck": true,
     "types": ["vite/client"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },

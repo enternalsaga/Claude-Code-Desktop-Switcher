@@ -5,16 +5,16 @@ namespace Switcher;
 
 /// <summary>
 /// The first paint: shown from the moment the window appears until the page has loaded, because WebView2 alone can take
-/// seconds. Drawn natively after the apxn launch card (@apxn/splash: 600x300, the same colours, square corners), so it is
+/// seconds. Drawn natively after the apxn launch card (@apxn/splash: 600x300, square corners) in the light colours of the UI, so it is
 /// sharp at every DPI.
 /// </summary>
 internal sealed class SplashCard : Control
 {
-    private static readonly Color Win = Color.FromArgb(0x0b, 0x0b, 0x0b);
-    private static readonly Color Hair = Color.FromArgb(0x26, 0x26, 0x26);
-    private static readonly Color Ink = Color.FromArgb(0xed, 0xed, 0xed);
-    private static readonly Color Muted = Color.FromArgb(0x88, 0x88, 0x88);
-    private static readonly Color App = Color.FromArgb(0xd9, 0x5f, 0x3b);
+    private static readonly Color Win = Color.FromArgb(0xfa, 0xf9, 0xf5);
+    private static readonly Color Hair = Color.FromArgb(0xdc, 0xd9, 0xd2);
+    private static readonly Color Ink = Color.FromArgb(0x26, 0x26, 0x24);
+    private static readonly Color Muted = Color.FromArgb(0x6b, 0x69, 0x63);
+    private static readonly Color App = Color.FromArgb(0xa9, 0x57, 0x3a);
 
     public SplashCard()
     {

@@ -127,16 +127,13 @@ if (what === 'load') {
 }
 
 if (what === 'ui') {
-  const color = "getComputedStyle(document.querySelector('.parent')).opacity";
+  const muted = "getComputedStyle(document.documentElement).getPropertyValue('--muted').trim()";
   for (let i = 0; i < 3; i++)
-    await timed('css save', 'ui/src/style.css', '.parent { opacity: 0.6; }', '.parent { opacity: 0.5; }',
-      async () => (await evaluate(color, 300)) === '0.5', async () => (await evaluate(color, 300)) === '0.6');
-  const has = (text) => async () => {
-    if (socket.readyState !== 1) await connect().catch(() => {});
-    return (await evaluate("document.getElementById('status')?.textContent", 300))?.includes(text);
-  };
+    await timed('css save', 'ui/src/styles/tokens.css', '--muted:#6B6963;', '--muted:#6B6964;',
+      async () => (await evaluate(muted, 300)) === '#6B6964', async () => (await evaluate(muted, 300)) === '#6B6963');
+  const has = (text) => async () => (await evaluate("document.querySelector('#chats .emp')?.textContent", 300))?.includes(text);
   for (let i = 0; i < 3; i++)
-    await timed('ts save (full reload, list read again)', 'ui/src/main.ts', 'chats (${rows.length} rows)', 'chats* (${rows.length} rows)', has('chats*'), has('chats ('));
+    await timed('tsx save (component swapped in place)', 'ui/src/shell/Pages.tsx', 'The chat list comes', 'The chat list* comes', has('list*'), has('list comes'));
 }
 
 if (what === 'csharp') {
@@ -155,7 +152,7 @@ if (what === 'rude') {
     ['change a record signature', 'core/Claude/ProfileStore.cs', 'string SessionRoot, string[] UsageDirs);', 'string SessionRoot, string[] UsageDirs, int Extra = 0);'],
     ['add an interface to a type', 'host/Endpoints/AppEndpoints.cs', 'public sealed record PingResult(string Reply);', 'public sealed record PingResult(string Reply) : IComparable<PingResult> { public int CompareTo(PingResult? o) => 0; }'],
     ['change a P/Invoke declaration', 'core/Claude/RestartManager.cs', 'private static extern int RmEndSession(uint session);', 'private static extern long RmEndSession(uint session);'],
-    ['change the startup path', 'host/MainForm.cs', 'Text = "Claude Switcher (spike)";', 'Text = "Claude Switcher (spike) 2";'],
+    ['change the startup path', 'host/MainForm.cs', 'Text = "Profile Switcher";', 'Text = "Profile Switcher 2";'],
   ];
   for (const [label, file, from, to] of cases) {
     const url = new URL(file, root);

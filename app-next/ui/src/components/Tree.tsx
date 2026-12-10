@@ -1,0 +1,64 @@
+// The tree of the mockup: collapsible groups inside a ListView, and children indented under their parent.
+import type { ComponentChildren } from 'preact';
+import { Icon } from './Icon';
+
+export interface TreeNode<T> {
+  item: T;
+  depth: number;
+  hasChildren: boolean;
+}
+
+/** Parents before their children, each level in the order given. An item whose parent is not among them is a top one. */
+export function treeOrder<T>(items: T[], id: (item: T) => string, parent: (item: T) => string | null): TreeNode<T>[] {
+  const ids = new Set(items.map(id));
+  const children = new Map<string | null, T[]>();
+  for (const item of items) {
+    const p = parent(item);
+    const key = p !== null && ids.has(p) ? p : null;
+    children.set(key, [...(children.get(key) ?? []), item]);
+  }
+  const out: TreeNode<T>[] = [];
+  const walk = (key: string | null, depth: number) => {
+    for (const item of children.get(key) ?? []) {
+      out.push({ item, depth, hasChildren: children.has(id(item)) });
+      walk(id(item), depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+interface GroupProps {
+  name: string;
+  /** Shown in brackets, e.g. "212" or "3 of 212". */
+  count: string | number;
+  note?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ComponentChildren;
+}
+
+export function TreeGroup({ name, count, note, open, onToggle, children }: GroupProps) {
+  return (
+    <>
+      <button type="button" class="lg" aria-expanded={open} onClick={onToggle}>
+        <Icon name={open ? 'chevD' : 'chevR'} />
+        <Icon name="folder" />
+        <span>{name}</span>
+        <span class="ct">({count})</span>
+        {note && <span class="nf">{note}</span>}
+      </button>
+      {open && children}
+    </>
+  );
+}
+
+/** The title cell of a tree row. */
+export function TreeTitle({ node, children }: { node: { depth: number; hasChildren: boolean }; children: ComponentChildren }) {
+  return (
+    <span class="ttl" style={{ paddingLeft: 6 + node.depth * 18 }}>
+      {node.hasChildren ? <span class="tw"><Icon name="chevD" /></span> : <span class="tsp" />}
+      {children}
+    </span>
+  );
+}

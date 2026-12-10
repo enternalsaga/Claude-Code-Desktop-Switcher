@@ -1,0 +1,32 @@
+/* The mockup draws a window inside a page; here the page is the window's content. */
+*{box-sizing:border-box}
+:root{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.4 var(--fs);height:100vh;overflow:hidden;user-select:none}
+#root{height:100%}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button[aria-disabled="true"],button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ic{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.ic.f{fill:currentColor;stroke:none}.ic.sm{width:10px;height:10px}
+
+.body{height:100%;display:grid;grid-template-columns:220px minmax(0,1fr)}
+.body.rail{grid-template-columns:44px minmax(0,1fr)}
+.side{overflow-y:auto}
+.side .none{display:block;padding:0 12px 6px 32px;color:var(--muted)}
+.add[aria-disabled="true"]{color:#8F8A82}
+.add[aria-disabled="true"]:hover{color:#8F8A82}
+.btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover{color:#8F8A82;background:#F4F2EE}
+.pr.stale .q{opacity:.6}
+.main>.lv{margin-bottom:8px}
+
+/* the dialog component is a native modal <dialog> */
+dialog.dlg{position:fixed;inset:0;margin:auto;transform:none;height:fit-content;padding:0;color:var(--ink);max-width:calc(100vw - 24px)}
+dialog.dlg:not([open]){display:none}
+dialog.dlg::backdrop{background:rgba(0,0,0,.18)}
+dialog.dlg .dt{justify-content:space-between}
+
+/* off-screen rows are not laid out or painted, so a long list needs no virtualisation code */
+.lr{content-visibility:auto;contain-intrinsic-size:auto 24px}
+.menu .mi:focus-visible,.lv .lg:focus-visible{outline-offset:-2px}

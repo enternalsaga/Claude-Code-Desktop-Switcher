@@ -18,17 +18,18 @@ public sealed class MainForm : Form
         this.options = options;
         this.started = started;
         SuspendLayout();
-        Text = "Claude Switcher (spike)";
+        Text = "Profile Switcher";
         // sizes here are for 96 DPI: WinForms scales them to the DPI of the monitor, and again when the window moves
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1000, 720);
+        ClientSize = new Size(1100, 720);
         MinimumSize = new Size(720, 480);
         StartPosition = FormStartPosition.CenterScreen;
         // the card lies over the web view; it is not docked, because two docked controls would share the space
         splash.Bounds = new Rectangle(Point.Empty, ClientSize);
         Controls.Add(splash);
         Controls.Add(web);
+        ActiveControl = web; // otherwise the form tabs into the page on show, which rings its first button
         ResumeLayout(false);
         Load += (_, _) => FitToScreen();
         Shown += async (_, _) =>

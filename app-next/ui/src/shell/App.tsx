@@ -1,0 +1,34 @@
+import { useEffect } from 'preact/hooks';
+import { Notices } from './Notices';
+import { CurrentPage } from './Pages';
+import { Sidebar } from './Sidebar';
+import { checkWrites, page, rail, refresh } from './store';
+
+export function App() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F5') return;
+      // F5 reads the data again; it must not reload the page, which WebView2 would do
+      e.preventDefault();
+      void refresh();
+    };
+    const onFocus = () => void checkWrites();
+    addEventListener('keydown', onKey);
+    addEventListener('focus', onFocus);
+    void refresh();
+    return () => {
+      removeEventListener('keydown', onKey);
+      removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  return (
+    <div class={`body${rail.value ? ' rail' : ''}`}>
+      <Sidebar />
+      <main class="main">
+        <Notices />
+        <CurrentPage id={page.value} />
+      </main>
+    </div>
+  );
+}
