@@ -110,14 +110,13 @@ public sealed class StorageClearerTests : IDisposable
     }
 
     [Fact]
-    public void CodexAndAntigravityAreRefused()
+    public void AntigravityIsRefused()
     {
         var session = Session();
 
-        var results = Clear(Probes(), session with { Harness = "codex" }, session with { Harness = "antigravity" });
+        var result = Assert.Single(Clear(Probes(), session with { Harness = "antigravity" }));
 
-        Assert.Equal(["clear-not-available: Codex is not supported yet", "clear-not-available: Antigravity is not supported"],
-            results.Select(r => r.Reason));
+        Assert.Equal("clear-not-available: Antigravity is not supported", result.Reason);
         Assert.Empty(f.Recycled);
     }
 

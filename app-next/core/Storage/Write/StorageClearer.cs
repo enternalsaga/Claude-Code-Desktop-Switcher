@@ -4,11 +4,12 @@ using System.Text.Json.Nodes;
 namespace Switcher.Core;
 
 /// <summary>
-/// Storage "Clear" (S18): the chat stays in its app's list and its history goes to the Recycle Bin, as after /clear. Claude
-/// only: the transcript becomes one placeholder line, because an empty file cannot be resumed (S18-0). The profile records
-/// are never touched.
+/// Storage "Clear" (S18): the chat stays in its app's list and its history is gone, as after /clear. For Claude the history
+/// goes to the Recycle Bin and the transcript becomes one placeholder line, because an empty file cannot be resumed (S18-0);
+/// the profile records are never touched. A Codex chat is reset by Codex itself (thread/revert before its first turn),
+/// which keeps the old files, so it frees no space. Antigravity cannot be cleared.
 /// </summary>
-public sealed class StorageClearer(StorageRoots roots, StorageMachine machine)
+public sealed class StorageClearer(StorageRoots roots, StorageMachine machine, ICodexReset? codex = null)
 {
     private readonly StorageRemover remover = new(roots, machine);
 
@@ -16,17 +17,65 @@ public sealed class StorageClearer(StorageRoots roots, StorageMachine machine)
         IProgress<CoreProgress>? progress = null, CancellationToken cancel = default) =>
         StorageArchiver.Each(sessions, "Clearing", progress, cancel, session =>
         {
-            if (session.Harness == "codex") return StorageArchiver.Skip(session, "clear-not-available: Codex is not supported yet");
             if (session.Harness == "antigravity") return StorageArchiver.Skip(session, "clear-not-available: Antigravity is not supported");
-            if (session.Harness != "claude") return StorageArchiver.Fail(session, $"{session.Harness} sessions cannot be cleared.");
+            if (session.Harness is not ("claude" or "codex")) return StorageArchiver.Fail(session, $"{session.Harness} sessions cannot be cleared.");
             var safe = StorageGuard.Check(session, options, machine);
             if (!safe.Safe) return StorageArchiver.Skip(session, safe.Reason);
-            try { return ClearClaude(session); }
+            // the guard leaves a running Codex alone: its app shares one home for every chat
+            var open = (options.Running ?? new StorageRunning()).Of("codex");
+            if (session.Harness == "codex" && session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } busy)
+                return StorageArchiver.Skip(session, $"Close {string.Join(", ", busy.Select(p => p.Name))} first: its app is running.");
+            try { return session.Harness == "codex" ? ClearCodex(session, cancel) : ClearClaude(session); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
             {
                 return StorageArchiver.Fail(session, ex.Message);
             }
         });
+
+    private StorageResult ClearCodex(StorageSession session, CancellationToken cancel)
+    {
+        const string unsupported = "clear-not-available: this Codex version cannot reset a chat";
+        if (codex is null) return StorageArchiver.Skip(session, unsupported);
+        var profile = session.Profiles.Count > 0 ? session.Profiles[0].Id : "";
+        var home = roots.CodexHomes.FirstOrDefault(h => h.Id.Equals(profile, StringComparison.OrdinalIgnoreCase))?.Home
+            ?? throw new StorageException($"codex-home-unknown: no CODEX_HOME is known for profile '{profile}'.");
+
+        using (var server = codex.Open(home))
+        {
+            // asked before anything changes, the migration included
+            if (!CanRevert(server)) return StorageArchiver.Skip(session, unsupported);
+            var thread = server.Call("thread/read", new JsonObject { ["threadId"] = session.Id, ["includeTurns"] = false });
+            if (Text(thread?["thread"] as JsonObject, "historyMode") != "legacy") return Revert(server, session, cancel);
+        }
+        // only a paginated thread can be reverted; Codex converts it while no server holds it
+        cancel.ThrowIfCancellationRequested();
+        codex.Migrate(home, session.Id);
+        using var again = codex.Open(home);
+        return Revert(again, session, cancel);
+    }
+
+    // a version that knows the method complains about the missing parameters, an older one about the method
+    private static bool CanRevert(ICodexResetServer server)
+    {
+        try { server.Call("thread/revert", []); }
+        catch (CodexException ex) { return !ex.Message.Contains("unknown variant", StringComparison.OrdinalIgnoreCase); }
+        return true;
+    }
+
+    private static StorageResult Revert(ICodexResetServer server, StorageSession session, CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+        // revert works on a loaded thread only
+        server.Call("thread/resume", new JsonObject { ["threadId"] = session.Id });
+        var turns = server.Call("thread/turns/list", new JsonObject { ["threadId"] = session.Id, ["limit"] = 1, ["sortDirection"] = "asc" });
+        if (turns?["data"] is not JsonArray data) throw new CodexException("codex app-server gave no list of turns.");
+        if (data.Count == 0) return StorageArchiver.Skip(session, "already-empty");
+        var first = Text(data[0] as JsonObject, "id") ?? throw new CodexException("codex app-server gave a turn without an id.");
+        cancel.ThrowIfCancellationRequested();
+        server.Call("thread/revert", new JsonObject { ["threadId"] = session.Id, ["beforeTurnId"] = first });
+        // the threads row is not touched, so the list keeps showing the title and the first message
+        return new StorageResult(session.Key, true, false, "frees no space; the title stays", []) { FreesNoSpace = true };
+    }
 
     private StorageResult ClearClaude(StorageSession session)
     {
@@ -95,6 +144,6 @@ public sealed class StorageClearer(StorageRoots roots, StorageMachine machine)
         return null;
     }
 
-    private static string? Text(JsonObject o, string name) =>
-        o[name] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
+    private static string? Text(JsonObject? o, string name) =>
+        o?[name] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;
 }

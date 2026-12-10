@@ -1,7 +1,11 @@
 namespace Switcher.Core;
 
 /// <summary>What happened to one session. <see cref="Ok"/> with warnings: the archive is safe but not every original is gone.</summary>
-public sealed record StorageResult(string Key, bool Ok, bool Skipped, string Reason, IReadOnlyList<string> Warnings, string? Path = null);
+public sealed record StorageResult(string Key, bool Ok, bool Skipped, string Reason, IReadOnlyList<string> Warnings, string? Path = null)
+{
+    /// <summary>Done without taking a byte off the disk: a Codex chat reset by Codex keeps its old files.</summary>
+    public bool FreesNoSpace { get; init; }
+}
 
 /// <summary>
 /// Archive and delete (Invoke-StorageArchive). Per session: guard, build, check, store, check the stored copy, index, and

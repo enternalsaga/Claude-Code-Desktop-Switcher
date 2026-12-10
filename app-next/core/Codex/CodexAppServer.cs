@@ -143,9 +143,11 @@ public sealed class CodexAppServer : IDisposable
 /// <summary>What the switcher asks a Codex home's app-server to do. No model call is made.</summary>
 public static class CodexThreads
 {
-    internal static void Initialize(CodexAppServer server, TimeSpan timeout)
+    internal static void Initialize(CodexAppServer server, TimeSpan timeout, bool experimentalApi = false)
     {
-        server.Call("initialize", new JsonObject { ["clientInfo"] = new JsonObject { ["name"] = "harness-switcher", ["version"] = "1" } }, timeout);
+        var parameters = new JsonObject { ["clientInfo"] = new JsonObject { ["name"] = "harness-switcher", ["version"] = "1" } };
+        if (experimentalApi) parameters["capabilities"] = new JsonObject { ["experimentalApi"] = true };
+        server.Call("initialize", parameters, timeout);
         server.Notify("initialized");
     }
 
