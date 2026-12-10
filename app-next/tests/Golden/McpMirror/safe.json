@@ -1,0 +1,30 @@
+[
+    {
+        "path":  "C:\\apps\\switcher\\mcp\\harness-transcripts\\server.mjs",
+        "safe":  true
+    },
+    {
+        "path":  "C:\\a\u0026b\\server.mjs",
+        "safe":  false
+    },
+    {
+        "path":  "C:\\100%\\s.mjs",
+        "safe":  false
+    },
+    {
+        "path":  "C:\\a^b",
+        "safe":  false
+    },
+    {
+        "path":  "C:\\a!b",
+        "safe":  false
+    },
+    {
+        "path":  "C:\\a b (x)\\s.mjs",
+        "safe":  true
+    },
+    {
+        "path":  "",
+        "safe":  false
+    }
+]

@@ -1,0 +1,90 @@
+[
+    {
+        "state":  "missing",
+        "error":  "",
+        "sync":  false,
+        "status":  "",
+        "pending":  false,
+        "text":  "Source missing"
+    },
+    {
+        "state":  "error",
+        "error":  "",
+        "sync":  false,
+        "status":  "",
+        "pending":  false,
+        "text":  "Mirror error"
+    },
+    {
+        "state":  "error",
+        "error":  "boom",
+        "sync":  false,
+        "status":  "",
+        "pending":  false,
+        "text":  "boom"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  false,
+        "status":  "",
+        "pending":  false,
+        "text":  "Live"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "imported",
+        "pending":  false,
+        "text":  "Synced to Codex"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "exists",
+        "pending":  true,
+        "text":  "Synced to Codex (pending)"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "skipped",
+        "pending":  false,
+        "text":  "Codex skipped: close the thread in Codex or stop chatting there, then retry"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "not-detected",
+        "pending":  false,
+        "text":  "Codex did not detect the session (folder gone?)"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "error",
+        "pending":  false,
+        "text":  "Codex sync error"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  true,
+        "status":  "odd",
+        "pending":  false,
+        "text":  "Live"
+    },
+    {
+        "state":  "ok",
+        "error":  "",
+        "sync":  false,
+        "status":  "imported",
+        "pending":  false,
+        "text":  "Live"
+    }
+]

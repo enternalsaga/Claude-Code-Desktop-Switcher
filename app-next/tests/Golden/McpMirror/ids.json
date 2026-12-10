@@ -1,0 +1,44 @@
+[
+    {
+        "harness":  "claude",
+        "source":  "C:\\p\\abc-123.jsonl",
+        "fallback":  "local_1",
+        "id":  "abc-123"
+    },
+    {
+        "harness":  "codex",
+        "source":  "C:\\none\\rollout-2026-01-02T03-04-05-11111111-2222-3333-4444-555555555555.jsonl",
+        "fallback":  "x",
+        "id":  "11111111-2222-3333-4444-555555555555"
+    },
+    {
+        "harness":  "codex",
+        "source":  "C:\\none\\odd.jsonl.zst",
+        "fallback":  "x",
+        "id":  "odd"
+    },
+    {
+        "harness":  "antigravity",
+        "source":  "C:\\a\\brain\\b-1\\.system_generated\\logs\\transcript.jsonl",
+        "fallback":  "x",
+        "id":  "b-1"
+    },
+    {
+        "harness":  "antigravity",
+        "source":  "C:\\a\\transcript.jsonl",
+        "fallback":  "x",
+        "id":  "x"
+    },
+    {
+        "harness":  "claude",
+        "source":  "",
+        "fallback":  "local_2",
+        "id":  "local_2"
+    },
+    {
+        "harness":  "other",
+        "source":  "C:\\a.txt",
+        "fallback":  "f",
+        "id":  "f"
+    }
+]

@@ -1,0 +1,44 @@
+[
+    {
+        "input":  "v22.15.0",
+        "ok":  true,
+        "version":  "22.15.0",
+        "reason":  ""
+    },
+    {
+        "input":  "v22.14.9",
+        "ok":  false,
+        "version":  "22.14.9",
+        "reason":  "Node.js 22.14.9 is too old; \u003e= 22.15 is required."
+    },
+    {
+        "input":  "24.1.0",
+        "ok":  true,
+        "version":  "24.1.0",
+        "reason":  ""
+    },
+    {
+        "input":  "v23.0",
+        "ok":  true,
+        "version":  "23.0.0",
+        "reason":  ""
+    },
+    {
+        "input":  "v18.0.0",
+        "ok":  false,
+        "version":  "18.0.0",
+        "reason":  "Node.js 18.0.0 is too old; \u003e= 22.15 is required."
+    },
+    {
+        "input":  "v22.15.1\r\n",
+        "ok":  true,
+        "version":  "22.15.1",
+        "reason":  ""
+    },
+    {
+        "input":  "nonsense",
+        "ok":  false,
+        "version":  "nonsense",
+        "reason":  "Could not parse Node.js version: \u0027nonsense\u0027. Requires \u003e= 22.15."
+    }
+]

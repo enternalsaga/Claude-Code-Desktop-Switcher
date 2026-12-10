@@ -1,0 +1,3 @@
+{
+    "text":  "If the harness-transcripts tool is available, call read_session_tail with harness=claude id=abc. Otherwise read C:\\m\\claude-local_1.md. It updates itself after every turn of the claude chat \"Fix the build\"; read it again when you need newer context."
+}

@@ -1,0 +1,30 @@
+[
+    {
+        "text":  "  Args: C:\\apps\\switcher\\mcp\\harness-transcripts\\server.mjs",
+        "named":  true
+    },
+    {
+        "text":  "args = [\"C:\\\\apps\\\\switcher\\\\mcp\\\\harness-transcripts\\\\server.mjs\"]",
+        "named":  true
+    },
+    {
+        "text":  "Args: C:/apps/switcher/mcp/harness-transcripts/server.mjs",
+        "named":  true
+    },
+    {
+        "text":  "Args: C:\\apps\\switcher\\mcp\\harness-transcripts\\server.mjs.old",
+        "named":  false
+    },
+    {
+        "text":  "Args: C:\\other\\server.mjs",
+        "named":  false
+    },
+    {
+        "text":  "",
+        "named":  false
+    },
+    {
+        "text":  "COMMAND=node C:\\APPS\\SWITCHER\\MCP\\HARNESS-TRANSCRIPTS\\SERVER.MJS ;",
+        "named":  true
+    }
+]
