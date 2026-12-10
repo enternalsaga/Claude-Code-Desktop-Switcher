@@ -1,0 +1,37 @@
+[
+    {
+        "file":  "claude-orphan.jsonl",
+        "cwd":  "C:\\work\\alpha",
+        "createdAt":  1796112000000,
+        "title":  "Final custom title",
+        "titleFound":  true
+    },
+    {
+        "file":  "claude-orphan-ai.jsonl",
+        "cwd":  "C:\\work\\alpha",
+        "createdAt":  1796112000000,
+        "title":  "Only an AI title",
+        "titleFound":  true
+    },
+    {
+        "file":  "claude-orphan-empty.jsonl",
+        "cwd":  "C:\\work\\alpha",
+        "createdAt":  1796112000000,
+        "title":  "Recovered chat claude-o",
+        "titleFound":  false
+    },
+    {
+        "file":  "claude-orphan-nocwd.jsonl",
+        "cwd":  null,
+        "createdAt":  1796112000000,
+        "title":  "Hello there",
+        "titleFound":  true
+    },
+    {
+        "file":  "claude-orphan-user.jsonl",
+        "cwd":  "C:\\work\\alpha",
+        "createdAt":  1796112000000,
+        "title":  "Refactor the whole payment module so that every provider shares one interface an",
+        "titleFound":  true
+    }
+]

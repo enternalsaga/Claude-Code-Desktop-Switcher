@@ -1,85 +1,54 @@
-using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Switcher.Core;
 
 public sealed record ClaudeProfile(string Id, string Name, bool IsDefault, string Path, string SessionRoot, string[] UsageDirs);
 
-/// <summary>Where the Claude profiles live: the rules of Get-ProfileList, Get-ProfilePath and Get-CodeSessionRoot. Read only.</summary>
+/// <summary>
+/// The Claude profiles (Get-ProfileList). Where each one's data lives is <see cref="ProfilePaths"/>, its label comes from
+/// <see cref="SettingsStore"/>. Read only.
+/// </summary>
 public sealed class ProfileStore(string localAppData, string roamingAppData)
 {
-    private const string Prefix = "ClaudeProfile-";
-
     public static ProfileStore Local() => new(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
 
     public List<ClaudeProfile> List()
     {
+        // the Store build is the one whose package holds a Claude data folder
         var package = Dirs(System.IO.Path.Combine(localAppData, "Packages"), "Claude_*")
-            .FirstOrDefault(d => Directory.Exists(System.IO.Path.Combine(d.FullName, "LocalCache", "Roaming", "Claude")));
-        var defaultPath = package is null
-            ? System.IO.Path.Combine(roamingAppData, "Claude")
-            : System.IO.Path.Combine(package.FullName, "LocalCache", "Roaming", "Claude");
+            .Select(d => System.IO.Path.Combine(d.FullName, "LocalCache", "Roaming", "Claude"))
+            .FirstOrDefault(Directory.Exists);
+        var paths = new ProfilePaths(localAppData, package ?? System.IO.Path.Combine(roamingAppData, "Claude"), msix: package is not null);
+        var labels = new SettingsStore(System.IO.Path.Combine(paths.ProfileRoot, "settings.json")).Get("Labels") as JsonObject;
 
-        var profileRoot = System.IO.Path.Combine(localAppData, "ClaudeProfiles");
-        var labels = Labels(System.IO.Path.Combine(profileRoot, "settings.json"));
-        var ids = Dirs(localAppData, Prefix + "*").Select(d => d.Name[Prefix.Length..])
-            .Concat(Dirs(profileRoot, "*").Where(d => !d.Name.StartsWith('.') && !d.Attributes.HasFlag(FileAttributes.ReparsePoint)).Select(d => d.Name))
-            .Where(id => id.Length > 0 && id != "Default")
+        var ids = Dirs(localAppData, ProfilePaths.ProfileDirPrefix + "*").Select(d => d.Name[ProfilePaths.ProfileDirPrefix.Length..])
+            .Concat(Dirs(paths.ProfileRoot, "*").Where(d => !d.Name.StartsWith('.') && !ProfilePaths.IsJunction(d.FullName)).Select(d => d.Name))
+            .Where(id => id.Length > 0 && !id.Equals(ProfilePaths.DefaultName, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase);
 
-        return ids.Prepend("Default").Select(id =>
+        return ids.Prepend(ProfilePaths.DefaultName).Select(id =>
         {
-            var isDefault = id == "Default";
-            var path = isDefault ? defaultPath : System.IO.Path.Combine(localAppData, Prefix + id);
-            var legacy = System.IO.Path.Combine(profileRoot, id);
-            if (!isDefault && Directory.Exists(legacy) && !File.Exists(System.IO.Path.Combine(path, "config.json"))) path = legacy;
-            var sessions = SessionRoot(path, isDefault, package, defaultPath);
+            var isDefault = id == ProfilePaths.DefaultName;
+            var path = paths.ProfilePath(id);
+            var sessions = paths.CodeSessionRoot(path, isDefault);
             var usage = new List<string> { System.IO.Path.GetDirectoryName(sessions)!, path };
-            if (Redirected(path, package) is { } cached) usage.Add(cached);
-            return new ClaudeProfile(id, labels.GetValueOrDefault(id, id), isDefault, path, sessions, [.. usage]);
+            if (paths.Redirected(path) is { } cached) usage.Add(cached);
+            return new ClaudeProfile(id, Label(labels, id), isDefault, path, sessions, [.. usage]);
         }).ToList();
     }
 
-    // Store builds redirect LocalAppData writes into the package's LocalCache
-    private string? Redirected(string path, DirectoryInfo? package)
+    private static string Label(JsonObject? labels, string id)
     {
-        var prefix = localAppData.TrimEnd('\\') + "\\";
-        if (package is null || !path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
-        return System.IO.Path.Combine(package.FullName, "LocalCache", "Local", path[prefix.Length..]);
-    }
-
-    private string SessionRoot(string path, bool isDefault, DirectoryInfo? package, string defaultPath)
-    {
-        const string Sessions = "claude-code-sessions";
-        if (isDefault && package is not null)
-        {
-            var modern = System.IO.Path.Combine(localAppData, "Claude-Data", package.Name, Sessions);
-            if (Directory.Exists(modern)) return modern;
-        }
-        if (Redirected(path, package) is { } cached && Directory.Exists(System.IO.Path.Combine(cached, Sessions))) return System.IO.Path.Combine(cached, Sessions);
-        return System.IO.Path.Combine(path, Sessions);
+        var label = labels?.FirstOrDefault(p => p.Key.Equals(id, StringComparison.OrdinalIgnoreCase)).Value;
+        return label is JsonValue value && value.TryGetValue<string>(out var text) ? text : id;
     }
 
     private static IEnumerable<DirectoryInfo> Dirs(string path, string pattern)
     {
         try { return new DirectoryInfo(path).GetDirectories(pattern); }
-        catch (IOException) { return []; }
-        catch (UnauthorizedAccessException) { return []; }
-    }
-
-    private static Dictionary<string, string> Labels(string settings)
-    {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(settings));
-            if (doc.RootElement.TryGetProperty("Labels", out var labels) && labels.ValueKind == JsonValueKind.Object)
-                foreach (var p in labels.EnumerateObject())
-                    if (p.Value.ValueKind == JsonValueKind.String) map[p.Name] = p.Value.GetString()!;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        return map;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 }

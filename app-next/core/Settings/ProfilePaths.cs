@@ -31,27 +31,31 @@ public sealed class ProfilePaths(string localAppData, string defaultProfilePath,
     }
 
     /// <summary>
+    /// Where a Store app's writes under LocalAppData really land (its package's LocalCache); null for another build or a path
+    /// outside LocalAppData.
+    /// </summary>
+    public string? Redirected(string profilePath)
+    {
+        var prefix = LocalAppData.TrimEnd('\\') + "\\";
+        if (!msix || !profilePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        return Path.Combine(PackageCache, "Local", profilePath[prefix.Length..]);
+    }
+
+    // <package>\LocalCache, from <package>\LocalCache\Roaming\Claude
+    private string PackageCache => Path.GetDirectoryName(Path.GetDirectoryName(DefaultProfilePath))!;
+
+    /// <summary>
     /// The claude-code-sessions folder: newer Store builds keep Default's in Claude-Data\claude_&lt;id&gt;, and Store apps redirect
     /// writes under LocalAppData into their package's LocalCache.
     /// </summary>
     public string CodeSessionRoot(string profilePath, bool isDefault)
     {
-        if (msix)
+        if (msix && isDefault)
         {
-            // <package>\LocalCache\Roaming\Claude
-            var cache = Path.GetDirectoryName(Path.GetDirectoryName(DefaultProfilePath))!;
-            if (isDefault)
-            {
-                var modern = Path.Combine(LocalAppData, "Claude-Data", Path.GetFileName(Path.GetDirectoryName(cache))!, Sessions);
-                if (Directory.Exists(modern)) return modern;
-            }
-            var prefix = LocalAppData.TrimEnd('\\') + "\\";
-            if (profilePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                var redirected = Path.Combine(cache, "Local", profilePath[prefix.Length..], Sessions);
-                if (Directory.Exists(redirected)) return redirected;
-            }
+            var modern = Path.Combine(LocalAppData, "Claude-Data", Path.GetFileName(Path.GetDirectoryName(PackageCache))!, Sessions);
+            if (Directory.Exists(modern)) return modern;
         }
+        if (Redirected(profilePath) is { } cached && Directory.Exists(Path.Combine(cached, Sessions))) return Path.Combine(cached, Sessions);
         return Path.Combine(profilePath, Sessions);
     }
 

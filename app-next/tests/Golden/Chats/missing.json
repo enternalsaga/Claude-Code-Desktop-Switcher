@@ -1,0 +1,104 @@
+{
+    "sources":  [
+                    "claude-orphan.jsonl",
+                    "claude-orphan-ai.jsonl",
+                    "claude-orphan-user.jsonl",
+                    "claude-orphan-empty.jsonl",
+                    "claude-orphan-nocwd.jsonl",
+                    "claude-orphan.jsonl"
+                ],
+    "records":  [
+                    {
+                        "file":  "own\\a\\o\\local_1.json",
+                        "text":  "{\"cliSessionId\":\"00000000-0000-4000-8000-000000000001\"}"
+                    },
+                    {
+                        "file":  "own\\a\\o\\local_2.json",
+                        "text":  "{\"cliSessionId\":\"00000000-0000-4000-8000-000000000002\",\"isArchived\":true}"
+                    },
+                    {
+                        "file":  "other\\a\\o\\local_3.json",
+                        "text":  "{\"cliSessionId\":\"00000000-0000-4000-8000-000000000003\"}"
+                    },
+                    {
+                        "file":  "other\\a\\o\\local_4.json",
+                        "text":  "{\"cliSessionId\":\"x\",\"priorCliSessionIds\":[\"00000000-0000-4000-8000-000000000004\"]}"
+                    }
+                ],
+    "cases":  [
+                  {
+                      "includeListedElsewhere":  false,
+                      "items":  [
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000006",
+                                        "reason":  "no-record",
+                                        "fixable":  true,
+                                        "title":  "Final custom title",
+                                        "lastActivity":  "2026-12-05T10:05:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000006.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000005",
+                                        "reason":  "no-record",
+                                        "fixable":  true,
+                                        "title":  "Hello there",
+                                        "lastActivity":  "2026-12-05T10:04:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000005.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000002",
+                                        "reason":  "archived",
+                                        "fixable":  false,
+                                        "title":  "Only an AI title",
+                                        "lastActivity":  "2026-12-05T10:01:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000002.jsonl"
+                                    }
+                                ]
+                  },
+                  {
+                      "includeListedElsewhere":  true,
+                      "items":  [
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000006",
+                                        "reason":  "no-record",
+                                        "fixable":  true,
+                                        "title":  "Final custom title",
+                                        "lastActivity":  "2026-12-05T10:05:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000006.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000005",
+                                        "reason":  "no-record",
+                                        "fixable":  true,
+                                        "title":  "Hello there",
+                                        "lastActivity":  "2026-12-05T10:04:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000005.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000004",
+                                        "reason":  "listed-in-other-profile",
+                                        "fixable":  false,
+                                        "title":  "",
+                                        "lastActivity":  "2026-12-05T10:03:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000004.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000003",
+                                        "reason":  "listed-in-other-profile",
+                                        "fixable":  false,
+                                        "title":  "Refactor the whole payment module so that every provider shares one interface an",
+                                        "lastActivity":  "2026-12-05T10:02:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000003.jsonl"
+                                    },
+                                    {
+                                        "id":  "00000000-0000-4000-8000-000000000002",
+                                        "reason":  "archived",
+                                        "fixable":  false,
+                                        "title":  "Only an AI title",
+                                        "lastActivity":  "2026-12-05T10:01:00Z",
+                                        "path":  "~\\claude\\projects\\C--work\\00000000-0000-4000-8000-000000000002.jsonl"
+                                    }
+                                ]
+                  }
+              ]
+}

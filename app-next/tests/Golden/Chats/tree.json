@@ -1,0 +1,417 @@
+{
+    "nodes":  [
+                  {
+                      "chatId":  "p",
+                      "spawnedFrom":  null,
+                      "parent":  null,
+                      "cwd":  "D:\\Proj"
+                  },
+                  {
+                      "chatId":  "k1",
+                      "spawnedFrom":  "p",
+                      "parent":  null,
+                      "cwd":  "D:\\Proj"
+                  },
+                  {
+                      "chatId":  "o",
+                      "spawnedFrom":  null,
+                      "parent":  null,
+                      "cwd":  "E:\\Other\\"
+                  },
+                  {
+                      "chatId":  "g1",
+                      "spawnedFrom":  null,
+                      "parent":  "k1",
+                      "cwd":  "D:\\Proj"
+                  },
+                  {
+                      "chatId":  "k2",
+                      "spawnedFrom":  "p",
+                      "parent":  "o",
+                      "cwd":  "D:\\Else"
+                  },
+                  {
+                      "chatId":  "s",
+                      "spawnedFrom":  null,
+                      "parent":  null,
+                      "cwd":  "C:\\x\\scratch-workspaces\\a"
+                  },
+                  {
+                      "chatId":  "s1",
+                      "spawnedFrom":  "s",
+                      "parent":  null,
+                      "cwd":  "C:\\x\\scratch-workspaces\\a"
+                  },
+                  {
+                      "chatId":  "late",
+                      "spawnedFrom":  null,
+                      "parent":  null,
+                      "cwd":  "d:\\proj"
+                  },
+                  {
+                      "chatId":  "c1",
+                      "spawnedFrom":  "c2",
+                      "parent":  null,
+                      "cwd":  null
+                  },
+                  {
+                      "chatId":  "c2",
+                      "spawnedFrom":  "c1",
+                      "parent":  null,
+                      "cwd":  null
+                  },
+                  {
+                      "chatId":  "self",
+                      "spawnedFrom":  "self",
+                      "parent":  null,
+                      "cwd":  null
+                  },
+                  {
+                      "chatId":  "orphan",
+                      "spawnedFrom":  "gone",
+                      "parent":  null,
+                      "cwd":  "E:\\Other"
+                  }
+              ],
+    "trees":  [
+                  {
+                      "collapsed":  [
+
+                                    ],
+                      "rows":  [
+                                   {
+                                       "id":  "p",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "k1",
+                                       "depth":  1,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "g1",
+                                       "depth":  2,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "k2",
+                                       "depth":  1,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "late",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "d:\\proj"
+                                   },
+                                   {
+                                       "id":  "o",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "orphan",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "s",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "s1",
+                                       "depth":  1,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "self",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c1",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c2",
+                                       "depth":  1,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   }
+                               ]
+                  },
+                  {
+                      "collapsed":  [
+                                        "p"
+                                    ],
+                      "rows":  [
+                                   {
+                                       "id":  "p",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  true,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "late",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "d:\\proj"
+                                   },
+                                   {
+                                       "id":  "o",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "orphan",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "s",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "s1",
+                                       "depth":  1,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "self",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c1",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c2",
+                                       "depth":  1,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   }
+                               ]
+                  },
+                  {
+                      "collapsed":  [
+                                        "k1",
+                                        "s"
+                                    ],
+                      "rows":  [
+                                   {
+                                       "id":  "p",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "k1",
+                                       "depth":  1,
+                                       "hasChildren":  true,
+                                       "collapsed":  true,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "k2",
+                                       "depth":  1,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "D:\\Proj"
+                                   },
+                                   {
+                                       "id":  "late",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "d:\\proj"
+                                   },
+                                   {
+                                       "id":  "o",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "orphan",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  "E:\\Other"
+                                   },
+                                   {
+                                       "id":  "s",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  true,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "self",
+                                       "depth":  0,
+                                       "hasChildren":  false,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c1",
+                                       "depth":  0,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   },
+                                   {
+                                       "id":  "c2",
+                                       "depth":  1,
+                                       "hasChildren":  true,
+                                       "collapsed":  false,
+                                       "group":  ""
+                                   }
+                               ]
+                  }
+              ],
+    "sets":  [
+                 {
+                     "id":  "p",
+                     "subtree":  [
+                                     "g1",
+                                     "k1",
+                                     "k2",
+                                     "p"
+                                 ],
+                     "group":  [
+                                   "g1",
+                                   "k1",
+                                   "k2",
+                                   "late",
+                                   "p"
+                               ]
+                 },
+                 {
+                     "id":  "k1",
+                     "subtree":  [
+                                     "g1",
+                                     "k1"
+                                 ],
+                     "group":  [
+                                   "g1",
+                                   "k1",
+                                   "k2",
+                                   "late",
+                                   "p"
+                               ]
+                 },
+                 {
+                     "id":  "o",
+                     "subtree":  [
+                                     "o"
+                                 ],
+                     "group":  [
+                                   "o",
+                                   "orphan"
+                               ]
+                 },
+                 {
+                     "id":  "s",
+                     "subtree":  [
+                                     "s",
+                                     "s1"
+                                 ],
+                     "group":  [
+                                   "s",
+                                   "s1"
+                               ]
+                 },
+                 {
+                     "id":  "late",
+                     "subtree":  [
+                                     "late"
+                                 ],
+                     "group":  [
+                                   "g1",
+                                   "k1",
+                                   "k2",
+                                   "late",
+                                   "p"
+                               ]
+                 },
+                 {
+                     "id":  "c1",
+                     "subtree":  [
+                                     "c1",
+                                     "c2"
+                                 ],
+                     "group":  [
+                                   "c1",
+                                   "c2"
+                               ]
+                 },
+                 {
+                     "id":  "nobody",
+                     "subtree":  [
+                                     "nobody"
+                                 ],
+                     "group":  [
+
+                               ]
+                 }
+             ],
+    "headers":  [
+                    {
+                        "cwd":  "",
+                        "text":  "No folder (3)"
+                    },
+                    {
+                        "cwd":  "D:\\Proj",
+                        "text":  "Proj (3)"
+                    },
+                    {
+                        "cwd":  "E:\\a b",
+                        "text":  "a b (3)"
+                    }
+                ]
+}

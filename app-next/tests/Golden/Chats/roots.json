@@ -1,0 +1,126 @@
+[
+    {
+        "cwds":  [
+                     "H:\\AI_Software\\x\\y",
+                     "H:\\AI_Software\\z",
+                     "D:\\Work\\a",
+                     "D:\\Work\\b\\c",
+                     "H:\\AI_Software"
+                 ],
+        "existing":  {
+
+                     },
+        "suggested":  [
+                          {
+                              "name":  "AI_Software",
+                              "path":  "H:\\AI_Software"
+                          },
+                          {
+                              "name":  "Work",
+                              "path":  "D:\\Work"
+                          }
+                      ]
+    },
+    {
+        "cwds":  [
+                     "H:\\AI_Software\\sub\\deep\\x",
+                     "H:\\AI_Software\\other"
+                 ],
+        "existing":  {
+                         "Deep":  "h:\\ai_software\\sub\\deep"
+                     },
+        "suggested":  [
+                          {
+                              "name":  "AI_Software",
+                              "path":  "H:\\AI_Software"
+                          }
+                      ]
+    },
+    {
+        "cwds":  [
+                     "D:\\Work\\a",
+                     "E:\\Work\\b",
+                     "F:\\Work\\c"
+                 ],
+        "existing":  {
+                         "Work_F":  "Z:\\Other"
+                     },
+        "suggested":  [
+                          {
+                              "name":  "Work",
+                              "path":  "D:\\Work"
+                          },
+                          {
+                              "name":  "Work_E",
+                              "path":  "E:\\Work"
+                          },
+                          {
+                              "name":  "Work_F2",
+                              "path":  "F:\\Work"
+                          }
+                      ]
+    },
+    {
+        "cwds":  [
+                     "D:\\My Proj (v2)!\\a",
+                     "E:\\$$$\\b",
+                     "D:\\abcdefghij_abcdefghij_abcdefghij_abcdefghij_tail\\x",
+                     "\\\\srv\\share\\team\\a",
+                     "\\\\srv\\share\\team\\b\\c"
+                 ],
+        "existing":  {
+
+                     },
+        "suggested":  [
+                          {
+                              "name":  "My_Proj_v2",
+                              "path":  "D:\\My Proj (v2)!"
+                          },
+                          {
+                              "name":  "Root",
+                              "path":  "E:\\$$$"
+                          },
+                          {
+                              "name":  "abcdefghij_abcdefghij_abcdefghij_abcdefg",
+                              "path":  "D:\\abcdefghij_abcdefghij_abcdefghij_abcdefghij_tail"
+                          },
+                          {
+                              "name":  "team",
+                              "path":  "\\\\srv\\share\\team"
+                          }
+                      ]
+    },
+    {
+        "cwds":  [
+                     "C:\\Windows\\System32",
+                     "C:\\Program Files\\App",
+                     "C:\\Users\\bob",
+                     "C:\\",
+                     "relative\\path",
+                     "",
+                     "D:\\ok\\x",
+                     "C:\\Users\\a\\source\\x",
+                     "C:\\Users\\a\\appdata\\x",
+                     "C:\\Users\\a\\.config\\k",
+                     "D:\\x\\..\\y",
+                     "D:\\Users\\b\\repos\\app"
+                 ],
+        "existing":  {
+
+                     },
+        "suggested":  [
+                          {
+                              "name":  "ok",
+                              "path":  "D:\\ok"
+                          },
+                          {
+                              "name":  "source",
+                              "path":  "C:\\Users\\a\\source"
+                          },
+                          {
+                              "name":  "repos",
+                              "path":  "D:\\Users\\b\\repos"
+                          }
+                      ]
+    }
+]

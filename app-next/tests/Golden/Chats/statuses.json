@@ -1,0 +1,578 @@
+[
+    {
+        "chatId":  "c1",
+        "activity":  null,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  null,
+        "entry":  "same",
+        "sync":  "LocalNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  null,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  null,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  4000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  4000,
+        "entry":  "same",
+        "sync":  "Synced",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  4000,
+        "entry":  "other-bundle",
+        "sync":  "DriveNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "DriveNewer"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  4000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  5000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  5000,
+        "entry":  "same",
+        "sync":  "Synced",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  5000,
+        "entry":  "other-bundle",
+        "sync":  "DriveNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "DriveNewer"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  5000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  6000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  6000,
+        "entry":  "same",
+        "sync":  "LocalNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  6000,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c1",
+        "activity":  6000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  null,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  null,
+        "entry":  "same",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  null,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  null,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  4000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  4000,
+        "entry":  "same",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  4000,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  4000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  5000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  5000,
+        "entry":  "same",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  5000,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  5000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  6000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  6000,
+        "entry":  "same",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  6000,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c2",
+        "activity":  6000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b2",
+        "from":  "PC-C",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "c9",
+        "activity":  null,
+        "entry":  "none",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  null,
+        "entry":  "same",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  null,
+        "entry":  "other-bundle",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  null,
+        "entry":  "other-profile",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  4000,
+        "entry":  "none",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  4000,
+        "entry":  "same",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  4000,
+        "entry":  "other-bundle",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  4000,
+        "entry":  "other-profile",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  5000,
+        "entry":  "none",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  5000,
+        "entry":  "same",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  5000,
+        "entry":  "other-bundle",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  5000,
+        "entry":  "other-profile",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  6000,
+        "entry":  "none",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  6000,
+        "entry":  "same",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  6000,
+        "entry":  "other-bundle",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "c9",
+        "activity":  6000,
+        "entry":  "other-profile",
+        "sync":  "NotOnDrive",
+        "bundleId":  null,
+        "from":  null,
+        "row":  null
+    },
+    {
+        "chatId":  "C1",
+        "activity":  null,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  null,
+        "entry":  "same",
+        "sync":  "LocalNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  null,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  null,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  4000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  4000,
+        "entry":  "same",
+        "sync":  "Synced",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  4000,
+        "entry":  "other-bundle",
+        "sync":  "DriveNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "DriveNewer"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  4000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  5000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  5000,
+        "entry":  "same",
+        "sync":  "Synced",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  5000,
+        "entry":  "other-bundle",
+        "sync":  "DriveNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "DriveNewer"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  5000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  6000,
+        "entry":  "none",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  6000,
+        "entry":  "same",
+        "sync":  "LocalNewer",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "UpToDate"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  6000,
+        "entry":  "other-bundle",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    },
+    {
+        "chatId":  "C1",
+        "activity":  6000,
+        "entry":  "other-profile",
+        "sync":  "Diverged",
+        "bundleId":  "b1",
+        "from":  "OTHER-PC",
+        "row":  "Diverged"
+    }
+]

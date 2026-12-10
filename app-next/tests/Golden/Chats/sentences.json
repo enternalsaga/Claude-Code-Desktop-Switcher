@@ -1,0 +1,30 @@
+[
+    {
+        "text":  "",
+        "sentence":  ""
+    },
+    {
+        "text":  "  \n\n Fix the   login. Then more",
+        "sentence":  "Fix the login"
+    },
+    {
+        "text":  "No stop here",
+        "sentence":  "No stop here"
+    },
+    {
+        "text":  "Version 1.2 is out! Next",
+        "sentence":  "Version 1.2 is out"
+    },
+    {
+        "text":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "sentence":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+        "text":  "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+        "sentence":  "word word word word word word word word word word word word word word word word"
+    },
+    {
+        "text":  "\r\nsecond line?",
+        "sentence":  "second line"
+    }
+]

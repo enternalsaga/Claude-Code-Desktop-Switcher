@@ -1,0 +1,109 @@
+namespace Switcher.Core;
+
+public sealed record ChatTreeRow(ListedChat Chat, int Depth, bool HasChildren, bool Collapsed, string Group);
+
+/// <summary>
+/// The chat list as a tree (src\Ui.ChatTree.ps1): project (working folder), then the session that started or forked a chat, then
+/// that chat. Ids and folders ignore case.
+/// </summary>
+public static class ChatTree
+{
+    private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
+
+    /// <summary>The chat a chat hangs under: the session that started it, else the one it was forked from; "" for neither.</summary>
+    public static string ParentId(ListedChat chat) =>
+        !string.IsNullOrEmpty(chat.SpawnedFrom) ? chat.SpawnedFrom : chat.Parent ?? "";
+
+    /// <summary>The working folder of a chat; "" for none and for the scratch folders Claude makes for chats without one.</summary>
+    public static string ProjectFolder(ListedChat chat)
+    {
+        var cwd = (chat.Cwd ?? "").TrimEnd('\\');
+        return cwd.Contains(@"\scratch-workspaces\", StringComparison.OrdinalIgnoreCase) ? "" : cwd;
+    }
+
+    /// <summary>The rows in the order to draw them. Siblings keep the order of <paramref name="chats"/>, so sort first.</summary>
+    public static List<ChatTreeRow> Rows(IReadOnlyList<ListedChat> chats, IReadOnlySet<string>? collapsed = null)
+    {
+        var byId = new HashSet<string>(chats.Select(c => c.ChatId), Ids);
+        var children = new Dictionary<string, List<ListedChat>>(Ids);
+        var tops = new List<ListedChat>();
+        foreach (var chat in chats)
+        {
+            var parent = ParentId(chat);
+            if (parent.Length > 0 && !Ids.Equals(parent, chat.ChatId) && byId.Contains(parent)) Add(children, parent, chat);
+            else tops.Add(chat);
+        }
+
+        var rows = new List<ChatTreeRow>();
+        var seen = new HashSet<string>(Ids);
+        void Emit(ListedChat top)
+        {
+            var group = ProjectFolder(top);
+            var stack = new Stack<(ListedChat Chat, int Depth)>([(top, 0)]);
+            while (stack.Count > 0)
+            {
+                var (chat, depth) = stack.Pop();
+                if (!seen.Add(chat.ChatId)) continue;
+                var under = children.GetValueOrDefault(chat.ChatId) ?? [];
+                var closed = collapsed?.Contains(chat.ChatId) == true;
+                rows.Add(new ChatTreeRow(chat, depth, under.Count > 0, closed, group));
+                if (closed)
+                {
+                    foreach (var child in under) Walk(seen, children, child.ChatId);
+                    continue;
+                }
+                for (var i = under.Count - 1; i >= 0; i--) stack.Push((under[i], depth + 1));
+            }
+        }
+
+        foreach (var group in tops.GroupBy(ProjectFolder, Ids)) foreach (var top in group) Emit(top);
+        // chats that are each other's parent have no top chat; they are drawn as top chats rather than lost
+        foreach (var chat in chats)
+            if (!seen.Contains(chat.ChatId)) Emit(chat);
+        return rows;
+    }
+
+    /// <summary>The ids of these chats and of every chat under them.</summary>
+    public static HashSet<string> SubtreeIds(IReadOnlyList<ListedChat> chats, IEnumerable<string> ids)
+    {
+        var children = new Dictionary<string, List<ListedChat>>(Ids);
+        foreach (var chat in chats)
+            if (ParentId(chat) is { Length: > 0 } parent) Add(children, parent, chat);
+        var seen = new HashSet<string>(Ids);
+        foreach (var id in ids)
+            if (!string.IsNullOrEmpty(id)) Walk(seen, children, id);
+        return seen;
+    }
+
+    /// <summary>Every chat of the project a chat belongs to; for a chat without a folder only it and its children. Empty when it
+    /// is not listed.</summary>
+    public static IReadOnlyCollection<string> GroupIds(IReadOnlyList<ListedChat> chats, string chatId)
+    {
+        var rows = Rows(chats);
+        var me = rows.FirstOrDefault(r => Ids.Equals(r.Chat.ChatId, chatId));
+        if (me is null) return [];
+        if (me.Group.Length == 0) return SubtreeIds(chats, [chatId]);
+        return rows.Where(r => Ids.Equals(r.Group, me.Group)).Select(r => r.Chat.ChatId).ToList();
+    }
+
+    public static string GroupHeader(string cwd, int count) =>
+        $"{(string.IsNullOrEmpty(cwd) ? "No folder" : Path.GetFileName(cwd.TrimEnd('\\')))} ({count})";
+
+    private static void Add(Dictionary<string, List<ListedChat>> children, string parent, ListedChat chat)
+    {
+        if (!children.TryGetValue(parent, out var list)) children[parent] = list = [];
+        list.Add(chat);
+    }
+
+    // marks a chat and everything under it
+    private static void Walk(HashSet<string> seen, Dictionary<string, List<ListedChat>> children, string id)
+    {
+        var queue = new Queue<string>([id]);
+        while (queue.Count > 0)
+        {
+            var next = queue.Dequeue();
+            if (!seen.Add(next)) continue;
+            foreach (var child in children.GetValueOrDefault(next) ?? []) queue.Enqueue(child.ChatId);
+        }
+    }
+}

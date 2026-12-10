@@ -1,0 +1,94 @@
+{
+    "records":  [
+                    {
+                        "name":  "work1",
+                        "folder":  "a\\o",
+                        "minutes":  1,
+                        "edge":  60000,
+                        "open":  59995
+                    },
+                    {
+                        "name":  "work2",
+                        "folder":  "a\\o",
+                        "minutes":  2,
+                        "edge":  5000,
+                        "open":  4997
+                    },
+                    {
+                        "name":  "idle",
+                        "folder":  "a\\o",
+                        "minutes":  3,
+                        "edge":  90000,
+                        "open":  null
+                    },
+                    {
+                        "name":  "done",
+                        "folder":  "a\\o",
+                        "minutes":  4,
+                        "edge":  69996,
+                        "open":  70000
+                    },
+                    {
+                        "name":  "crash",
+                        "folder":  "a\\o",
+                        "minutes":  1200,
+                        "edge":  72000000,
+                        "open":  71999995
+                    },
+                    {
+                        "name":  "work1",
+                        "folder":  "b\\o2",
+                        "minutes":  30,
+                        "edge":  60000,
+                        "open":  59995
+                    },
+                    {
+                        "name":  "both",
+                        "folder":  "a\\o",
+                        "minutes":  30,
+                        "edge":  60000,
+                        "open":  59995
+                    },
+                    {
+                        "name":  "both",
+                        "folder":  "b\\o2",
+                        "minutes":  1,
+                        "edge":  1000,
+                        "open":  null
+                    }
+                ],
+    "cases":  [
+                  {
+                      "exclude":  [
+
+                                  ],
+                      "found":  [
+                                    {
+                                        "id":  "local_work1",
+                                        "title":  "T work1",
+                                        "cwd":  "C:\\work\\p",
+                                        "cliSessionId":  "cli-work1"
+                                    },
+                                    {
+                                        "id":  "local_work2",
+                                        "title":  "T work2",
+                                        "cwd":  "C:\\work\\p",
+                                        "cliSessionId":  "cli-work2"
+                                    }
+                                ]
+                  },
+                  {
+                      "exclude":  [
+                                      "local_work1"
+                                  ],
+                      "found":  [
+                                    {
+                                        "id":  "local_work2",
+                                        "title":  "T work2",
+                                        "cwd":  "C:\\work\\p",
+                                        "cliSessionId":  "cli-work2"
+                                    }
+                                ]
+                  }
+              ]
+}
