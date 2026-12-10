@@ -4,10 +4,13 @@ import type { DriveRow } from '../../bridge';
 import { Icon, type IconName } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { openSetup, openSync } from '../../dialogs/sync/store';
 import { loadedAt, profiles } from '../../shell/store';
 import { clock } from '../../shell/time';
-import { drive, loadStatus, needsAction, picked, problem, reading, refreshDrive, status } from './store';
+import { cycle, sortGroups, type Values } from '../chats/sort';
+import { closed, drive, loadStatus, needsAction, picked, problem, reading, refreshDrive, sort, status } from './store';
+import { driveGroups, type TreeRowOf } from './tree';
 import './drive.css';
 
 const states: Record<string, [label: string, icon: IconName, tone: string]> = {
@@ -17,15 +20,20 @@ const states: Record<string, [label: string, icon: IconName, tone: string]> = {
   Diverged: ['Changed on both', 'warn', 'both'],
   NotHere: ['Only on Drive', 'drive', 'here'],
 };
+// what needs action comes first when descending
+const rank: Record<string, number> = { NotHere: 0, UpToDate: 1, LocalNewer: 2, DriveNewer: 3, Diverged: 4 };
+const values: Values<TreeRowOf<DriveRow>> = { title: (r) => r.title, active: (r) => r.activity, drive: (r) => rank[r.status] };
+const sortKeys = ['title', undefined, undefined, 'active', 'drive'];
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 
-function toggle(key: string) {
-  const next = new Set(picked.value);
+function flip(set: Set<string>, key: string) {
+  const next = new Set(set);
   if (!next.delete(key)) next.add(key);
-  picked.value = next;
+  return next;
 }
+const toggle = (key: string) => (picked.value = flip(picked.value, key));
 
-function Line({ row }: { row: DriveRow }) {
+function Line({ row }: { row: TreeRowOf<DriveRow> }) {
   const [label, icon, tone] = states[row.status];
   const on = picked.value.has(row.chatKey);
   return (
@@ -40,7 +48,7 @@ function Line({ row }: { row: DriveRow }) {
         toggle(row.chatKey);
       }}
       cells={[
-        row.title,
+        <TreeTitle node={row}>{row.title}</TreeTitle>,
         harnessName[row.harness] ?? row.harness,
         <span title={row.from}>{row.from}</span>,
         <span class="tm">{row.when}</span>,
@@ -85,7 +93,11 @@ export function DrivePage() {
   const all = view?.rows ?? [];
   const need = all.filter(needsAction).length;
   const q = search.trim().toLowerCase();
-  const rows = all.filter((r) => (!onlyNeeded || needsAction(r)) && (!harness || r.harness === harness) && (!q || r.title.toLowerCase().includes(q)));
+  const keep = (r: DriveRow) => (!onlyNeeded || needsAction(r)) && (!harness || r.harness === harness) && (!q || r.title.toLowerCase().includes(q));
+  const rows = all.filter(keep);
+  const groups = sortGroups(driveGroups(all, keep), sort.value, values);
+  // a filter opens every group, so that no match stays out of sight
+  const narrowed = onlyNeeded || !!harness || !!q;
   const setUp = now && now.state === 'none';
   const empty = setUp ? '' : reading.value ? 'Reading Drive…' : now?.state === 'unavailable' ? 'The sync folder is not there. Is Google Drive running?'
     : !view ? 'Press Refresh to read Drive and the chats on this computer.' : !all.length ? 'No chats on Drive yet. Push one from a Chats list.' : !rows.length ? 'Nothing matches the filter.' : '';
@@ -130,7 +142,8 @@ export function DrivePage() {
           <span class="tx">{problem.value}</span>
         </div>
       )}
-      <ListView id="drive" label="Chats on Drive" cols="minmax(0,1.4fr) 80px minmax(0,1fr) 96px 196px" head={['Title', 'Harness', 'From', 'Last active', 'On this machine']}>
+      <ListView id="drive" label="Chats on Drive" cols="minmax(0,1.4fr) 80px minmax(0,1fr) 96px 196px" head={['Title', 'Harness', 'From', 'Last active', 'On this machine']}
+        sort={{ keys: sortKeys, choice: sort.value, onSort: (key) => (sort.value = cycle(sort.value, key)) }}>
         {setUp && (
           <div class="emp">
             <p>Chats are encrypted on this computer and kept in a folder on your Google Drive. Computers with the same passphrase can pull them.</p>
@@ -139,7 +152,18 @@ export function DrivePage() {
             </button>
           </div>
         )}
-        {rows.map((row) => <Line key={row.chatKey} row={row} />)}
+        {groups.map(({ project, total, rows: under }) => (
+          <TreeGroup
+            key={project.key}
+            name={project.name}
+            plain={!project.key}
+            count={narrowed ? `${under.length} of ${total}` : total}
+            open={narrowed || !closed.value.has(project.key)}
+            onToggle={() => (closed.value = flip(closed.value, project.key))}
+          >
+            {under.map((row) => <Line key={row.chatKey} row={row} />)}
+          </TreeGroup>
+        ))}
         {empty && <div class="emp">{empty}</div>}
       </ListView>
       <div class="bar">

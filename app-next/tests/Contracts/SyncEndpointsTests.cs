@@ -100,6 +100,78 @@ public sealed class SyncEndpointsTests : IDisposable, IDriveFsSource, IProfileSt
 
     private static string Text(JsonNode row, string name) => (string)row[name]!;
 
+    // a second chat, started by the first one
+    private void Child(Machine m)
+    {
+        const string cli = "22222222-2222-2222-2222-222222222222";
+        File.WriteAllText(Path.Combine(m.Profile.Store!, "local_c2.json"), JsonSerializer.Serialize(
+            new { sessionId = "local_c2", cliSessionId = cli, title = "Fake child", cwd = work, lastActivityAt = 900, spawnedFrom = new { sessionId = "local_c1" } }));
+        var project = Directory.CreateDirectory(Path.Combine(m.ClaudeHome, "projects", System.Text.RegularExpressions.Regex.Replace(work, "[^A-Za-z0-9]", "-"))).FullName;
+        File.WriteAllText(Path.Combine(project, cli + ".jsonl"), JsonSerializer.Serialize(new { type = "user", message = new { content = "hi" } }) + "\n");
+    }
+
+    private async Task<Dictionary<string, (string? Parent, string Project)>> Places(Machine m) =>
+        (await Ok(m, "sync.refresh"))["rows"]!.AsArray().ToDictionary(r => Text(r!, "chatKey"), r => ((string?)r!["parent"], Text(r!, "project")));
+
+    private async Task PushBoth(Machine m) => await Ok(m, "sync.push.apply",
+        new { plan = (await Ok(m, "sync.push.plan", new { profileId = m.Name, scope = "ticked", chatIds = new[] { "local_c1", "local_c2" } }))["plan"] });
+
+    private string Index() => Assert.Single(Directory.GetFiles(Path.Combine(drive, "index"), "*.jsonl"));
+
+    [Fact]
+    public async Task A_pushed_chat_carries_its_parent_and_its_folder_encrypted()
+    {
+        await Setup(a);
+        await Setup(b);
+        Chat(a, 1000);
+        Child(a);
+        await PushBoth(a);
+
+        var places = await Places(b);
+        Assert.Equal((null, work), places[Key]);
+        Assert.Equal((Key, work), places["claude:local_c2"]);
+        Assert.DoesNotContain(work.Replace(@"\", @"\\"), File.ReadAllText(Index()));
+    }
+
+    [Fact]
+    public async Task A_folder_under_a_named_root_is_this_machines_folder_of_that_name()
+    {
+        await Setup(a);
+        await Setup(b);
+        Chat(a, 1000);
+        var theirs = Directory.CreateDirectory(At("elsewhere")).FullName;
+        await Ok(a, "sync.roots.set", new { name = "code", path = tmp.Path });
+        await Ok(b, "sync.roots.set", new { name = "code", path = theirs });
+        await Push(a);
+
+        Assert.Equal(Path.Combine(theirs, "work"), (await Places(b))[Key].Project);
+    }
+
+    [Fact]
+    public async Task A_line_of_an_older_push_has_no_parent_and_no_folder_and_stays_as_it_is()
+    {
+        await Setup(a);
+        await Setup(b);
+        Chat(a, 1000);
+        Child(a);
+        await PushBoth(a);
+        var old = string.Concat(File.ReadAllLines(Index()).Select(line =>
+        {
+            var json = JsonNode.Parse(line)!.AsObject();
+            json.Remove("parentChatKey");
+            json.Remove("projectEnc");
+            return json.ToJsonString() + "\n";
+        }));
+        File.WriteAllText(Index(), old);
+
+        Assert.All((await Places(b)).Values, p => Assert.Equal((null, ""), p));
+        // the machine that has the chats still knows both
+        var here = await Places(a);
+        Assert.Equal((null, work), here[Key]);
+        Assert.Equal((Key, work), here["claude:local_c2"]);
+        Assert.Equal(old, File.ReadAllText(Index()));
+    }
+
     [Fact]
     public async Task Setup_turns_the_status_ready_and_reports_what_is_wrong_with_what_was_typed()
     {

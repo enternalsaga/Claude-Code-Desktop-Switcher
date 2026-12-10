@@ -29,9 +29,12 @@ public sealed record SyncStatusView(string State, string? Where, string Machine,
 public sealed record SyncSetupCheck(bool Existing);
 public sealed record SyncSetupResult(IReadOnlyList<string> Problems, bool FirstMachine);
 
-/// <summary>Status: NotHere, UpToDate, LocalNewer, DriveNewer or Diverged. ProfileId: where Pull to offers to put it first.</summary>
+/// <summary>
+/// Status: NotHere, UpToDate, LocalNewer, DriveNewer or Diverged. ProfileId: where Pull to offers to put it first. Parent: the chat
+/// key it hangs under. Project: its working folder as this machine would call it, "" for none.
+/// </summary>
 public sealed record DriveRow(string ChatKey, string Title, string Harness, string From, string When, double Activity, string Status, string? ProfileId,
-    IReadOnlyList<DriveCopy> Copies);
+    IReadOnlyList<DriveCopy> Copies, string? Parent, string Project);
 /// <summary>A profile's own copy of that chat, for its chat list: UpToDate, LocalNewer, DriveNewer or Diverged.</summary>
 public sealed record DriveCopy(string ProfileId, string ChatId, string Status);
 public sealed record DriveView(IReadOnlyList<DriveRow> Rows, DateTime RefreshedAt);
@@ -165,7 +168,20 @@ public static class SyncEndpoints
         var entries = synced.ToDictionary(e => e.Key, e => new SyncEntry(e.Value.LastBundleId, e.Value.ProfileId, e.Value.LocalActivityAtSync), Same);
         var chats = c.Profiles().SelectMany(p => ClaudeChats.List(p.SessionRoot, p.Id, ct: ct)).ToLookup(x => x.ChatId, Same);
         var origins = new SyncOrigins(c.SwitcherHome);
-        return store.Catalog(key).Select(item =>
+        var roots = c.Settings.PathRoots();
+        var catalogued = store.Catalog(key);
+        // one spelling for a chat key and for a folder, so that the page can compare them as they are
+        var keys = catalogued.ToDictionary(x => x.Row.ChatKey, x => x.Row.ChatKey, Same);
+        var folders = new Dictionary<string, string>(Same);
+        string Project(CwdRef? cwd)
+        {
+            if (cwd is null) return "";
+            // a root this machine does not have still groups the chats of that root together
+            var path = CwdRefs.Resolve(cwd, roots) ?? (string.IsNullOrEmpty(cwd.Root) ? "" : $@"{cwd.Root}\{cwd.Relative}");
+            var project = ChatTree.ProjectKey(path);
+            return folders.TryAdd(project, project) ? project : folders[project];
+        }
+        return catalogued.Select(item =>
         {
             var row = item.Row;
             var last = synced.GetValueOrDefault(row.ChatKey);
@@ -182,10 +198,17 @@ public static class SyncEndpoints
             }
             var copies = !row.Harness.Equals("claude", StringComparison.OrdinalIgnoreCase) ? []
                 : chats[id].Select(x => new DriveCopy(x.ProfileId, x.ChatId, StatusOf(x))).ToList();
+            // a line pushed before parent and folder were written: this computer's own copy of the chat knows them
+            var old = item.Cwd is null && row.ParentChatKey is null ? local : null;
+            var above = old is null ? "" : ChatTree.ParentId(old);
+            var parent = row.ParentChatKey ?? (above.Length == 0 ? null
+                : synced.FirstOrDefault(s => Same.Equals(s.Value.LocalChatId, above)).Key ?? $"{row.Harness}:{above}");
+            var cwd = item.Cwd ?? (old?.Cwd is { Length: > 0 } folder ? CwdRefs.From(folder, roots) : null);
             var from = origins.Get(row.ChatKey) is { } o && Same.Equals(o.BundleId, row.BundleId) && o.ProfileLabel.Length > 0
                 ? $"{item.MachineName} · {o.ProfileLabel}" : item.MachineName;
             return new DriveRow(row.ChatKey, item.Title, row.Harness, from, ChatStatuses.FormatWhen(row.LastActivityAt, DateTime.Now),
-                row.LastActivityAt, StatusOf(local), local?.ProfileId ?? last?.ProfileId, copies);
+                row.LastActivityAt, StatusOf(local), local?.ProfileId ?? last?.ProfileId, copies,
+                parent is null ? null : keys.GetValueOrDefault(parent, parent), Project(cwd));
         }).ToList();
     }
 

@@ -191,7 +191,7 @@ public sealed class SyncService(SyncSettings settings, string switcherHome, Func
         try
         {
             ClaudeExport.Export(chat, claudeHome, bundle, new ExportOptions(profile.Name, machine.Id, machine.Name, settings.PathRoots()));
-            var row = store.Push(bundle, key, new SyncPushChat(chat.Id, chat.Title, chat.Activity, profile.Id), previousBundleId);
+            var row = store.Push(bundle, key, new SyncPushChat(chat.Id, chat.Title, chat.Activity, profile.Id, chat.SpawnedFrom is { Length: > 0 } by ? by : chat.Parent), previousBundleId);
             store.RemoveOld(Keep);
             return row;
         }

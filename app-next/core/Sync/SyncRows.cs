@@ -16,6 +16,10 @@ public sealed class SyncRow(JsonObject json)
     public string? PreviousBundleId => Json["previousBundleId"]?.ToString();
     public string Harness => Text("harness");
     public string TitleEnc => Text("titleEnc");
+    /// <summary>The chat this one hangs under; null for none, and in a line pushed before this was written.</summary>
+    public string? ParentChatKey => IsString("parentChatKey") && IsChatKey(Text("parentChatKey")) ? Text("parentChatKey") : null;
+    /// <summary>The working folder, encrypted as the title is: a path is as private. "" in an older line.</summary>
+    public string ProjectEnc => Text("projectEnc");
     public double LastActivityAt => Number("lastActivityAt") ?? 0;
     public string Path => Text("path");
     public long Size => (long)(Number("size") ?? 0);

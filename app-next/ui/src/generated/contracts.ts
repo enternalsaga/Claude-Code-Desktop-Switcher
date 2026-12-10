@@ -163,6 +163,8 @@ export interface DriveRow {
   status: string;
   profileId: string | null;
   copies: DriveCopy[];
+  parent: string | null;
+  project: string;
 }
 
 export interface DriveView {

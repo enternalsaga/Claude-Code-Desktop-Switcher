@@ -11,9 +11,9 @@ namespace Switcher.Core;
 public sealed record SyncStateEntry(string LastBundleId, string LocalChatId, string Harness, string ProfileId, double? LocalActivityAtSync);
 
 /// <summary>The chat a pushed bundle was made from.</summary>
-public sealed record SyncPushChat(string ChatId, string Title, double? Activity, string ProfileId);
+public sealed record SyncPushChat(string ChatId, string Title, double? Activity, string ProfileId, string? ParentId = null);
 
-public sealed record SyncCatalogItem(SyncRow Row, string Title, string MachineName);
+public sealed record SyncCatalogItem(SyncRow Row, string Title, string MachineName, CwdRef? Cwd);
 
 /// <summary>
 /// The sync folder on Drive (Harness.Sync.Store.ps1): sync.json, encrypted bundles, one index per machine, and this machine's
@@ -192,8 +192,20 @@ public sealed class SyncStore(string root, SyncSettings settings, string switche
                 var title = r.ChatKey;
                 try { title = SyncCrypto.DecryptString(r.TitleEnc, key); }
                 catch (SyncException) { }
-                return new SyncCatalogItem(r, title, names.GetValueOrDefault(r.MachineId, r.MachineId));
+                return new SyncCatalogItem(r, title, names.GetValueOrDefault(r.MachineId, r.MachineId), Folder(r.ProjectEnc, key));
             }).ToList();
+    }
+
+    // null for an older line, and for one that does not decrypt or read
+    private static CwdRef? Folder(string encrypted, byte[] key)
+    {
+        if (encrypted.Length == 0) return null;
+        try
+        {
+            return JsonNode.Parse(SyncCrypto.DecryptString(encrypted, key)) is JsonObject cwd
+                ? new CwdRef(cwd["absolute"]?.ToString(), cwd["root"]?.ToString(), cwd["relative"]?.ToString()) : null;
+        }
+        catch (Exception ex) when (ex is SyncException or JsonException or ArgumentException) { return null; }
     }
 
     /// <summary>The bundle file of a row; throws bundle-path-invalid for a path that is not one under bundles.</summary>
@@ -277,6 +289,16 @@ public sealed class SyncStore(string root, SyncSettings settings, string switche
             ["lastActivityAt"] = source["lastActivityAt"]?.DeepClone() ?? (activity is { } at ? Number(at) : null), ["path"] = relative,
             ["size"] = new FileInfo(destination).Length, ["sha256"] = files.Sha256(destination), ["machineId"] = machine.Id, ["pushedAt"] = Now(),
         });
+        // what the Drive page groups and nests by; added only when there is something, so an older reader sees extra fields at most
+        var parent = !string.IsNullOrEmpty(chat.ParentId) ? chat.ParentId : source["parentChatId"]?.ToString();
+        if (!string.IsNullOrEmpty(parent))
+        {
+            // a chat pulled as a new one has another id here than on Drive
+            var parentKey = state.FirstOrDefault(s => Same.Equals(s.Value.LocalChatId, parent) && Same.Equals(s.Value.Harness, harness)).Key ?? $"{harness}:{parent}";
+            if (SyncRow.IsChatKey(parentKey)) row.Json["parentChatKey"] = parentKey;
+        }
+        if (source["cwd"] is JsonObject cwd && !string.IsNullOrEmpty(cwd["absolute"]?.ToString()))
+            row.Json["projectEnc"] = SyncCrypto.EncryptString(cwd.ToJsonString(Compact), key);
         var rows = IndexRows(machine.Id).Append(row).ToList();
         files.WriteText(IndexPath(machine.Id), IndexText(rows));
         WriteMachineFile(machine, rows);
