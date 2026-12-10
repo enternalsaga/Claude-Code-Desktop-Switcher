@@ -56,6 +56,52 @@ try {
     $drop = 'gitAnchors', 'folderPlace', 'shellFolders', 'writtenBranches', 'workedBranches', 'sessionPermissionUpdates', 'alwaysAllowedReasons'
     $rebuilt = [ordered]@{ template = $template; dropped = (New-ChatMergedRecord -Json $template -ChatId 'local_new' -SessionId $new -Title "$d <t>" -Cwd "D:\$d 'x'" -CreatedAt 77 -LastActivityAt 1234 -DropKeys $drop)
         same = (New-ChatMergedRecord -Json $template -ChatId 'local_new' -SessionId $new -Title 't' -Cwd 'C:\old' -LastActivityAt 1234) }
+
+    # ---- the archive step (Invoke-ChatArchive) and "merge into the newer" (Get-ChatMergePlan) ----
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    foreach ($f in 'Harness.SafeWrite', 'Harness.Core', 'Harness.Sqlite', 'Harness.Claude', 'Harness.Codex.Chats', 'Harness.Sync.Crypto', 'Harness.Sync.Config', 'Harness.Sync.Store', 'Storage.Scan', 'Storage.Inventory', 'Storage.Inventory.Antigravity',
+        'Storage.DriveArchive', 'Storage.Guard', 'Storage.Archive', 'Storage.Harness', 'Harness.ChatOps', 'Ui.ChatTree') { . (Join-Path $RepoRoot "src\$f.ps1") }
+    . (Import-TestFunctions -Files $files[0] -Names @('Get-FirstValue', 'Read-ChatJson'))
+    $script:SwitcherHome = Join-Path $tmp 'switcher'
+    $proj = Join-Path $tmp 'claude\projects'
+    $s1 = Join-Path $tmp 'p1\claude-code-sessions'; $s2 = Join-Path $tmp 'p2\claude-code-sessions'
+    $chats = @(
+        [ordered]@{ profile = 'p1'; name = 'old'; activity = 1000; parent = $null }, [ordered]@{ profile = 'p1'; name = 'new'; activity = 2000; parent = $null },
+        [ordered]@{ profile = 'p1'; name = 'kid'; activity = 1500; parent = 'old' }, [ordered]@{ profile = 'p1'; name = 'shared'; activity = 1200; parent = $null },
+        [ordered]@{ profile = 'p2'; name = 'shared'; activity = 1200; parent = $null })
+    $clis = @{ old = 'aaaaaaaa-0000-4000-8000-000000000001'; new = 'aaaaaaaa-0000-4000-8000-000000000002'; kid = 'aaaaaaaa-0000-4000-8000-000000000003'; shared = 'aaaaaaaa-0000-4000-8000-000000000004' }
+    foreach ($c in $chats) {
+        $root = $(if ($c.profile -eq 'p1') { $s1 } else { $s2 }); $cli = $clis[$c.name]
+        $link = $(if ($c.parent) { ',"spawnedFrom":{"sessionId":"local_' + $c.parent + '"}' } else { '' })
+        foreach ($pair in @(@((Join-Path $root "acct\org\local_$($c.name).json"), ('{"sessionId":"local_' + $c.name + '","cliSessionId":"' + $cli + '","title":"' + $c.name + '","cwd":"C:\\w","lastActivityAt":' + $c.activity + $link + '}')),
+                @((Join-Path $proj "w\$cli.jsonl"), ('{"type":"user","sessionId":"' + $cli + '"}' + "`n")))) {
+            New-Item -ItemType Directory -Path (Split-Path $pair[0]) -Force | Out-Null
+            [IO.File]::WriteAllText($pair[0], $pair[1], $utf8)
+        }
+    }
+    $roots = @{ ClaudeProjects = $proj; CodexHomes = @(); AgyDirs = @(); ClaudeProfiles = @(
+        @{ Id = 'p1'; Name = 'p1'; SessionRoot = $s1; DataDir = (Join-Path $tmp 'p1'); IsDefault = $true },
+        @{ Id = 'p2'; Name = 'p2'; SessionRoot = $s2; DataDir = (Join-Path $tmp 'p2'); IsDefault = $false }) }
+    $ids = @('local_old', 'local_shared', 'local_missing')
+    $request = @{ Roots = $roots; Profile = @{ Id = 'p1'; Name = 'p1'; SessionRoot = $s1 }; ChatIds = $ids; Target = @{ Kind = 'local'; Path = (Join-Path $tmp 'archive'); PathMap = @{} }; MachineId = 'm'; Running = @{} }
+    $archived = @(Invoke-ChatArchive -Request $request -LockProbe { param($p) $false })
+    $archive = [ordered]@{ chats = $chats; clis = [ordered]@{ old = $clis.old; new = $clis.new; kid = $clis.kid; shared = $clis.shared }; ids = $ids
+        rows = @(foreach ($r in $archived) { [ordered]@{ id = $r.ChatId; ok = [bool]$r.Ok } })
+        records = @(Get-ChildItem -LiteralPath $s1 -Recurse -Filter '*.json' | ForEach-Object { $_.BaseName } | Sort-Object)
+        transcripts = @(Get-ChildItem -LiteralPath $proj -Recurse -Filter '*.jsonl' | ForEach-Object { $_.BaseName } | Sort-Object) }
+
+    $cases = @(
+        @{ chosen = @('old', 'new'); chats = @(@('old', '', 1000), @('new', '', 2000), @('kid', 'old', 1500), @('other', 'new', 1)) },
+        @{ chosen = @('a', 'k'); chats = @(@('top', '', 5), @('a', 'top', 10), @('b', 'a', 11), @('k', 'b', 20)) },
+        @{ chosen = @('a', 'b', 'k'); chats = @(@('a', '', 10), @('b', 'a', 11), @('k', 'b', 20), @('c', 'b', 1)) },
+        @{ chosen = @('x', 'y'); chats = @(@('x', 'y', 30), @('y', '', 20), @('z', 'y', 1)) })
+    $newer = @(foreach ($case in $cases) {
+        $rows = @(foreach ($c in $case.chats) { [pscustomobject]@{ Title = $c[0]; Chat = [pscustomobject]@{ ChatId = $c[0]; Title = $c[0]; SpawnedFrom = $c[1]; Parent = $null; Activity = $c[2]; Updated = [datetime]'2026-01-01' } } })
+        $plan = Get-ChatMergePlan -Rows $rows -ChatIds $case.chosen
+        [ordered]@{ chats = @(foreach ($c in $case.chats) { [ordered]@{ name = $c[0]; parent = $c[1]; activity = $c[2] } }); chosen = $case.chosen
+            keep = [string]$plan.Keep.Chat.ChatId; older = @($plan.Older | ForEach-Object { [string]$_.Chat.ChatId })
+            moves = @($plan.Moves | Sort-Object { $_.ChatId } | ForEach-Object { [ordered]@{ id = [string]$_.ChatId; parent = [string]$_.ParentId } }) }
+    })
 } finally { Remove-TestTempDir $tmp }
 
-return [ordered]@{ record = $record; copies = $copies; parents = $parents; join = [ordered]@{ session = $new; inputs = $inputs; lines = $joined; problems = $problems }; merged = $merged; rebuilt = $rebuilt }
+return [ordered]@{ record = $record; copies = $copies; parents = $parents; join = [ordered]@{ session = $new; inputs = $inputs; lines = $joined; problems = $problems }; merged = $merged; rebuilt = $rebuilt; archive = $archive; newer = $newer }

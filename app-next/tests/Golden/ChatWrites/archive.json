@@ -1,0 +1,68 @@
+{
+    "chats":  [
+                  {
+                      "profile":  "p1",
+                      "name":  "old",
+                      "activity":  1000,
+                      "parent":  null
+                  },
+                  {
+                      "profile":  "p1",
+                      "name":  "new",
+                      "activity":  2000,
+                      "parent":  null
+                  },
+                  {
+                      "profile":  "p1",
+                      "name":  "kid",
+                      "activity":  1500,
+                      "parent":  "old"
+                  },
+                  {
+                      "profile":  "p1",
+                      "name":  "shared",
+                      "activity":  1200,
+                      "parent":  null
+                  },
+                  {
+                      "profile":  "p2",
+                      "name":  "shared",
+                      "activity":  1200,
+                      "parent":  null
+                  }
+              ],
+    "clis":  {
+                 "old":  "aaaaaaaa-0000-4000-8000-000000000001",
+                 "new":  "aaaaaaaa-0000-4000-8000-000000000002",
+                 "kid":  "aaaaaaaa-0000-4000-8000-000000000003",
+                 "shared":  "aaaaaaaa-0000-4000-8000-000000000004"
+             },
+    "ids":  [
+                "local_old",
+                "local_shared",
+                "local_missing"
+            ],
+    "rows":  [
+                 {
+                     "id":  "local_old",
+                     "ok":  true
+                 },
+                 {
+                     "id":  "local_shared",
+                     "ok":  true
+                 },
+                 {
+                     "id":  "local_missing",
+                     "ok":  false
+                 }
+             ],
+    "records":  [
+                    "local_kid",
+                    "local_new"
+                ],
+    "transcripts":  [
+                        "aaaaaaaa-0000-4000-8000-000000000002",
+                        "aaaaaaaa-0000-4000-8000-000000000003",
+                        "aaaaaaaa-0000-4000-8000-000000000004"
+                    ]
+}

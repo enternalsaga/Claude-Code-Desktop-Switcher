@@ -1,9 +1,11 @@
 namespace Switcher.Core;
 
 /// <summary>
-/// One staged drag. Kind is move, reparent or merge. A move copies the chats (from <paramref name="ProfileId"/>, or from where
+/// One staged drag. Kind is move, reparent, merge or archive. A move copies the chats (from <paramref name="ProfileId"/>, or from where
 /// they are newest) into <paramref name="TargetProfileId"/>, under <paramref name="TargetParentId"/> when given. A reparent sets
-/// <paramref name="ParentId"/> (null or "" = top level). A merge joins the chats of <paramref name="ProfileId"/>, oldest first.
+/// <paramref name="ParentId"/> (null or "" = top level). A merge joins the chats of <paramref name="ProfileId"/>, oldest first;
+/// with Mode "newer" it keeps the newest and archives the others (Title and ParentId are not used). An archive step archives
+/// the chats of <paramref name="ProfileId"/>.
 /// </summary>
 public sealed record ChatStep(string StepId, string Kind, IReadOnlyList<string> ChatIds, string? ProfileId = null,
     string? TargetProfileId = null, string? TargetParentId = null, string? ParentId = null, string? Mode = null, string? Title = null);
@@ -56,6 +58,7 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
                 "move" => PlanMove(step, world),
                 "reparent" => PlanReparent(step, world),
                 "merge" => PlanMerge(step, world, newId),
+                "archive" => PlanArchive(step, world),
                 _ => step.ChatIds.Select(id => new BatchRow(step.StepId, step.Kind, id, "", Skipped, "unknown-step")).ToList(),
             });
         }
@@ -123,6 +126,8 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
             if (row.Status != WouldDo) return row;
             if (!fresh.TryGetValue(Key(row), out var current)) return row with { Status = Skipped, Reason = "row-gone" };
             if (current.Status != WouldDo) return current;
+            // another chat would be kept than the one the user saw
+            if (approved.Steps.Any(s => s.StepId == row.StepId && s.Mode == Newer) && !Same.Equals(current.Result, row.Result)) return row with { Status = Skipped, Reason = "not-in-plan" };
             return Same.Equals(current.ProfileId, row.ProfileId) ? current : row with { Status = Skipped, Reason = "not-in-plan" };
         }).ToList();
     }
@@ -154,9 +159,13 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
                 {
                     "move" => RunMove(step, mine, profile, all),
                     "reparent" => RunReparent(step, mine, profile),
+                    "archive" => RunArchive(mine, profile, all, ct),
+                    "merge" when step.Mode == Newer => RunNewer(step, mine, profile, all, ct),
                     _ => RunMerge(step, mine, profile, all, ct),
                 };
                 rows = Replace(rows, mine, r => result.FirstOrDefault(x => x.Kind == r.Kind && Same.Equals(x.ChatId, r.ChatId)) ?? r with { Status = Done });
+                // a chat that could not be archived stops the batch, as a failed step does
+                if ((step.Kind == "archive" || step.Mode == Newer) && result.Any(x => x.Status == Failed && x.Kind != "reattach")) broken = true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

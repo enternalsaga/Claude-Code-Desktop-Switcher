@@ -73,7 +73,7 @@ public sealed partial class ChatPipeline
             var source = Source(world, step, target, id);
             if (source is null) return row with { Reason = there.ContainsKey(id) ? "already-listed" : "row-gone" };
             var (chat, _) = source.Value;
-            if (chat.Consumed) return row with { Status = Superseded, Reason = "merged" };
+            if (chat.Consumed) return row with { Status = Superseded, Reason = chat.Why };
 
             there.TryGetValue(id, out var present);
             var what = present is null ? "copied"

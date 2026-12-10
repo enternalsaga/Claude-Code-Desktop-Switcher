@@ -80,7 +80,7 @@ public sealed partial class ChatPipeline
             var row = new BatchRow(step.StepId, step.Kind, id, profile?.Id ?? "", Skipped);
             if (chats is null) return row with { Reason = "no-profile" };
             if (!chats.TryGetValue(id, out var chat)) return row with { Reason = "row-gone" };
-            if (chat.Consumed) return row with { Status = Superseded, Reason = "merged" };
+            if (chat.Consumed) return row with { Status = Superseded, Reason = chat.Why };
             if (world.Above(chats, id).Any(chosen.Contains)) return row with { Reason = "moves-with-parent" };
             if (parent.Length > 0)
             {

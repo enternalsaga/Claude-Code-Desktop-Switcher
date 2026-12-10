@@ -1,0 +1,163 @@
+[
+    {
+        "chats":  [
+                      {
+                          "name":  "old",
+                          "parent":  "",
+                          "activity":  1000
+                      },
+                      {
+                          "name":  "new",
+                          "parent":  "",
+                          "activity":  2000
+                      },
+                      {
+                          "name":  "kid",
+                          "parent":  "old",
+                          "activity":  1500
+                      },
+                      {
+                          "name":  "other",
+                          "parent":  "new",
+                          "activity":  1
+                      }
+                  ],
+        "chosen":  [
+                       "old",
+                       "new"
+                   ],
+        "keep":  "new",
+        "older":  [
+                      "old"
+                  ],
+        "moves":  [
+                      {
+                          "id":  "kid",
+                          "parent":  "new"
+                      }
+                  ]
+    },
+    {
+        "chats":  [
+                      {
+                          "name":  "top",
+                          "parent":  "",
+                          "activity":  5
+                      },
+                      {
+                          "name":  "a",
+                          "parent":  "top",
+                          "activity":  10
+                      },
+                      {
+                          "name":  "b",
+                          "parent":  "a",
+                          "activity":  11
+                      },
+                      {
+                          "name":  "k",
+                          "parent":  "b",
+                          "activity":  20
+                      }
+                  ],
+        "chosen":  [
+                       "a",
+                       "k"
+                   ],
+        "keep":  "k",
+        "older":  [
+                      "a"
+                  ],
+        "moves":  [
+                      {
+                          "id":  "b",
+                          "parent":  "k"
+                      },
+                      {
+                          "id":  "k",
+                          "parent":  "top"
+                      }
+                  ]
+    },
+    {
+        "chats":  [
+                      {
+                          "name":  "a",
+                          "parent":  "",
+                          "activity":  10
+                      },
+                      {
+                          "name":  "b",
+                          "parent":  "a",
+                          "activity":  11
+                      },
+                      {
+                          "name":  "k",
+                          "parent":  "b",
+                          "activity":  20
+                      },
+                      {
+                          "name":  "c",
+                          "parent":  "b",
+                          "activity":  1
+                      }
+                  ],
+        "chosen":  [
+                       "a",
+                       "b",
+                       "k"
+                   ],
+        "keep":  "k",
+        "older":  [
+                      "b",
+                      "a"
+                  ],
+        "moves":  [
+                      {
+                          "id":  "c",
+                          "parent":  "k"
+                      },
+                      {
+                          "id":  "k",
+                          "parent":  ""
+                      }
+                  ]
+    },
+    {
+        "chats":  [
+                      {
+                          "name":  "x",
+                          "parent":  "y",
+                          "activity":  30
+                      },
+                      {
+                          "name":  "y",
+                          "parent":  "",
+                          "activity":  20
+                      },
+                      {
+                          "name":  "z",
+                          "parent":  "y",
+                          "activity":  1
+                      }
+                  ],
+        "chosen":  [
+                       "x",
+                       "y"
+                   ],
+        "keep":  "x",
+        "older":  [
+                      "y"
+                  ],
+        "moves":  [
+                      {
+                          "id":  "x",
+                          "parent":  ""
+                      },
+                      {
+                          "id":  "z",
+                          "parent":  "x"
+                      }
+                  ]
+    }
+]

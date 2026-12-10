@@ -37,6 +37,8 @@ public sealed partial class ChatPipeline
         public string Cli { get; set; } = "";
         public IReadOnlyList<string> PreviousTitles { get; set; } = [];
         public bool Consumed { get; set; }
+        public string Why { get; set; } = "merged";
+        public DateTime Updated { get; init; }
 
         public SimChat Copy() => (SimChat)MemberwiseClone();
     }
@@ -59,7 +61,7 @@ public sealed partial class ChatPipeline
                 var head = ChatHead.Read(s.File);
                 chats[s.Id] = new SimChat
                 {
-                    Id = s.Id, Title = s.Title, Activity = s.Activity,
+                    Id = s.Id, Title = s.Title, Activity = s.Activity, Updated = s.UpdatedUtc,
                     Parent = !string.IsNullOrEmpty(s.SpawnedFrom) ? s.SpawnedFrom : s.Parent ?? "",
                     Cli = head?.FirstValue("cliSessionId") ?? "", PreviousTitles = head?.PreviousTitles ?? [],
                 };

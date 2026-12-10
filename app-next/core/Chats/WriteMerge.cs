@@ -15,6 +15,7 @@ public sealed partial class ChatPipeline
         List<BatchRow> All(string reason) => ids.Select(id => Row(id, Skipped, reason)).ToList();
 
         if (profile is null) return All("no-profile");
+        if (step.Mode == Newer) return PlanNewer(step, world);
         if (step.Mode is { Length: > 0 } mode && mode != "append") return All("summary-unavailable");
         if (ids.Count < 2) return All("need-two-chats");
         if (string.IsNullOrEmpty(archiveFolder)) return All("needs-archive-target");
@@ -23,7 +24,7 @@ public sealed partial class ChatPipeline
         var working = WorkingSessions.Find(profile.SessionRoot).Select(w => w.Id).ToHashSet(Same);
         var problems = ids.Select(id =>
             !chats.TryGetValue(id, out var chat) ? Row(id, Skipped, "row-gone")
-            : chat.Consumed ? Row(id, Superseded, "merged")
+            : chat.Consumed ? Row(id, Superseded, chat.Why)
             : !chat.Cli.StartsWith(Planned, StringComparison.Ordinal) && Transcript(chat.Cli) is null ? Row(id, Skipped, "no-transcript")
             : working.Contains(id) ? Row(id, Skipped, "working")
             : Row(id, WouldDo)).ToList();
