@@ -1,0 +1,210 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Switcher.Core;
+
+namespace Switcher;
+
+/// <summary>
+/// The tray icon of the window: its menu, close-to-tray and Exit. Everything here only reads; Launch goes through the bridge
+/// dispatcher, so the write gate decides it exactly as it does for the page. Asking Windows for the open accounts, finding
+/// Claude and reading its icon happen off the UI thread: the menu is filled from what the last pass found.
+/// </summary>
+public sealed class TrayHost : IDisposable
+{
+    private readonly Form form;
+    private readonly Func<Dispatcher?> calls;
+    private readonly NotifyIcon notify;
+    private readonly SettingsStore settings;
+    private readonly ProfileIcons? icons;
+    private readonly Dictionary<string, Image?> images = new(); // only the one running pass touches it
+    private readonly int uiThread = Environment.CurrentManagedThreadId;
+    private volatile Menu menu = new([], false, false, new Dictionary<string, Image?>());
+    private int reading;
+    private long readAt;
+    private bool logged;
+    private bool exiting;
+    private bool hinted;
+
+    private TrayHost(Form form, Func<Dispatcher?> calls)
+    {
+        this.form = form;
+        this.calls = calls;
+        var folders = InstallFolders.Current();
+        var root = Path.Combine(folders.LocalAppData, "ClaudeProfiles");
+        settings = new SettingsStore(Path.Combine(root, "settings.json"));
+        var detection = new InstallDetection(new WindowsClaudeSystem(), folders);
+        icons = new ProfileIcons(Path.Combine(root, ".switcher", "icons"), () => detection.Resolve(settings, allowCache: true)?.Exe ?? "", Colour);
+
+        // the stock icon until Claude's own is read: that would delay the window
+        notify = new NotifyIcon { Icon = SystemIcons.Application, Text = "Session Manager", ContextMenuStrip = new ContextMenuStrip(), Visible = true };
+        notify.ContextMenuStrip.Opening += (_, e) =>
+        {
+            Fill();
+            e.Cancel = false; // an empty strip starts out cancelled
+        };
+        notify.ContextMenuStrip.Closed += (_, _) => Refresh();
+        // both come before Opening, so the menu is usually current by the time it shows
+        notify.MouseMove += (_, _) => Refresh();
+        notify.MouseDown += (_, _) => Refresh();
+        notify.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Show(); };
+        form.Shown += (_, _) => Refresh(withAppIcon: true);
+        form.FormClosing += OnClosing;
+        form.Disposed += (_, _) => Dispose();
+    }
+
+    public static TrayHost Attach(Form form, Func<Dispatcher?> calls) => new(form, calls);
+
+    /// <summary>Brings the window back from the tray or the taskbar.</summary>
+    public static void Show(Form form)
+    {
+        form.Show();
+        if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal;
+        SetForegroundWindow(form.Handle);
+        form.Activate();
+    }
+
+    private void Show() => Show(form);
+
+    public void Dispose()
+    {
+        notify.Visible = false;
+        notify.Dispose();
+    }
+
+    private void OnClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (exiting || e.CloseReason != CloseReason.UserClosing || !Switched("KeepInTray", whenMissing: true)) return;
+        e.Cancel = true;
+        form.Hide();
+        // once a run: remembering it in the settings would be a write
+        if (hinted || Switched("TrayHintShown", whenMissing: false)) return;
+        hinted = true;
+        notify.ShowBalloonTip(4000, "Still here", "Session Manager is in the notification area. Right-click it to switch accounts or exit.", ToolTipIcon.Info);
+    }
+
+    private bool Switched(string name, bool whenMissing) =>
+        settings.Get(name) is JsonValue v && v.TryGetValue<bool>(out var on) ? on : whenMissing;
+
+    private sealed record Menu(IReadOnlyList<ProfileListItem> Profiles, bool StartWithWindows, bool SignInRouting,
+        IReadOnlyDictionary<string, Image?> Pictures);
+
+    private void Fill()
+    {
+        var now = menu;
+        TrayMenu.Fill(notify.ContextMenuStrip!.Items, TrayMenu.Items(now.Profiles, now.StartWithWindows, now.SignInRouting),
+            p => now.Pictures.GetValueOrDefault(p.Id), Run);
+    }
+
+    // one pass at a time, and a moving mouse asks many times a second
+    private void Refresh(bool withAppIcon = false)
+    {
+        if (!withAppIcon && Environment.TickCount64 - Interlocked.Read(ref readAt) < 2000) return;
+        if (Interlocked.CompareExchange(ref reading, 1, 0) != 0) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                Debug.Assert(Environment.CurrentManagedThreadId != uiThread, "the tray read runs off the UI thread");
+                if (withAppIcon) SetIcon(AppIcon());
+                Read();
+            }
+            catch (Exception ex) { Console.WriteLine($"host: tray: no profiles: {ex.Message}"); }
+            finally
+            {
+                Interlocked.Exchange(ref readAt, Environment.TickCount64);
+                Interlocked.Exchange(ref reading, 0);
+            }
+        });
+    }
+
+    private void Read()
+    {
+        var list = ProfilesList.Local();
+        var state = SettingsView.Switches(settings);
+        // the first time, the names go up before Windows is asked which are open
+        if (menu.Profiles.Count == 0) menu = new(list.Get(skipStatus: true), state.StartWithWindows, state.SignInRouting, menu.Pictures);
+        var profiles = list.Get();
+        var pictures = profiles.ToDictionary(p => p.Id, Picture);
+        menu = new(profiles, state.StartWithWindows, state.SignInRouting, pictures);
+        if (logged) return;
+        logged = true;
+        Console.WriteLine($"host: tray menu read on thread {Environment.CurrentManagedThreadId} (UI thread {uiThread})");
+    }
+
+    private void SetIcon(Icon icon)
+    {
+        try
+        {
+            form.BeginInvoke(() =>
+            {
+                form.Icon = icon;
+                notify.Icon = icon;
+            });
+        }
+        catch (InvalidOperationException) { } // the window closed meanwhile
+    }
+
+    private async void Run(TrayItem item)
+    {
+        if (item.Command == TrayCommand.Open) Show();
+        else if (item.Command == TrayCommand.Exit)
+        {
+            exiting = true;
+            form.Close();
+        }
+        else if (item.Command == TrayCommand.Launch) await Launch(item.Profile!);
+    }
+
+    private async Task Launch(ProfileListItem profile)
+    {
+        if (calls() is not { } dispatcher) return;
+        var reply = await dispatcher.DispatchAsync(JsonSerializer.Serialize(new { id = 0, method = "profile.launch", @params = new { profileId = profile.Id } }));
+        if (Failure(reply) is { } message) notify.ShowBalloonTip(5000, profile.Name, message, ToolTipIcon.Warning);
+    }
+
+    /// <summary>The message of a refused or failed answer of the dispatcher, or null.</summary>
+    public static string? Failure(string? reply)
+    {
+        if (reply is null) return null;
+        var node = JsonNode.Parse(reply)!;
+        return node["ok"]!.GetValue<bool>() ? null : node["error"]!["message"]!.GetValue<string>();
+    }
+
+    // an assigned colour only: assigning one writes the settings
+    private Color Colour(string id) =>
+        settings.Get("Colors") is JsonObject assigned && assigned.Any(p => p.Key.Equals(id, StringComparison.OrdinalIgnoreCase))
+            ? TaskbarIdentity.BadgeColor(settings, id, [])
+            : Color.Gray;
+
+    private Image? Picture(ProfileListItem profile)
+    {
+        var key = $"{profile.Id}|{profile.Name}";
+        if (images.TryGetValue(key, out var known)) return known;
+        try
+        {
+            using var icon = Icon.FromHandle(icons!.Handle(profile));
+            using var large = icon.ToBitmap();
+            return images[key] = new Bitmap(large, SystemInformation.SmallIconSize);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            return images[key] = null;
+        }
+    }
+
+    // Claude's icon with no badge; the stock one while Claude is not installed
+    private Icon AppIcon()
+    {
+        try { return Icon.FromHandle(icons!.Handle(new ProfileListItem("session-manager", "", "", true, null, null))); }
+        catch (Exception ex) when (ex is IOException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            Console.WriteLine($"host: tray: no Claude icon: {ex.Message}");
+            return SystemIcons.Application;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
+}

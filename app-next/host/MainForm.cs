@@ -12,6 +12,7 @@ public sealed class MainForm : Form
     private readonly SplashCard splash = new() { Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
     private readonly HostOptions options;
     private readonly Stopwatch started;
+    private Dispatcher? calls;
 
     public MainForm(HostOptions options, Stopwatch started)
     {
@@ -31,6 +32,7 @@ public sealed class MainForm : Form
         Controls.Add(web);
         ActiveControl = web; // otherwise the form tabs into the page on show, which rings its first button
         ResumeLayout(false);
+        TrayHost.Attach(this, () => calls);
         Load += (_, _) => FitToScreen();
         Shown += async (_, _) =>
         {
@@ -76,6 +78,7 @@ public sealed class MainForm : Form
             }
 
             var bridge = new Bridge(core, new Uri(url), this);
+            calls = bridge.Calls;
             Registry.Register(bridge.Calls, new HostContext(started, () => Handle));
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
             core.NavigationCompleted += (_, _) =>
@@ -92,7 +95,7 @@ public sealed class MainForm : Form
         {
             Console.WriteLine($"host: start failed: {ex}");
             MessageBox.Show(this, ex.Message, Text);
-            Close();
+            Application.Exit(); // Close() would only hide the window in the tray
         }
     }
 }

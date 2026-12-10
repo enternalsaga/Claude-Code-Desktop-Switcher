@@ -144,6 +144,11 @@ export interface MissingList {
   chats: MissingChat[];
 }
 
+export interface PathRoot {
+  name: string;
+  path: string;
+}
+
 export interface PingResult {
   reply: string;
 }
@@ -218,6 +223,19 @@ export interface QuotaWindow {
   resetsAt: string | null;
 }
 
+export interface SettingsSwitches {
+  keepInTray: boolean;
+  startWithWindows: boolean;
+  signInRouting: boolean;
+}
+
+export interface SettingsView {
+  on: SettingsSwitches;
+  driveKind: string;
+  drive: string | null;
+  folderRoots: PathRoot[];
+}
+
 export interface UiRendered {
   sinceStartMs: number;
 }
@@ -246,6 +264,7 @@ export interface Methods {
   'profiles.list': { params: undefined; result: ProfileSummary[] };
   'profiles.updates': { params: undefined; result: ProfilesUpdates };
   'quota.all': { params: undefined; result: QuotaAllResult };
+  'settings.read': { params: undefined; result: SettingsView };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
 }
 

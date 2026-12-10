@@ -12,7 +12,13 @@ internal static class Program
         var started = Stopwatch.StartNew();
         Win32.SetProcessAppId(AppUserModelId);
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm(HostOptions.Parse(args), started));
+        var options = HostOptions.Parse(args);
+        // a dev run (dev.ps1, any worktree) may run beside others and beside a built copy
+        using var instance = options.DevUrl is null ? SingleInstance.TryStart() : null;
+        if (options.DevUrl is null && instance is null) return;
+        var form = new MainForm(options, started);
+        instance?.Listen(() => { if (form.IsHandleCreated) form.BeginInvoke(() => TrayHost.Show(form)); });
+        Application.Run(form);
     }
 }
 
