@@ -10,7 +10,7 @@ import { profileName, stageMerge, type MergeMode } from '../../pages/chats/actio
 import { update } from '../../pages/chats/store';
 import { profiles } from '../../shell/store';
 
-export const mergeFor = signal<{ profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult } | null>(null);
+export const mergeFor = signal<{ profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult; fromDrop?: boolean } | null>(null);
 
 const modes: [label: string, mode: MergeMode | null][] = [
   ['Into the newer', 'newer'],
@@ -18,7 +18,7 @@ const modes: [label: string, mode: MergeMode | null][] = [
   ['Content · Summary', null],
 ];
 
-function Open({ profileId, mode: first, chats, data }: { profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult }) {
+function Open({ profileId, mode: first, chats, data, fromDrop }: NonNullable<typeof mergeFor.value>) {
   const [mode, setMode] = useState(first);
   const newer = mode === 'newer';
   const oldestFirst = [...chats].sort((a, b) => (a.activity ?? 0) - (b.activity ?? 0));
@@ -54,7 +54,7 @@ function Open({ profileId, mode: first, chats, data }: { profileId: string; mode
       title={`Merge ${chats.length} chats · ${profileName(profileId)}`}
       wide
       onClose={close}
-      summary={`${chats.length} chats · ${newer ? 'Into the newer' : 'Append'}`}
+      summary={`${chats.length} chats · ${newer ? 'Into the newer' : 'Append'}${fromDrop ? ' · from a drop' : ''}`}
       actions={
         <>
           <button type="button" class="ib bd" aria-label="Cancel" title="Cancel" onClick={close}>

@@ -1,10 +1,11 @@
-// The chats page of a profile (scenes sc01-sc05, sc20-sc24, P27, P28).
+// The chats page of a profile (scenes sc01-sc05, sc18-sc26, P27, P28).
 import { useEffect } from 'preact/hooks';
+import { dragHint } from '../../components/treeDrag/treeDrag';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
 import { loadedAt, loading, profiles, selected } from '../../shell/store';
-import { listenForDrops } from './actions/dnd';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
+import { shown } from './actions/staging';
 import { Strip } from './actions/Strip';
 import { ChatList } from './ChatList';
 import { CommandBar } from './CommandBar';
@@ -23,6 +24,9 @@ function status(state: ProfileChats, view: View | undefined) {
   return `${view.total} chats${n ? ` · ${n} ticked${hidden}` : ''}`;
 }
 
+// alone reads the drag, so that the page is not drawn again while the pointer moves
+const StatusText = ({ text }: { text: string }) => <span class="sst">{dragHint.value || text}</span>;
+
 export function ChatsPage() {
   const profile = profiles.value.find((x) => x.key === selected.value) ?? profiles.value[0];
   // a refresh of the shell (F5, the button) reads the chats again too
@@ -30,7 +34,6 @@ export function ChatsPage() {
   useEffect(() => {
     if (profile) void openChats(profile.id);
   }, [profile?.id, at]);
-  useEffect(listenForDrops, []);
 
   if (!profile) {
     return (
@@ -44,7 +47,9 @@ export function ChatsPage() {
       </>
     );
   }
-  const state = stateOf(profile.id);
+  const read = stateOf(profile.id);
+  // the list, the command bar and the dialogs all work on the tree as it is drawn
+  const state = read.data ? { ...read, data: shown(profile.id, read.data) } : read;
   const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked);
   return (
     <>
@@ -54,7 +59,7 @@ export function ChatsPage() {
       <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />
       <CommandBar profile={profile} state={state} />
       <div class="ss" role="status">
-        <span class="sst">{status(state, view)}</span>
+        <StatusText text={status(state, view)} />
       </div>
       <PreviewDialog />
       <ParentDialog />

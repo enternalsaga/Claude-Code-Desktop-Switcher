@@ -1,8 +1,8 @@
 // The tree of the profile's chats: project groups, chats under the chat that started them, a tick per row.
-import type { ChatRow } from '../../bridge';
+import type { ChatRow, ChatsListResult } from '../../bridge';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
-import { startDrag } from './actions/dnd';
+import { dragChat } from './actions/gestures';
 import { copied, markOf, staged } from './actions/staging';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
@@ -10,14 +10,14 @@ import type { Group, View } from './view';
 const cols = '30px minmax(0,1fr) 84px 150px 190px';
 const head = ['', 'Title', 'Last active', 'Drive', 'Move to'];
 
-function ChatLine({ profileId, chat, ticked }: { profileId: string; chat: ChatRow; ticked: Set<string> }) {
+function ChatLine({ profileId, chat, ticked, data }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult }) {
   const on = ticked.has(chat.id);
   const mark = markOf(staged.value, copied.value, profileId, chat.id);
   return (
     <Row
       class={on ? 'tk' : mark.startsWith('✓') ? 'cp' : mark ? 'sg' : undefined}
-      draggable
-      onDragStart={(e) => startDrag(e, profileId, chat.id)}
+      data-chat={chat.id}
+      onMouseDown={(e) => dragChat(e, profileId, chat.id, data)}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
@@ -43,7 +43,7 @@ function ProjectGroup({ profileId, group, state, narrowed }: { profileId: string
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
-      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} />)}
+      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} />)}
     </TreeGroup>
   );
 }

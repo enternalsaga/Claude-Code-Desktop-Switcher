@@ -57,6 +57,18 @@ public sealed class MainForm : Form
         Win32.SetWindowAppId(Handle, Program.AppUserModelId);
     }
 
+    /// <summary>
+    /// Alt or F10 on its own. The page uses Alt while dragging; the window menu would take the keyboard away from it.
+    /// Alt+Space (the key is in LParam) still opens the menu.
+    /// </summary>
+    public static bool IsBareMenuKey(Message m) =>
+        m.Msg == 0x0112 && (m.WParam.ToInt64() & 0xFFF0) == 0xF100 && m.LParam == 0; // WM_SYSCOMMAND, SC_KEYMENU
+
+    protected override void WndProc(ref Message m)
+    {
+        if (!IsBareMenuKey(m)) base.WndProc(ref m);
+    }
+
     private async Task StartAsync()
     {
         try

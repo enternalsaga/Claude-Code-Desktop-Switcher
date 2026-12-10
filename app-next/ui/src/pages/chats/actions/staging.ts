@@ -1,6 +1,7 @@
 // What is staged and not yet written: one set for the whole window. A staged entry becomes a step of the pipeline at Apply.
 import { signal } from '@preact/signals';
-import type { ChatStep } from '../../../bridge';
+import type { ChatsListResult, ChatStep } from '../../../bridge';
+import { arrange } from '../../../components/treeDrag/tree';
 import { harnesses, profiles } from '../../../shell/store';
 
 export interface ChatRef {
@@ -63,7 +64,13 @@ export function stageMove(from: string, to: string, chats: ChatRef[]) {
   set({ ...staged.value, moves: [...kept, ...chats.map((c) => ({ ...c, from, to }))] });
 }
 
+export function unstageParent(profileId: string, ids: string[]) {
+  if (!ids.length) return;
+  set({ ...staged.value, parents: staged.value.parents.filter((p) => p.profileId !== profileId || !ids.includes(p.id)) });
+}
+
 export function stageParent(profileId: string, chats: ChatRef[], parent: ChatRef | null) {
+  if (!chats.length) return;
   const ids = new Set(chats.map((c) => c.id));
   const kept = staged.value.parents.filter((p) => p.profileId !== profileId || !ids.has(p.id));
   const added = chats.map((c) => ({ ...c, profileId, parentId: parent?.id ?? '', parentTitle: parent?.title ?? '' }));
@@ -106,6 +113,12 @@ export function stepsOf(s: Staged): ChatStep[] {
   return [...moves, ...parents, ...merges, ...archives];
 }
 
+/** The tree of a profile as it is drawn: a staged re-parent shows at its new place. */
+export function shown(profileId: string, data: ChatsListResult): ChatsListResult {
+  const moves = new Map(staged.value.parents.filter((p) => p.profileId === profileId).map((p) => [p.id, p.parentId]));
+  return moves.size ? { ...data, chats: arrange(data.chats, moves) } : data;
+}
+
 /** What the Move to column of a profile's list says about a chat; "" when nothing is staged for it. */
 export function markOf(s: Staged, done: Record<string, string>, profileId: string, chatId: string): string {
   const marks: string[] = [];
@@ -113,7 +126,8 @@ export function markOf(s: Staged, done: Record<string, string>, profileId: strin
   if (move) marks.push(`→ ${profileName(move.to)}`);
   const parent = s.parents.find((p) => p.profileId === profileId && p.id === chatId);
   if (parent) marks.push(parent.parentId ? `↳ ${parent.parentTitle}` : '↰ top level');
-  if (s.merges.some((m) => m.profileId === profileId && m.chats.some((c) => c.id === chatId))) marks.push('⊕ merge');
+  const merge = s.merges.find((m) => m.profileId === profileId && m.chats.some((c) => c.id === chatId));
+  if (merge) marks.push(merge.mode === 'newer' ? '⊕ merge into the newer' : '⊕ merge content · append');
   if (s.archives.some((a) => a.profileId === profileId && a.id === chatId)) marks.push('⤓ archive');
   const to = done[`${profileId}|${chatId}`];
   return marks.join(' · ') || (to ? `✓ copied to ${profileName(to)}` : '');
