@@ -176,6 +176,20 @@ public sealed class StorageClearerCodexFilesTests : IDisposable
     }
 
     [Fact]
+    public void TheHistoryCacheIsNotRebuilt()
+    {
+        Seed("paginated");
+        // enough for many pages: a VACUUM would give them back and shrink the file
+        CodexFixture.Execute(HistoryFile, $"insert into thread_items (thread_id, item_json) values ('{A}', hex(zeroblob(500000)))");
+        var size = new FileInfo(HistoryFile).Length;
+
+        Assert.True(Clear().Ok);
+
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
+        Assert.Equal(size, new FileInfo(HistoryFile).Length);
+    }
+
+    [Fact]
     public void ARolloutThatCannotBeSwappedStaysAsItWas()
     {
         Seed("paginated");
