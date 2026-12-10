@@ -25,6 +25,8 @@ export interface ProfileChats {
 const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], search: '' };
 
 export const chats = signal<Record<string, ProfileChats>>({});
+/** List | Transfer, for the window as long as it is open. */
+export const transferView = signal(false);
 
 export const stateOf = (profileId: string) => chats.value[profileId] ?? fresh;
 

@@ -10,7 +10,7 @@ import { profileName, stageMerge, type MergeMode } from '../../pages/chats/actio
 import { update } from '../../pages/chats/store';
 import { profiles } from '../../shell/store';
 
-export const mergeFor = signal<{ profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult; fromDrop?: boolean } | null>(null);
+export const mergeFor = signal<{ profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult; fromDrop?: boolean; onStaged?: () => void } | null>(null);
 
 const modes: [label: string, mode: MergeMode | null][] = [
   ['Into the newer', 'newer'],
@@ -18,7 +18,7 @@ const modes: [label: string, mode: MergeMode | null][] = [
   ['Content · Summary', null],
 ];
 
-function Open({ profileId, mode: first, chats, data, fromDrop }: NonNullable<typeof mergeFor.value>) {
+function Open({ profileId, mode: first, chats, data, fromDrop, onStaged }: NonNullable<typeof mergeFor.value>) {
   const [mode, setMode] = useState(first);
   const newer = mode === 'newer';
   const oldestFirst = [...chats].sort((a, b) => (a.activity ?? 0) - (b.activity ?? 0));
@@ -39,6 +39,7 @@ function Open({ profileId, mode: first, chats, data, fromDrop }: NonNullable<typ
   const stage = () => {
     stageMerge({ profileId, mode, chats: oldestFirst.map((c) => ({ id: c.id, title: c.title })), title: newer ? '' : title.trim() });
     update(profileId, { ticked: new Set() });
+    onStaged?.();
     close();
   };
 

@@ -12,3 +12,14 @@
 .tool .prog .ib{width:22px;height:22px}
 .dlg .srch.wide{width:100%;flex:none}
 .kv .ttl-in{width:100%}
+/* Transfer: only the workspace splits into From and To */
+.tv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);margin:0 14px}
+.tv .lv{margin:0}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0}
+.pnh{display:flex;align-items:center;gap:6px;height:32px;white-space:nowrap;flex:none}
+.pnh .meta{margin-left:auto}
+.k2{font-weight:600;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.gut{display:flex;align-items:center;justify-content:center}
+#to .lr{cursor:default}
+#to .lr.gs{font-style:italic}
+#to .lr.cp{background:#EAF4ED}

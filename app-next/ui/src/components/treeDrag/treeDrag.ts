@@ -45,7 +45,7 @@ export function startDrag(down: MouseEvent, drag: Drag) {
   const show = () => {
     drop = hitDrop(at.x, at.y, alt, drag);
     mark(drop, drag);
-    dragHint.value = hintOf(drop, drag.ids, drag.title, drag.profileName);
+    dragHint.value = hintOf(drop, drag, drag.title, drag.profileName);
     chip!.textContent = chipOf(drop, drag.ids, drag.title);
     chip!.className = `dchip${drop.mode === 'merge' ? ' m' : ''}`;
     chip!.hidden = drop.mode === 'none' || drop.mode === 'no';
@@ -55,10 +55,11 @@ export function startDrag(down: MouseEvent, drag: Drag) {
 
   // near the top or bottom of the list it scrolls under the pointer
   const autoScroll = () => {
-    const list = document.getElementById(drag.list);
+    const list = [drag.list, drag.to?.list]
+      .map((id) => (id ? document.getElementById(id) : null))
+      .find((el) => el && at.x >= el.getBoundingClientRect().left && at.x <= el.getBoundingClientRect().right);
     if (!list) return;
     const box = list.getBoundingClientRect();
-    if (at.x < box.left || at.x > box.right) return;
     // the top zone starts under the sticky header
     const by = at.y > box.top && at.y < box.top + 24 + edge / 2 ? -14 : at.y > box.bottom - edge && at.y < box.bottom + edge ? 14 : 0;
     if (!by) return;

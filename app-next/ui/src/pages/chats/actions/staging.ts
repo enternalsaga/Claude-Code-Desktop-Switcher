@@ -11,6 +11,8 @@ export interface ChatRef {
 export interface Move extends ChatRef {
   from: string;
   to: string;
+  /** The chat of the target it goes under (a drop onto a chat in the Transfer view). */
+  under?: ChatRef;
 }
 export interface Reparent extends ChatRef {
   profileId: string;
@@ -57,11 +59,11 @@ function set(next: Staged) {
 export const discard = () => set(none);
 export const keepOnly = (next: Staged) => (staged.value = next);
 
-export function stageMove(from: string, to: string, chats: ChatRef[]) {
+export function stageMove(from: string, to: string, chats: ChatRef[], under?: ChatRef) {
   if (from === to || !chats.length) return;
   const ids = new Set(chats.map((c) => c.id));
   const kept = staged.value.moves.filter((m) => m.from !== from || !ids.has(m.id));
-  set({ ...staged.value, moves: [...kept, ...chats.map((c) => ({ ...c, from, to }))] });
+  set({ ...staged.value, moves: [...kept, ...chats.map((c) => ({ ...c, from, to, under }))] });
 }
 
 export function unstageParent(profileId: string, ids: string[]) {
@@ -100,10 +102,19 @@ const step = (stepId: string, kind: string, chatIds: string[], rest: Partial<Cha
   stepId, kind, chatIds, profileId: null, targetProfileId: null, targetParentId: null, parentId: null, mode: null, title: null, ...rest,
 });
 
+// a chat that goes under another staged one is copied after it
+function parentsFirst(moves: Move[]): Move[] {
+  const depth = (m: Move, seen = new Set<Move>()): number => {
+    const up = moves.find((x) => x.to === m.to && x.id === m.under?.id);
+    return up && !seen.has(up) ? 1 + depth(up, seen.add(m)) : 0;
+  };
+  return [...moves].sort((a, b) => depth(a) - depth(b));
+}
+
 /** Moves first, then re-parents, merges and archives: the pipeline runs the steps in this order. */
 export function stepsOf(s: Staged): ChatStep[] {
-  const moves = grouped(s.moves, (m) => `${m.from}|${m.to}`).map((g, i) =>
-    step(`move-${i}`, 'move', g.map((m) => m.id), { profileId: g[0].from, targetProfileId: g[0].to }));
+  const moves = grouped(parentsFirst(s.moves), (m) => `${m.from}|${m.to}|${m.under?.id ?? ''}`).map((g, i) =>
+    step(`move-${i}`, 'move', g.map((m) => m.id), { profileId: g[0].from, targetProfileId: g[0].to, targetParentId: g[0].under?.id ?? null }));
   const parents = grouped(s.parents, (p) => `${p.profileId}|${p.parentId}`).map((g, i) =>
     step(`reparent-${i}`, 'reparent', g.map((p) => p.id), { profileId: g[0].profileId, parentId: g[0].parentId }));
   const merges = s.merges.map((m, i) =>
@@ -120,17 +131,19 @@ export function shown(profileId: string, data: ChatsListResult): ChatsListResult
 }
 
 /** What the Move to column of a profile's list says about a chat; "" when nothing is staged for it. */
-export function markOf(s: Staged, done: Record<string, string>, profileId: string, chatId: string): string {
+export function markOf(s: Staged, done: Record<string, string>, profileId: string, chatId: string, short = false): string {
+  // the Transfer view names the target without its harness
+  const nameOf = (id: string) => (short ? profileName(id).split(' · ')[1] : profileName(id));
   const marks: string[] = [];
   const move = s.moves.find((m) => m.from === profileId && m.id === chatId);
-  if (move) marks.push(`→ ${profileName(move.to)}`);
+  if (move) marks.push(`→ ${nameOf(move.to)}${move.under ? ` ↳ ${move.under.title}` : ''}`);
   const parent = s.parents.find((p) => p.profileId === profileId && p.id === chatId);
   if (parent) marks.push(parent.parentId ? `↳ ${parent.parentTitle}` : '↰ top level');
   const merge = s.merges.find((m) => m.profileId === profileId && m.chats.some((c) => c.id === chatId));
   if (merge) marks.push(merge.mode === 'newer' ? '⊕ merge into the newer' : '⊕ merge content · append');
   if (s.archives.some((a) => a.profileId === profileId && a.id === chatId)) marks.push('⤓ archive');
   const to = done[`${profileId}|${chatId}`];
-  return marks.join(' · ') || (to ? `✓ copied to ${profileName(to)}` : '');
+  return marks.join(' · ') || (to ? `✓ ${short ? '' : 'copied to '}${nameOf(to)}` : '');
 }
 
 const plural = (n: number, word: string) => (n ? `${n} ${word}${n > 1 ? 's' : ''}` : '');

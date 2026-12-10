@@ -1,0 +1,117 @@
+// The Transfer view (sc13-sc17): the workspace splits into From (the selected profile) and To (the Move-to target). A drag or
+// Move → stages a copy; the strip above applies it.
+import { signal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
+import { Icon } from '../../../components/Icon';
+import { ListView, Row } from '../../../components/ListView';
+import { MenuButton } from '../../../components/Menu';
+import { TreeGroup, TreeTitle } from '../../../components/Tree';
+import { harnesses, loadedAt, type ShellProfile } from '../../../shell/store';
+import { busy } from '../actions/apply';
+import { copied, markOf, staged, stageMove } from '../actions/staging';
+import { ChatList } from '../ChatList';
+import { targetEntries, targetOf } from '../CommandBar';
+import { openChats, stateOf, toggle, update, type ProfileChats } from '../store';
+import { ProjectFilter } from '../Toolbar';
+import { viewOf, type View } from '../view';
+import { sameProject, toPane, type ToPane } from './toTree';
+
+/** The To pane's own project filter per target, remembered while the app runs. */
+const toProjects = signal<Record<string, string[]>>({});
+
+const label = (p: ShellProfile) => `${harnesses.find((h) => h.id === p.harness)!.label} · ${p.name}`;
+
+// until the user chooses: the projects of the same name as the ones From is narrowed to
+function chosenOf(target: string, from: ProfileChats, to: ToPane) {
+  const own = toProjects.value[target];
+  if (own) return own;
+  const picked = from.data?.projects.filter((p) => from.projects.includes(p.key)) ?? [];
+  return picked.flatMap((p) => sameProject(to.data.projects, p)?.key ?? []);
+}
+
+function ToLine({ profileId, chat }: { profileId: string; chat: ToPane['data']['chats'][number] }) {
+  const s = staged.value;
+  const coming = s.moves.some((m) => m.to === profileId && m.id === chat.id);
+  const done = Object.entries(copied.value).some(([key, to]) => to === profileId && key.endsWith(`|${chat.id}`));
+  const mark = coming ? 'staged' : done ? 'copied' : markOf(s, {}, profileId, chat.id);
+  const onDisk = stateOf(profileId).data!.chats.some((c) => c.id === chat.id);
+  return (
+    <Row
+      class={done && !coming ? 'cp' : mark ? `sg${onDisk ? '' : ' gs'}` : undefined}
+      data-chat={chat.id}
+      cells={[<TreeTitle node={chat}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, <span class="mt" title={mark}>{mark}</span>]}
+    />
+  );
+}
+
+function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: string[] }) {
+  const state = pane && stateOf(pane.profile);
+  const view = pane && viewOf(pane.data, chosen, '', new Set());
+  return (
+    <ListView id="to" label={`To ${name}`} cols="minmax(0,1fr) 78px 76px" head={['Title', 'Last active', 'State']}>
+      {view?.groups.map(({ project, rows }) => (
+        <TreeGroup
+          key={project.key}
+          name={project.name}
+          plain={!project.key}
+          count={project.count}
+          open={!state!.collapsed.has(project.key)}
+          onToggle={() => update(pane!.profile, { collapsed: toggle(state!.collapsed, project.key) })}
+        >
+          {rows.map((chat) => <ToLine key={chat.id} profileId={pane!.profile} chat={chat} />)}
+        </TreeGroup>
+      ))}
+      {!view?.shown && <div class="emp">{!view ? 'Reading chats…' : view.total ? 'No chat matches.' : 'No chats here yet'}</div>}
+    </ListView>
+  );
+}
+
+export function Transfer({ profile, state, view }: { profile: ShellProfile; state: ProfileChats; view?: View }) {
+  const target = targetOf(profile, state.target);
+  const at = loadedAt.value;
+  useEffect(() => {
+    if (target) void openChats(target.id);
+  }, [target?.id, at]);
+
+  if (!target) return <div class="emp">Add another Claude profile to transfer chats to.</div>;
+  const data = stateOf(target.id).data;
+  const pane = data && toPane(target.id, data);
+  const chosen = pane ? chosenOf(target.id, state, pane) : [];
+  const refs = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id)).map((c) => ({ id: c.id, title: c.title }));
+  const move = () => {
+    stageMove(profile.id, target.id, refs);
+    update(profile.id, { ticked: new Set() });
+  };
+
+  return (
+    <div class="tv">
+      <div class="pane">
+        <div class="pnh">
+          <span class="k2">From</span>
+          <span class={`dot${profile.running ? ' run' : ''}`} aria-hidden="true" />
+          <span>{label(profile)}</span>
+          <span class="meta">{view ? `${view.total} chats` : ''}</span>
+        </div>
+        <ChatList profileId={profile.id} name={profile.name} state={state} view={view} to={pane ?? { profile: target.id, data: { ...state.data!, chats: [], projects: [] } }} />
+      </div>
+      <div class="gut">
+        <button type="button" class="btn" disabled={!refs.length || busy()} onClick={move}>
+          <Icon name="arrowRight" />
+          Move{refs.length > 0 && ` ${refs.length}`}
+        </button>
+      </div>
+      <div class="pane">
+        <div class="pnh">
+          <span class="k2">To</span>
+          <MenuButton label={`Target: ${label(target)}`} class="btn" left entries={targetEntries(profile, target)}>
+            {label(target)}
+            <Icon name="chevD" small />
+          </MenuButton>
+          <ProjectFilter all={pane?.data.projects ?? []} chosen={chosen} choose={(projects) => (toProjects.value = { ...toProjects.value, [target.id]: projects })} />
+          <span class="meta">{data ? `${data.chats.length} chats` : ''}</span>
+        </div>
+        <ToList pane={pane} name={label(target)} chosen={chosen} />
+      </div>
+    </div>
+  );
+}

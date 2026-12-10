@@ -3,34 +3,38 @@ import type { ChatRow, ChatsListResult } from '../../bridge';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
+import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
 const cols = '30px minmax(0,1fr) 84px 150px 190px';
 const head = ['', 'Title', 'Last active', 'Drive', 'Move to'];
+// the From pane of the Transfer view
+const fromCols = '30px minmax(0,1fr) 78px 96px';
+const fromHead = ['', 'Title', 'Last active', 'To'];
 
-function ChatLine({ profileId, chat, ticked, data }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult }) {
+function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; to?: ToPane }) {
   const on = ticked.has(chat.id);
-  const mark = markOf(staged.value, copied.value, profileId, chat.id);
+  const mark = markOf(staged.value, copied.value, profileId, chat.id, !!to);
   return (
     <Row
       class={on ? 'tk' : mark.startsWith('✓') ? 'cp' : mark ? 'sg' : undefined}
       data-chat={chat.id}
-      onMouseDown={(e) => dragChat(e, profileId, chat.id, data)}
+      onMouseDown={(e) => dragChat(e, profileId, chat.id, data, to)}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
         <span class="tm">{chat.when}</span>,
         // Drive is filled by the lane that brings sync
-        '',
+        ...(to ? [] : ['']),
         <span class="mt" title={mark}>{mark}</span>,
       ]}
     />
   );
 }
 
-function ProjectGroup({ profileId, group, state, narrowed }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean }) {
+function ProjectGroup({ profileId, group, state, narrowed, to }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean; to?: ToPane }) {
   const { project, rows } = group;
   // a search opens every group, so that no match stays out of sight
   const open = narrowed || !state.collapsed.has(project.key);
@@ -43,16 +47,16 @@ function ProjectGroup({ profileId, group, state, narrowed }: { profileId: string
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
-      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} />)}
+      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} to={to} />)}
     </TreeGroup>
   );
 }
 
-export function ChatList({ profileId, name, state, view }: { profileId: string; name: string; state: ProfileChats; view?: View }) {
+export function ChatList({ profileId, name, state, view, to }: { profileId: string; name: string; state: ProfileChats; view?: View; to?: ToPane }) {
   const empty = !view ? 'Reading chats…' : !view.total ? 'This profile has no chats.' : !view.shown ? 'No chat matches.' : '';
   return (
-    <ListView id="chats" label={`Chats of ${name}`} cols={cols} head={head}>
-      {view?.groups.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim()} />)}
+    <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : cols} head={to ? fromHead : head}>
+      {view?.groups.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim()} to={to} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
   );

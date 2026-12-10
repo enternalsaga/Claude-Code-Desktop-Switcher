@@ -12,7 +12,7 @@ import { update, type ProfileChats } from './store';
 const later = 'Available in a later version';
 
 /** The profile after this one, of the same harness: where Move to points until another is chosen (R1). */
-function targetOf(profile: ShellProfile, chosen: string | undefined): ShellProfile | undefined {
+export function targetOf(profile: ShellProfile, chosen: string | undefined): ShellProfile | undefined {
   const same = profiles.value.filter((p) => p.harness === profile.harness);
   const picked = same.find((p) => p.id === chosen && p.id !== profile.id);
   const next = same[(same.findIndex((p) => p.id === profile.id) + 1) % same.length];
@@ -20,7 +20,7 @@ function targetOf(profile: ShellProfile, chosen: string | undefined): ShellProfi
 }
 
 // grouped by harness, the current one first
-function targetEntries(profile: ShellProfile, target: ShellProfile | undefined): MenuEntry[] {
+export function targetEntries(profile: ShellProfile, target: ShellProfile | undefined): MenuEntry[] {
   const order = [...harnesses].sort((a, b) => Number(b.id === profile.harness) - Number(a.id === profile.harness));
   return order.flatMap((h, i) => {
     const list = profiles.value.filter((p) => p.harness === h.id && p.key !== profile.key);
@@ -60,7 +60,7 @@ function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why
   );
 }
 
-export function CommandBar({ profile, state }: { profile: ShellProfile; state: ProfileChats }) {
+export function CommandBar({ profile, state, transfer }: { profile: ShellProfile; state: ProfileChats; transfer: boolean }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
   const harness = harnesses.find((h) => h.id === profile.harness)!.label;
@@ -103,15 +103,17 @@ export function CommandBar({ profile, state }: { profile: ShellProfile; state: P
   return (
     <div class="bar">
       {n > 0 && <span class="cnt">{n} ticked</span>}
-      <span class="split">
-        <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : 'Tick a chat first'} onClick={move}>
-          <Icon name="arrowRight" />
-          Move {n > 0 && `${n} `}to <b>{target ? `${harness} · ${target.name}` : '…'}</b>
-        </button>
-        <MenuButton label="Choose target" class="btn dd" up left entries={targetEntries(profile, target)}>
-          <Icon name="chevD" />
-        </MenuButton>
-      </span>
+      {!transfer && (
+        <span class="split">
+          <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : 'Tick a chat first'} onClick={move}>
+            <Icon name="arrowRight" />
+            Move {n > 0 && `${n} `}to <b>{target ? `${harness} · ${target.name}` : '…'}</b>
+          </button>
+          <MenuButton label="Choose target" class="btn dd" up left entries={targetEntries(profile, target)}>
+            <Icon name="chevD" />
+          </MenuButton>
+        </span>
+      )}
       <Off label="Push to Drive" text="Push" icon="push" />
       <Off label="Pull from Drive" text="Pull" icon="pull" />
       {n > 0 && claude && (

@@ -4,19 +4,16 @@ import { Icon } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { refresh as refreshShell } from '../../shell/store';
 import { clock } from '../../shell/time';
-import { update, type ProfileChats, type Refresh } from './store';
+import { transferView, update, type ProfileChats, type Refresh } from './store';
 
 const driveLater = 'Drive sync comes in a later version';
 const shows = ['All', 'Needs action', 'Not on Drive', 'On Drive'];
 
 const nameOf = (p: ChatProject | undefined) => p?.name ?? '?';
 
-function ProjectFilter({ profileId, state }: { profileId: string; state: ProfileChats }) {
-  const all = state.data?.projects ?? [];
-  const chosen = state.projects;
+export function ProjectFilter({ all, chosen, choose }: { all: ChatProject[]; chosen: string[]; choose: (projects: string[]) => void }) {
   const names = chosen.map((key) => nameOf(all.find((p) => p.key === key)));
   const label = !chosen.length ? 'All projects' : chosen.length === 1 ? `Project: ${names[0]}` : `Project: ${chosen.length} selected`;
-  const choose = (projects: string[]) => update(profileId, { projects });
   // by last activity, as the tree has them; the chats without a folder come last
   const ordered = [...all.filter((p) => p.key), ...all.filter((p) => !p.key)];
   const entries: MenuEntry[] = [
@@ -76,14 +73,15 @@ function Loaded({ at }: { at?: string | null }) {
   );
 }
 
-export function Toolbar({ profileId, state }: { profileId: string; state: ProfileChats }) {
+export function Toolbar({ profileId, state, claude }: { profileId: string; state: ProfileChats; claude: boolean }) {
+  const transfer = claude && transferView.value;
   return (
     <div class="tool">
       <div class="seg" role="group" aria-label="View">
-        <button type="button" aria-pressed="true">
+        <button type="button" aria-pressed={!transfer} onClick={() => (transferView.value = false)}>
           List
         </button>
-        <button type="button" aria-pressed="false" aria-disabled="true" title="Available in a later version">
+        <button type="button" aria-pressed={transfer} aria-disabled={!claude} title={claude ? undefined : 'Available in a later version'} onClick={() => claude && (transferView.value = true)}>
           Transfer
         </button>
       </div>
@@ -94,7 +92,7 @@ export function Toolbar({ profileId, state }: { profileId: string; state: Profil
           </option>
         ))}
       </select>
-      <ProjectFilter profileId={profileId} state={state} />
+      <ProjectFilter all={state.data?.projects ?? []} chosen={state.projects} choose={(projects) => update(profileId, { projects })} />
       <label class="srch">
         <Icon name="search" />
         <input type="search" placeholder="Search chats" aria-label="Search chats" value={state.search} onInput={(e) => update(profileId, { search: e.currentTarget.value })} />

@@ -2,15 +2,16 @@
 import { useEffect } from 'preact/hooks';
 import { dragHint } from '../../components/treeDrag/treeDrag';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
-import { loadedAt, loading, profiles, selected } from '../../shell/store';
+import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../shell/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
 import { shown } from './actions/staging';
 import { Strip } from './actions/Strip';
 import { ChatList } from './ChatList';
-import { CommandBar } from './CommandBar';
+import { CommandBar, targetOf } from './CommandBar';
 import { ProfileHeader } from '../profile/ProfileHeader';
-import { openChats, stateOf, type ProfileChats } from './store';
+import { openChats, stateOf, transferView, type ProfileChats } from './store';
+import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
 import { viewOf, type View } from './view';
 import './chats.css';
@@ -23,6 +24,11 @@ function status(state: ProfileChats, view: View | undefined) {
   const hidden = view.hiddenTicks ? ` (${view.hiddenTicks} hidden by the filter)` : '';
   return `${view.total} chats${n ? ` · ${n} ticked${hidden}` : ''}`;
 }
+
+const toCount = (profile: ShellProfile, state: ProfileChats) => {
+  const total = stateOf(targetOf(profile, state.target)?.id ?? '').data?.chats.length;
+  return total === undefined ? '' : ` · To ${total} chats`;
+};
 
 // alone reads the drag, so that the page is not drawn again while the pointer moves
 const StatusText = ({ text }: { text: string }) => <span class="sst">{dragHint.value || text}</span>;
@@ -51,15 +57,17 @@ export function ChatsPage() {
   // the list, the command bar and the dialogs all work on the tree as it is drawn
   const state = read.data ? { ...read, data: shown(profile.id, read.data) } : read;
   const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked);
+  const claude = profile.harness === 'claude';
+  const transfer = claude && transferView.value;
   return (
     <>
       <ProfileHeader profile={profile} />
-      <Toolbar profileId={profile.id} state={state} />
+      <Toolbar profileId={profile.id} state={state} claude={claude} />
       <Strip />
-      <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />
-      <CommandBar profile={profile} state={state} />
+      {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />}
+      <CommandBar profile={profile} state={state} transfer={transfer} />
       <div class="ss" role="status">
-        <StatusText text={status(state, view)} />
+        <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}` : status(state, view)} />
       </div>
       <PreviewDialog />
       <ParentDialog />

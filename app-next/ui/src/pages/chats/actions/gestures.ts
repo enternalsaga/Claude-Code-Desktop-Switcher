@@ -1,4 +1,4 @@
-// What a drag in the chats tree stages (UI-14). Every gesture only stages; Apply writes.
+// What a drag in the chats tree or into the To pane stages (UI-14, UI-13). Every gesture only stages; Apply writes.
 import type { ChatsListResult } from '../../../bridge';
 import type { Drop } from '../../../components/treeDrag/drop';
 import { parentOf } from '../../../components/treeDrag/tree';
@@ -9,14 +9,33 @@ import { busy } from './apply';
 import { profileName, stageMove, stageParent, unstageParent } from './staging';
 
 /** Dragging a ticked chat takes all ticked ones. `data` is the tree as it is drawn, with the staged re-parents. */
-export function dragChat(e: MouseEvent, profileId: string, chatId: string, data: ChatsListResult) {
+export function dragChat(e: MouseEvent, profileId: string, chatId: string, data: ChatsListResult, to?: { profile: string; data: ChatsListResult }) {
   if (busy()) return;
   const { ticked, data: read } = stateOf(profileId);
   const ids = ticked.has(chatId) ? data.chats.filter((c) => ticked.has(c.id)).map((c) => c.id) : [chatId];
-  const title = (id: string) => data.chats.find((c) => c.id === id)?.title ?? id;
+  const title = (id: string) => (data.chats.find((c) => c.id === id) ?? to?.data.chats.find((c) => c.id === id))?.title ?? id;
   const refs = (list: string[]) => list.map((id) => ({ id, title: title(id) }));
 
+  // into the To pane: a copy, under the chat it was dropped on; Alt copies and then merges there
+  const copy = (drop: Drop, pane: NonNullable<typeof to>) => {
+    if (drop.mode === 'merge') {
+      const there = new Set(pane.data.chats.map((c) => c.id));
+      const chosen = new Set([...ids, drop.over]);
+      const chats = [...pane.data.chats.filter((c) => chosen.has(c.id)), ...data.chats.filter((c) => ids.includes(c.id) && !there.has(c.id))];
+      const onStaged = () => {
+        stageMove(profileId, pane.profile, refs(ids));
+        update(profileId, { ticked: new Set() });
+      };
+      mergeFor.value = { profileId: pane.profile, mode: 'newer', fromDrop: true, data: pane.data, chats, onStaged };
+      return;
+    }
+    const parent = drop.mode === 'attach' ? drop.over : drop.mode === 'line' ? drop.parent : '';
+    stageMove(profileId, pane.profile, refs(ids), parent ? { id: parent, title: title(parent) } : undefined);
+    update(profileId, { ticked: new Set() });
+  };
+
   const onDrop = (drop: Drop) => {
+    if ('other' in drop && drop.other) return copy(drop, to!);
     if (drop.mode === 'profile') stageMove(profileId, drop.profile, refs(ids));
     else if (drop.mode === 'merge') {
       const chosen = new Set([...ids, drop.over]);
@@ -39,5 +58,6 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
     update(profileId, { ticked: new Set() });
   };
 
-  startDrag(e, { list: 'chats', profile: profileId, ids, rows: data.chats, title, profileName, onDrop });
+  const second = to && { list: 'to', profile: to.profile, rows: to.data.chats };
+  startDrag(e, { list: to ? 'from' : 'chats', profile: profileId, ids, rows: data.chats, to: second, title, profileName, onDrop });
 }
