@@ -92,7 +92,7 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private List<string> Recycle(StorageSession session, IReadOnlyList<string> paths)
+    internal List<string> Recycle(StorageSession session, IReadOnlyList<string> paths)
     {
         if (session.Is.DbUnreadable) throw new StorageException("recycle-refused: the database of this profile could not be read, so what belongs to this session is not known.");
         if (StorageGuard.NotRecyclable(session, machine.Volume) is { Length: > 0 } why) throw new StorageException("recycle-refused: " + why);
