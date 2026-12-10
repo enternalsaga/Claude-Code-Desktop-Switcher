@@ -33,8 +33,11 @@ public static class AntigravityEndpoints
     public static void Register(Dispatcher calls, Func<AgyServices>? services = null)
     {
         var get = services ?? AgyServices.Windows;
-        calls.Handle<AgyProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() => new HarnessProfilesResult(get().Profiles.Get()
-            .Select(p => new HarnessProfile(p.Id, p.Name, false, p.Pid is not null, null)).ToList())));
+        calls.Handle<AgyProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() =>
+        {
+            var apps = get().Profiles.Get().Select(p => new HarnessProfile(p.Id, p.Name, false, p.Pid is not null, null)).ToList();
+            return new HarnessProfilesResult(apps, apps.Count > 0);
+        }));
         calls.Handle<AgyLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
         calls.Handle<AgyChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));

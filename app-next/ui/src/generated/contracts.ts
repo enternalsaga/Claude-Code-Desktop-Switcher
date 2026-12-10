@@ -97,6 +97,10 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface CodexAddAccountRequest {
+  name: string;
+}
+
 export interface CodexChatsListRequest {
   profileId: string;
 }
@@ -116,6 +120,10 @@ export interface CodexMissingFindRequest {
 export interface CodexMissingRepairRequest {
   profileId: string;
   paths: string[];
+}
+
+export interface CodexShortcutsRequest {
+  profileId: string;
 }
 
 export interface DriveChoice {
@@ -162,6 +170,7 @@ export interface HarnessProfile {
 
 export interface HarnessProfilesResult {
   profiles: HarnessProfile[];
+  installed: boolean;
 }
 
 export interface JobCancelRequest {
@@ -588,8 +597,10 @@ export interface Methods {
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codex.addAccount': { params: CodexAddAccountRequest; result: ProfileRunResult };
   'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
   'codex.profiles': { params: undefined; result: HarnessProfilesResult };
+  'codex.shortcuts': { params: CodexShortcutsRequest; result: ProfileRunResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };

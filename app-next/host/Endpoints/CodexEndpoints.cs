@@ -5,6 +5,9 @@ namespace Switcher;
 
 [Bridge("codex.profiles")] public sealed record CodexProfilesRequest : IRequest<HarnessProfilesResult>;
 [Bridge("codex.launch", Write = true)] public sealed record CodexLaunchRequest(string ProfileId) : IRequest<ProfileRunResult>;
+// not a job: the tray calls it too, and only an answered call reaches there
+[Bridge("codex.addAccount", Write = true)] public sealed record CodexAddAccountRequest(string Name) : IRequest<ProfileRunResult>;
+[Bridge("codex.shortcuts", Write = true)] public sealed record CodexShortcutsRequest(string ProfileId) : IRequest<ProfileRunResult>;
 [Bridge("codexChats.list")] public sealed record CodexChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("codexChats.refresh")] public sealed record CodexChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
 [Bridge("codexMissing.find")] public sealed record CodexMissingFindRequest(string ProfileId) : IJobRequest<MissingList>;
@@ -13,11 +16,13 @@ public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<s
 
 /// <summary>A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none (Antigravity).</summary>
 public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota);
-public sealed record HarnessProfilesResult(IReadOnlyList<HarnessProfile> Profiles);
+/// <summary><paramref name="Installed"/> is false where the app itself is not on this computer: the tray then leaves it out.</summary>
+public sealed record HarnessProfilesResult(IReadOnlyList<HarnessProfile> Profiles, bool Installed = true);
 
 /// <summary>What the Codex methods work with. Tests give a temp home and doubles, so no test starts Codex.</summary>
 public sealed record CodexServices(
-    CodexProfiles Profiles, CodexApp App, ProfileGuard Guard, Func<SafeWriter> Writer, Func<CodexProfile, string, bool> Register)
+    CodexProfiles Profiles, CodexApp App, ProfileGuard Guard, Func<SafeWriter> Writer, Func<CodexProfile, string, bool> Register,
+    LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders)
 {
     /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
     public static CodexServices Windows()
@@ -32,13 +37,15 @@ public sealed record CodexServices(
         {
             var codex = app.Find().CodexExe ?? throw new IOException("codex.exe was not found.");
             return CodexThreads.Register(profile, thread,home => CodexAppServer.Start(codex, home));
-        });
+        },
+        LauncherCommand.For(Path.Combine(root, ".switcher"), Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1"))),
+        ProfileShortcuts.UserDirectories());
     }
 }
 
 /// <summary>
-/// The Codex page: its profiles with run state and quota, their chats, launch, and "Why is a chat missing?". Only launch and the
-/// repair write, and both are refused while the old switcher runs.
+/// The Codex page: its profiles with run state and quota, their chats, launch, add account, shortcuts and "Why is a chat missing?".
+/// Whatever writes or launches is refused while the old switcher runs.
 /// </summary>
 public static class CodexEndpoints
 {
@@ -51,6 +58,8 @@ public static class CodexEndpoints
         var get = services ?? CodexServices.Windows;
         calls.Handle<CodexProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() => List(get())));
         calls.Handle<CodexLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
+        calls.Handle<CodexAddAccountRequest, ProfileRunResult>(r => Task.Run(() => AddAccount(get(), r.Name)));
+        calls.Handle<CodexShortcutsRequest, ProfileRunResult>(r => Task.Run(() => Shortcuts(get(), r.ProfileId)));
         calls.Handle<CodexChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<CodexChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
@@ -78,7 +87,31 @@ public static class CodexEndpoints
 
     private static HarnessProfilesResult List(CodexServices s) => new(s.Profiles.Get().Select(p => new HarnessProfile(
         p.Id, p.Name, p.IsDefault, p.Pid is not null,
-        Quotas.Read("codex", new QuotaProfile(p.Id, p.Name, CodexHome: p.CodexHome), DateTime.UtcNow))).ToList());
+        Quotas.Read("codex", new QuotaProfile(p.Id, p.Name, CodexHome: p.CodexHome), DateTime.UtcNow))).ToList(), s.App.Find().Installed);
+
+    // "codex login" is waited for, so this answers only when the sign-in ended
+    private static ProfileRunResult AddAccount(CodexServices s, string name)
+    {
+        try { return new(s.App.AddAccount(name.Trim())); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return new("failed", ex.Message);
+        }
+    }
+
+    private static ProfileRunResult Shortcuts(CodexServices s, string id)
+    {
+        var profile = Profile(s, id);
+        try
+        {
+            foreach (var folder in s.ShortcutFolders) s.App.Shortcut(profile, folder, s.Launcher);
+            return new("done");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            return new("failed", ex.Message);
+        }
+    }
 
     private static ProfileRunResult Launch(CodexServices s, string id)
     {

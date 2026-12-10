@@ -20,7 +20,8 @@ public sealed class HarnessEndpointsTests : IDisposable
         f.Install();
         calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
         CodexEndpoints.Register(calls, () => new CodexServices(
-            f.Profiles, f.App, new ProfileGuard(f.Map), () => new SafeWriter(f.At("switcher")), (_, _) => true));
+            f.Profiles, f.App, new ProfileGuard(f.Map), () => new SafeWriter(f.At("switcher")), (_, _) => true,
+            new LauncherCommand(f.At("ClaudeSwitcher.ps1"), @"C:\Windows", Headless: true), [f.At("desktop"), f.At("start menu")]));
         McpEndpoints.Register(calls, () => new McpServices(
             Run, f.At("server.mjs"), "node", () => f.Profiles.Get(), f.At(@"agy\mcp_config.json"), () => true));
     }
@@ -91,5 +92,44 @@ public sealed class HarnessEndpointsTests : IDisposable
         await Send("codex.launch", new { profileId = "Default" });
         Assert.Single(f.Started);
         Assert.False((await Send("codex.launch", new { profileId = "nobody" })).GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
+    public async Task CodexAddAccountKeepsOnlyASignedInProfile()
+    {
+        oldRunning = true;
+        Assert.False((await Send("codex.addAccount", new { name = "work" })).GetProperty("ok").GetBoolean());
+        Assert.Empty(f.Started);
+
+        oldRunning = false;
+        var cancelled = (await Send("codex.addAccount", new { name = "work" })).GetProperty("result");
+        Assert.Equal("cancelled", cancelled.GetProperty("status").GetString());
+        Assert.DoesNotContain(f.Profiles.Get(), p => p.Id == "work");
+
+        f.SignsIn = true;
+        var added = (await Send("codex.addAccount", new { name = "work" })).GetProperty("result");
+        Assert.Equal("started", added.GetProperty("status").GetString());
+        Assert.Contains(f.Profiles.Get(), p => p.Id == "work");
+
+        var again = (await Send("codex.addAccount", new { name = "work" })).GetProperty("result");
+        Assert.Equal("failed", again.GetProperty("status").GetString());
+        Assert.Contains("already exists", again.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task CodexShortcutsGoToTheGivenFoldersAndTheGateRefusesThem()
+    {
+        f.SignsIn = true;
+        await Send("codex.addAccount", new { name = "work" });
+
+        oldRunning = true;
+        Assert.False((await Send("codex.shortcuts", new { profileId = "work" })).GetProperty("ok").GetBoolean());
+        Assert.False(Directory.Exists(f.At("desktop")));
+
+        oldRunning = false;
+        var done = (await Send("codex.shortcuts", new { profileId = "work" })).GetProperty("result");
+        Assert.Equal("done", done.GetProperty("status").GetString());
+        Assert.True(File.Exists(f.At(@"desktop\Codex - work.lnk")));
+        Assert.True(File.Exists(f.At(@"start menu\Codex - work.lnk")));
     }
 }

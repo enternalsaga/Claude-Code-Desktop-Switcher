@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Switcher;
@@ -9,7 +10,9 @@ namespace Switcher;
 /// <param name="send">A bridge method and its parameters; the reply of the dispatcher, or null before it is there.</param>
 /// <param name="ask">A yes or no question.</param>
 /// <param name="tell">A message; true for a warning.</param>
-public sealed class TrayActions(Func<string, object, Task<string?>> send, Func<string, bool> ask, Action<string, bool> tell)
+/// <param name="askName">The name for a new account, or null when the user cancels.</param>
+public sealed class TrayActions(Func<string, object, Task<string?>> send, Func<string, bool> ask, Action<string, bool> tell,
+    Func<string, string?>? askName = null)
 {
     public const string RoutingQuestion =
         "Send browser sign-ins to the account that asked for them?\n\n" +
@@ -46,6 +49,48 @@ public sealed class TrayActions(Func<string, object, Task<string?>> send, Func<s
         else if (on) tell("Sign-in routing is on. Browser sign-ins now go to the account that asked for them.", false);
         else tell(string.Join("\n", ["Sign-in routing is off. Browser sign-ins go to your original account again.",
             .. result["done"]!.AsArray().Select(d => d!.GetValue<string>())]), false);
+    }
+
+    /// <summary>The installed harnesses and their profiles, or null before the bridge is there. Reads only, so no balloons.</summary>
+    public async Task<IReadOnlyList<TrayHarness>?> ReadHarnessesAsync()
+    {
+        var found = new List<TrayHarness>();
+        foreach (var (id, label) in new[] { ("codex", "Codex"), ("agy", "Antigravity") })
+        {
+            if (await send($"{id}.profiles", new { }) is not { } reply) return null;
+            if (TrayHost.Failure(reply) is not null)
+            {
+                found.Add(new(id, label, null));
+                continue;
+            }
+            var list = JsonNode.Parse(reply)!["result"].Deserialize<HarnessProfilesResult>(JsonSerializerOptions.Web)!;
+            if (list.Installed) found.Add(new(id, label, list.Profiles));
+        }
+        return found;
+    }
+
+    public async Task LaunchHarnessAsync(string harness, HarnessProfile account)
+    {
+        if (await Call($"{harness}.launch", new { profileId = account.Id }) is not { } result) return;
+        if (Text(result, "status") == "failed") tell(Text(result, "reason") ?? $"{account.Name} could not be started.", true);
+    }
+
+    public async Task AddCodexAccountAsync()
+    {
+        if (askName?.Invoke("Name for the new Codex account:") is not { } name || name.Trim().Length == 0) return;
+        tell("Follow the sign-in steps that open next. The account is added when the sign-in ends.", false);
+        if (await Call("codex.addAccount", new { name }) is not { } result) return;
+        var status = Text(result, "status");
+        if (status == "busy") tell("Another Codex sign-in is already running. Finish it first.", true);
+        else if (status == "cancelled") tell("The sign-in did not finish, so no account was added.", false);
+        else if (status == "failed") tell($"Could not add the account: {Text(result, "reason")}", true);
+    }
+
+    public async Task CodexShortcutAsync(HarnessProfile account)
+    {
+        if (await Call("codex.shortcuts", new { profileId = account.Id }) is not { } result) return;
+        if (Text(result, "status") == "done") tell($"Added shortcuts for Codex '{account.Name}' on the Desktop and in the Start menu.", false);
+        else tell($"Could not add the shortcut: {Text(result, "reason")}", true);
     }
 
     private async Task Pick(JsonNode result)

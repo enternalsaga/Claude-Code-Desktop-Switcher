@@ -42,6 +42,64 @@ public sealed class TraySettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheHarnessSubmenusOfferOnlyWhatTheHarnessHas()
+    {
+        var work = new HarnessProfile("work", "R&D", false, true, null);
+        var ide = new HarnessProfile("ide", "Antigravity IDE", false, false, null);
+        using var strip = new ContextMenuStrip();
+        var ran = new List<(TrayCommand, string?)>();
+
+        TrayMenu.Fill(strip.Items, TrayMenu.Items([], false, false,
+            [new("codex", "Codex", [work]), new("agy", "Antigravity", [ide]), new("x", "Broken", null)]),
+            _ => null, i => ran.Add((i.Command, i.Account?.Id)));
+        var rows = strip.Items.OfType<ToolStripMenuItem>().ToList();
+        ToolStripMenuItem[] In(ToolStripMenuItem row) => row.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+
+        Assert.Equal(["Add account...", "Chats and Drive...", "Codex", "Antigravity", "Broken (error)"], rows.Take(5).Select(r => r.Text));
+        Assert.False(rows[4].Enabled);
+        var codex = In(rows[2]);
+        Assert.Equal(["R&&D", "Add Codex account...", "Add shortcut"], codex.Select(r => r.Text));
+        Assert.Equal("open", codex[0].ShortcutKeyDisplayString);
+        Assert.Equal(["Antigravity IDE"], In(rows[3]).Select(r => r.Text));
+        codex[0].PerformClick();
+        codex[1].PerformClick();
+        In(codex[2])[0].PerformClick();
+        In(rows[3])[0].PerformClick();
+        Assert.Equal([(TrayCommand.HarnessLaunch, "work"), (TrayCommand.HarnessAddAccount, null),
+            (TrayCommand.HarnessShortcut, "work"), (TrayCommand.HarnessLaunch, "ide")], ran);
+    }
+
+    [Fact]
+    public async Task TheTrayReadsInstalledHarnessesAndTellsHowASignInEnded()
+    {
+        var sent = new List<string>();
+        var told = new List<string>();
+        var replies = new Queue<string>(
+        [
+            """{"ok":true,"result":{"installed":true,"profiles":[{"id":"Default","name":"Default","isOriginal":true,"running":false}]}}""",
+            """{"ok":true,"result":{"installed":false,"profiles":[]}}""",
+            """{"ok":false,"error":{"code":"internal","message":"boom"}}""",
+            """{"ok":true,"result":{"installed":true,"profiles":[]}}""",
+            """{"ok":true,"result":{"status":"cancelled"}}""",
+        ]);
+        var actions = new TrayActions((method, parameters) =>
+        {
+            sent.Add($"{method} {System.Text.Json.JsonSerializer.Serialize(parameters)}");
+            return Task.FromResult<string?>(replies.Dequeue());
+        }, _ => false, (text, warn) => told.Add($"{warn} {text}"), _ => "work");
+
+        var first = (await actions.ReadHarnessesAsync())!;
+        var second = (await actions.ReadHarnessesAsync())!;
+        await actions.AddCodexAccountAsync();
+
+        Assert.Equal("codex", Assert.Single(first).Id);
+        Assert.True(first[0].Profiles![0].IsOriginal);
+        Assert.Null(second[0].Profiles);
+        Assert.Equal("""codex.addAccount {"name":"work"}""", sent[^1]);
+        Assert.Equal("False The sign-in did not finish, so no account was added.", told[^1]);
+    }
+
+    [Fact]
     public void ALaunchRefusedByTheDispatcherHasItsMessage()
     {
         Assert.Null(TrayHost.Failure("""{"id":0,"ok":true,"result":{}}"""));

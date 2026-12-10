@@ -21,7 +21,7 @@ public sealed class TrayHost : IDisposable
     private readonly ProfileIcons? icons;
     private readonly Dictionary<string, Image?> images = new(); // only the one running pass touches it
     private readonly int uiThread = Environment.CurrentManagedThreadId;
-    private volatile Menu menu = new([], false, false, new Dictionary<string, Image?>());
+    private volatile Menu menu = new([], false, false, new Dictionary<string, Image?>(), []);
     private int reading;
     private long readAt;
     private bool logged;
@@ -40,7 +40,8 @@ public sealed class TrayHost : IDisposable
 
         actions = new TrayActions(Send,
             text => MessageBox.Show(text, "Session Manager", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
-            (text, warn) => notify!.ShowBalloonTip(5000, "Session Manager", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info));
+            (text, warn) => notify!.ShowBalloonTip(5000, "Session Manager", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info),
+            AskName);
         // the stock icon until Claude's own is read: that would delay the window
         notify = new NotifyIcon { Icon = SystemIcons.Application, Text = "Session Manager", ContextMenuStrip = new ContextMenuStrip(), Visible = true };
         notify.ContextMenuStrip.Opening += (_, e) =>
@@ -92,12 +93,12 @@ public sealed class TrayHost : IDisposable
         settings.Get(name) is JsonValue v && v.TryGetValue<bool>(out var on) ? on : whenMissing;
 
     private sealed record Menu(IReadOnlyList<ProfileListItem> Profiles, bool StartWithWindows, bool SignInRouting,
-        IReadOnlyDictionary<string, Image?> Pictures);
+        IReadOnlyDictionary<string, Image?> Pictures, IReadOnlyList<TrayHarness> Harnesses);
 
     private void Fill()
     {
         var now = menu;
-        TrayMenu.Fill(notify.ContextMenuStrip!.Items, TrayMenu.Items(now.Profiles, now.StartWithWindows, now.SignInRouting),
+        TrayMenu.Fill(notify.ContextMenuStrip!.Items, TrayMenu.Items(now.Profiles, now.StartWithWindows, now.SignInRouting, now.Harnesses),
             p => now.Pictures.GetValueOrDefault(p.Id), Run);
     }
 
@@ -128,10 +129,12 @@ public sealed class TrayHost : IDisposable
         var list = ProfilesList.Local();
         var state = SettingsView.Switches(settings);
         // the first time, the names go up before Windows is asked which are open
-        if (menu.Profiles.Count == 0) menu = new(list.Get(skipStatus: true), state.StartWithWindows, state.SignInRouting, menu.Pictures);
+        if (menu.Profiles.Count == 0) menu = new(list.Get(skipStatus: true), state.StartWithWindows, state.SignInRouting, menu.Pictures, menu.Harnesses);
         var profiles = list.Get();
         var pictures = profiles.ToDictionary(p => p.Id, Picture);
-        menu = new(profiles, state.StartWithWindows, state.SignInRouting, pictures);
+        menu = new(profiles, state.StartWithWindows, state.SignInRouting, pictures, menu.Harnesses);
+        // after the Claude rows are up, so a slow harness does not hold them back
+        if (actions.ReadHarnessesAsync().GetAwaiter().GetResult() is { } harnesses) menu = menu with { Harnesses = harnesses };
         if (logged) return;
         logged = true;
         Console.WriteLine($"host: tray menu read on thread {Environment.CurrentManagedThreadId} (UI thread {uiThread})");
@@ -162,12 +165,32 @@ public sealed class TrayHost : IDisposable
         else
         {
             if (item.Command == TrayCommand.AddAccount) await actions.AddAccountAsync();
+            else if (item.Command == TrayCommand.HarnessLaunch) await actions.LaunchHarnessAsync(item.Harness!, item.Account!);
+            else if (item.Command == TrayCommand.HarnessAddAccount) await actions.AddCodexAccountAsync();
+            else if (item.Command == TrayCommand.HarnessShortcut) await actions.CodexShortcutAsync(item.Account!);
             else if (item.Command == TrayCommand.StartWithWindows) await actions.StartWithWindowsAsync(!item.Checked);
             else if (item.Command == TrayCommand.SignIns) await actions.SignInsAsync(!item.Checked);
             // what was just changed shows the next time the menu opens
             Interlocked.Exchange(ref readAt, 0);
             Refresh();
         }
+    }
+
+    private static string? AskName(string question)
+    {
+        using var dialog = new Form
+        {
+            Text = "Add Codex account", ClientSize = new Size(360, 112), FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterScreen, MinimizeBox = false, MaximizeBox = false, TopMost = true,
+            AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,
+        };
+        var name = new TextBox { Left = 12, Top = 36, Width = 336, MaxLength = 40 };
+        var ok = new Button { Text = "Next", Left = 192, Top = 74, Width = 75, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "Cancel", Left = 273, Top = 74, Width = 75, DialogResult = DialogResult.Cancel };
+        dialog.Controls.AddRange([new Label { Text = question, Left = 12, Top = 12, AutoSize = true }, name, ok, cancel]);
+        dialog.AcceptButton = ok;
+        dialog.CancelButton = cancel;
+        return dialog.ShowDialog() == DialogResult.OK ? name.Text : null;
     }
 
     private async Task<string?> Send(string method, object parameters) => calls() is { } dispatcher
