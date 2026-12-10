@@ -18,24 +18,34 @@ public static class Cutover
         var rows = ShortcutRetarget.Run(folders, launcher, apply).Select(s => new CutoverRow(
             string.Equals(Path.GetDirectoryName(s.Path), startupFolder, StringComparison.OrdinalIgnoreCase) ? "startup" : "shortcut",
             s.Path, s.Status switch { "would-retarget" => "move", "retargeted" => "moved", _ => s.Status }, s.Reason)).ToList();
-        rows.Add(Links(registry, links, apply));
+        rows.AddRange(Links(registry, links, apply));
         return rows;
     }
 
-    private static CutoverRow Links(IUserRegistry registry, RouterRegistration links, bool apply)
+    // Two rows: the scheme's command is Claude's to rewrite, the one under the router's own ProgID only the router ever writes.
+    // Both are judged before anything is written.
+    private static List<CutoverRow> Links(IUserRegistry registry, RouterRegistration links, bool apply)
     {
-        const string name = "claude:// links";
-        // Claude rewrites the first on every start; the second is the router's own
-        var commands = new[] { links.Keys.SchemeCommandKey, links.Keys.ProgIdCommandKey }
-            .Select(key => registry.GetValue(key, "") ?? "").ToList();
-        if (!commands.Any(c => c.Contains(Script, StringComparison.OrdinalIgnoreCase) && c.Contains(" -HandleLink ", StringComparison.OrdinalIgnoreCase)))
-            return new("links", name, "left", links.IsRegistered() ? "Session Manager already handles them." : "Sign-in routing is off.");
-        if (!apply) return new("links", name, "move");
-        try
+        bool Old(string key) => registry.GetValue(key, "") is { } command &&
+            command.Contains(Script, StringComparison.OrdinalIgnoreCase) && command.Contains(" -HandleLink ", StringComparison.OrdinalIgnoreCase);
+        var (scheme, progId) = (Old(links.Keys.SchemeCommandKey), Old(links.Keys.ProgIdCommandKey));
+
+        CutoverRow Row(string name, bool move, string left, Action write)
         {
-            links.Register();
-            return new("links", name, "moved");
+            if (!move) return new("links", name, "left", left);
+            if (!apply) return new("links", name, "move");
+            try
+            {
+                write();
+                return new("links", name, "moved");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("links", name, "failed", ex.Message); }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("links", name, "failed", ex.Message); }
+
+        // first the ProgID alone, which leaves the scheme to whoever holds it; the whole registration only where the scheme is ours
+        var router = Row("claude:// router (ProgId)", progId, "Does not run the old switcher.", links.RegisterProgId);
+        var handler = Row("claude:// links", scheme, links.IsRegistered() ? "Session Manager already handles them." : "The old switcher does not hold them.",
+            links.Register);
+        return [handler, router];
     }
 }

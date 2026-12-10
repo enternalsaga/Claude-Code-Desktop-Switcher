@@ -25,25 +25,37 @@ public sealed record ProfileMachine(
 
     /// <summary>
     /// Shortcuts and taskbar buttons run this app through its script (<see cref="AppInstallPath"/>). Where it may not be named,
-    /// the command stays the old switcher's and writing a shortcut is refused.
+    /// writing a shortcut is refused and the command is <see cref="RefusedScript"/>.
     /// </summary>
     public static LauncherCommand HostCommand(string home)
     {
         var app = AppInstallPath.Resolve();
-        var old = OldCommand(home);
-        return app.Script is { } script ? old with { Script = script } : old with { Refusal = app.Refusal };
+        var command = LauncherCommand.For(home, InstalledOldScript(home));
+        return app.Script is { } script ? command with { Script = script }
+            : command with { Script = RefusedScript(InstalledOldScript(home), AppPaths.AppRoot()), Refusal = app.Refusal };
     }
 
-    private static LauncherCommand OldCommand(string home) =>
-        LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")));
+    private static string InstalledOldScript(string home) => Path.Combine(home, "ClaudeSwitcher.ps1");
+
+    /// <summary>
+    /// What a build that may not name itself runs: the installed old script while it is there, else the SessionManager.ps1 of the
+    /// main checkout that holds the worktree.
+    /// </summary>
+    public static string RefusedScript(string oldScript, string appRoot)
+    {
+        if (File.Exists(oldScript)) return oldScript;
+        var worktrees = appRoot.IndexOf(@"\.worktrees\", StringComparison.OrdinalIgnoreCase);
+        return Path.Combine(worktrees < 0 ? appRoot : Path.Combine(appRoot[..worktrees], "app-next"), "SessionManager.ps1");
+    }
 
     /// <summary>
     /// What the claude:// handler runs while this app registers it: the app's script, unless the handler is still the old
-    /// switcher's, which only the cutover changes.
+    /// switcher's and that script is still there, which only the cutover changes.
     /// </summary>
     public static string RouterCommand(IUserRegistry registry, LauncherCommand command, string oldScript)
     {
-        var theirs = (registry.GetValue(RouterKeys.Windows.ProgIdCommandKey, "") ?? "").Contains("ClaudeSwitcher.ps1", StringComparison.OrdinalIgnoreCase);
+        var theirs = File.Exists(oldScript) &&
+            (registry.GetValue(RouterKeys.Windows.ProgIdCommandKey, "") ?? "").Contains("ClaudeSwitcher.ps1", StringComparison.OrdinalIgnoreCase);
         return RouterRegistration.PowerShellCommand(theirs ? oldScript : command.Script, command.SystemRoot, command.Headless);
     }
 
@@ -66,7 +78,7 @@ public sealed record ProfileMachine(
         var shell = new WindowsClaudeShell();
         var registry = new UserRegistry();
         var registration = new RouterRegistration(registry, RouterKeys.Windows, Home,
-            RouterCommand(registry, Command, OldCommand(Home).Script), ShellQueries.LinkHandlerProgId);
+            () => RouterCommand(registry, Command, InstalledOldScript(Home)), ShellQueries.LinkHandlerProgId);
         var host = new LauncherRouteHost(launcher, shell, new IdentityStamper(new WindowsTaskbarWindows(), Icons, Command));
         return new SignInRouter(Settings, Paths(), registration, new PendingSignIn(Home), new RouterLog(Home), host);
     }

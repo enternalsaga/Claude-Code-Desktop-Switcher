@@ -48,7 +48,7 @@ public sealed class CutoverMoveTests : IDisposable
     [Fact]
     public void The_router_command_leaves_the_move_to_the_cutover()
     {
-        const string old = @"C:\s\ClaudeSwitcher.ps1";
+        var old = temp.Write("ClaudeSwitcher.ps1", "");
         var command = new LauncherCommand(@"H:\app-next\SessionManager.ps1", @"C:\Windows", true);
         var ours = RouterRegistration.PowerShellCommand(command.Script, command.SystemRoot, true);
         Assert.Equal(ours, ProfileMachine.RouterCommand(registry, command, old));
@@ -75,7 +75,7 @@ public sealed class CutoverMoveTests : IDisposable
         CutoverEndpoints.Register(calls, () => new([desktop, startup], startup, home, @"C:\Windows", registry, () => null, app));
         var blocked = (await Ask(calls, "cutover.plan"))!;
         Assert.NotNull(blocked.Blocked);
-        Assert.Equal(["startup", "links"], blocked.Rows.Select(r => r.Kind));
+        Assert.Equal(["startup", "links", "links"], blocked.Rows.Select(r => r.Kind));
         Assert.Null(await Ask(calls, "cutover.apply"));
 
         app = AppInstallPath.Resolve(@"H:\repo\app-next");

@@ -23,13 +23,19 @@ public sealed class RouterRegistration
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private readonly IUserRegistry _registry;
-    private readonly string _command;
+    private readonly Func<string> _command;
     private readonly Func<string?> _linkHandler;
 
     public RouterRegistration(IUserRegistry registry, RouterKeys keys, string switcherHome, string command, Func<string?> linkHandler)
+        : this(registry, keys, switcherHome, () => command, linkHandler)
     {
         if (!command.Contains(Ours, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("The router command must contain -HandleLink.", nameof(command));
+    }
+
+    /// <summary>For a router that outlives a change of the command (the cutover): it is asked each time.</summary>
+    public RouterRegistration(IUserRegistry registry, RouterKeys keys, string switcherHome, Func<string> command, Func<string?> linkHandler)
+    {
         (_registry, Keys, _command, _linkHandler) = (registry, keys, command, linkHandler);
         BackupPath = Path.Combine(switcherHome, "claude-handler-backup.json");
     }
@@ -52,8 +58,14 @@ public sealed class RouterRegistration
     /// Both entries point at this command. Claude rewrites the first on every start and a moved switcher changes the command:
     /// either makes this false.
     /// </summary>
-    public bool IsRegistered() =>
-        Same(_registry.GetValue(Keys.SchemeCommandKey, ""), _command) && Same(_registry.GetValue(Keys.ProgIdCommandKey, ""), _command);
+    public bool IsRegistered()
+    {
+        var command = _command();
+        return Same(_registry.GetValue(Keys.SchemeCommandKey, ""), command) && Same(_registry.GetValue(Keys.ProgIdCommandKey, ""), command);
+    }
+
+    /// <summary>The command under our own ProgID alone: whoever holds the claude:// scheme keeps it.</summary>
+    public void RegisterProgId() => _registry.SetValue(Keys.ProgIdCommandKey, "", _command());
 
     /// <summary>Whether claude:// links reach the router at all.</summary>
     public bool IsChosen(bool msix)
@@ -94,13 +106,15 @@ public sealed class RouterRegistration
 
     private IEnumerable<(string Key, string Name, string Value)> Wanted()
     {
+        // asked before the first write: it may depend on what is registered
+        var command = _command();
         yield return (Keys.SchemeKey, "", $"URL:{RouterKeys.Scheme}");
         yield return (Keys.SchemeKey, "URL Protocol", "");
-        yield return (Keys.SchemeCommandKey, "", _command);
+        yield return (Keys.SchemeCommandKey, "", command);
         // the same command under a ProgID of our own, which is what lets the user pick it in Settings > Default apps
         yield return (Keys.ProgIdKey, "", $"URL:{RouterKeys.Scheme}");
         yield return (Keys.ProgIdKey, "URL Protocol", "");
-        yield return (Keys.ProgIdCommandKey, "", _command);
+        yield return (Keys.ProgIdCommandKey, "", command);
         yield return ($@"{Keys.ProgIdKey}\Application", "ApplicationName", RouterKeys.DisplayName);
         yield return (Keys.Capability, "ApplicationName", RouterKeys.DisplayName);
         yield return (Keys.Capability, "ApplicationDescription", "Sends each Claude sign-in to the account that asked for it");
