@@ -51,6 +51,11 @@ try {
     $problems = @(Test-ChatTranscript -Lines $joined -SessionId $new)
 
     $merged = New-ChatMergedRecord -Json $record -ChatId 'local_new' -SessionId $new -Title "$d (merged)" -LastActivityAt 1234
+    # a rebuilt record (Repair-ClaudeMissingChats): its own folder and creation time, the template's folder keys dropped
+    $template = '{"sessionId":"local_one","cliSessionId":"x","title":"t","cwd":"C:\\old","createdAt":5,"gitAnchors":{"a":1},"folderPlace":"p","model":"m"}'
+    $drop = 'gitAnchors', 'folderPlace', 'shellFolders', 'writtenBranches', 'workedBranches', 'sessionPermissionUpdates', 'alwaysAllowedReasons'
+    $rebuilt = [ordered]@{ template = $template; dropped = (New-ChatMergedRecord -Json $template -ChatId 'local_new' -SessionId $new -Title "$d <t>" -Cwd "D:\$d 'x'" -CreatedAt 77 -LastActivityAt 1234 -DropKeys $drop)
+        same = (New-ChatMergedRecord -Json $template -ChatId 'local_new' -SessionId $new -Title 't' -Cwd 'C:\old' -LastActivityAt 1234) }
 } finally { Remove-TestTempDir $tmp }
 
-return [ordered]@{ record = $record; copies = $copies; parents = $parents; join = [ordered]@{ session = $new; inputs = $inputs; lines = $joined; problems = $problems }; merged = $merged }
+return [ordered]@{ record = $record; copies = $copies; parents = $parents; join = [ordered]@{ session = $new; inputs = $inputs; lines = $joined; problems = $problems }; merged = $merged; rebuilt = $rebuilt }

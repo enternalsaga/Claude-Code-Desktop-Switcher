@@ -1,0 +1,5 @@
+{
+    "template":  "{\"sessionId\":\"local_one\",\"cliSessionId\":\"x\",\"title\":\"t\",\"cwd\":\"C:\\\\old\",\"createdAt\":5,\"gitAnchors\":{\"a\":1},\"folderPlace\":\"p\",\"model\":\"m\"}",
+    "dropped":  "{\"sessionId\":\"local_new\",\"cliSessionId\":\"44444444-4444-4444-4444-444444444444\",\"title\":\"Đề \\u003ct\\u003e\",\"cwd\":\"D:\\\\Đề \\u0027x\\u0027\",\"model\":\"m\",\"isArchived\":false,\"lastActivityAt\":1234,\"originCwd\":\"D:\\\\Đề \\u0027x\\u0027\",\"createdAt\":77}",
+    "same":  "{\"sessionId\":\"local_new\",\"cliSessionId\":\"44444444-4444-4444-4444-444444444444\",\"title\":\"t\",\"cwd\":\"C:\\\\old\",\"createdAt\":5,\"gitAnchors\":{\"a\":1},\"folderPlace\":\"p\",\"model\":\"m\",\"isArchived\":false,\"lastActivityAt\":1234,\"originCwd\":\"C:\\\\old\"}"
+}

@@ -93,9 +93,5 @@ public sealed partial class ChatPipeline
     }
 
     // a junction whose target is gone must not stop a write
-    private static string[] Folders(string folder)
-    {
-        try { return Directory.GetDirectories(folder); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
-    }
+    private static IEnumerable<string> Folders(string folder) => SafeScan.SubFolders(new DirectoryInfo(folder)).Select(d => d.FullName);
 }

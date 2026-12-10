@@ -116,14 +116,27 @@ public static class ChatTranscripts
         return problems.Distinct().ToList();
     }
 
-    /// <summary>The record of the new chat: the newest chat's, with new ids and title and without what belongs to the old conversation.</summary>
-    public static string MergedRecord(string json, string chatId, string sessionId, string title, long activityMs)
+    /// <summary>
+    /// The record of the new chat: the newest chat's, with new ids and title and without what belongs to the old conversation.
+    /// A rebuilt chat also gives its own folder and creation time, and the keys that described the template's folder.
+    /// </summary>
+    public static string MergedRecord(string json, string chatId, string sessionId, string title, long activityMs,
+        string? cwd = null, long? createdAt = null, IReadOnlyList<string>? dropKeys = null)
     {
-        var text = JsonText.RemoveTopLevelKeys(json, OldConversation);
+        string[] gone = [.. OldConversation, .. dropKeys ?? [], .. createdAt is null ? Array.Empty<string>() : ["createdAt"]];
+        var text = JsonText.RemoveTopLevelKeys(json, gone);
         foreach (var (key, value) in new[] { ("sessionId", chatId), ("cliSessionId", sessionId), ("title", title) })
             text = JsonText.SetTopLevelString(text, key, value) ?? throw new IOException($"The record of the newest chat has no {key}.");
+        var added = "";
+        if (!string.IsNullOrEmpty(cwd))
+            foreach (var key in (string[])["cwd", "originCwd"])
+            {
+                if (JsonText.SetTopLevelString(text, key, cwd) is { } set) text = set;
+                else added += $",\"{key}\":{JsonText.Quote(cwd)}";
+            }
+        if (createdAt is { } created) added += ",\"createdAt\":" + created.ToString(CultureInfo.InvariantCulture);
         return text[..text.LastIndexOf('}')].TrimEnd() + ",\"isArchived\":false,\"lastActivityAt\":" +
-               activityMs.ToString(CultureInfo.InvariantCulture) + "}";
+               activityMs.ToString(CultureInfo.InvariantCulture) + added + "}";
     }
 
     /// <summary>The lines of a transcript the app may still be writing.</summary>
