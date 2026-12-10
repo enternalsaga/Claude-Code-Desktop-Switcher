@@ -6,11 +6,16 @@ namespace Switcher.Core;
 /// <summary>The flat shape the spike's page and the contracts file use. UI-3 moves them to <see cref="ProfileQuota"/>.</summary>
 public sealed record Quota(double? FiveHour, double? SevenDay, DateTime? CapturedAt, bool Stale, string Note);
 
-/// <summary><see cref="QuotaService"/> for a Claude profile in the old shape. It keeps no cache of its own.</summary>
+/// <summary><see cref="QuotaService"/> for a Claude profile in the old shape, with one instance so files are parsed once.</summary>
 public static class QuotaReader
 {
+    private static QuotaService shared = new();
+
+    /// <summary>Forgets what was parsed.</summary>
+    public static void Reset() => shared = new();
+
     public static Quota Read(ClaudeProfile profile, DateTime nowUtc) =>
-        Flat(new QuotaService().Read("claude", new QuotaProfile(profile.Id, profile.Name, profile.UsageDirs), nowUtc));
+        Flat(shared.Read("claude", new QuotaProfile(profile.Id, profile.Name, profile.UsageDirs), nowUtc));
 
     public static Quota Parse(byte[] json, DateTime nowUtc)
     {

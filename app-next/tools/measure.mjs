@@ -14,7 +14,7 @@ let socket, nextId = 1;
 const pending = new Map();
 
 async function startOnce() {
-  const exe = fileURLToPath(new URL('host/bin/Debug/net10.0-windows/Switcher.Host.exe', root));
+  const exe = fileURLToPath(new URL('host/bin/Debug/net10.0-windows10.0.19041.0/Switcher.Host.exe', root));
   const child = spawn(exe, ['--no-devtools'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   await new Promise((resolve) => {

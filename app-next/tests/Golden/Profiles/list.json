@@ -1,0 +1,45 @@
+{
+    "settings":  "{\"Labels\":{\"Alpha\":\"First one\",\"busy\":\"\",\"Gone\":\"x\"}}",
+    "profiles":  [
+                     {
+                         "id":  "Default",
+                         "name":  "Default",
+                         "path":  "~\\Roaming\\Claude",
+                         "isDefault":  true,
+                         "pid":  null,
+                         "lastUsed":  null
+                     },
+                     {
+                         "id":  "Alpha",
+                         "name":  "First one",
+                         "path":  "~\\Local\\ClaudeProfile-Alpha",
+                         "isDefault":  false,
+                         "pid":  4242,
+                         "lastUsed":  "2026-12-01T09:30:00Z"
+                     },
+                     {
+                         "id":  "Busy",
+                         "name":  "Busy",
+                         "path":  "~\\Local\\ClaudeProfiles\\Busy",
+                         "isDefault":  false,
+                         "pid":  null,
+                         "lastUsed":  "2026-12-01T08:00:00Z"
+                     },
+                     {
+                         "id":  "Công",
+                         "name":  "Công",
+                         "path":  "~\\Local\\ClaudeProfile-Công",
+                         "isDefault":  false,
+                         "pid":  null,
+                         "lastUsed":  null
+                     },
+                     {
+                         "id":  "work",
+                         "name":  "work",
+                         "path":  "~\\Local\\ClaudeProfiles\\work",
+                         "isDefault":  false,
+                         "pid":  null,
+                         "lastUsed":  null
+                     }
+                 ]
+}
