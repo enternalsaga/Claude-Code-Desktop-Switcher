@@ -84,6 +84,24 @@ public sealed class SourceLauncherTests
         Assert.False(HostOptions.IsHandleLinkAlone(Handle("claude://x\" -Launch \"Work")));
     }
 
+    [Theory]
+    [InlineData(@"host\Program.cs")]
+    [InlineData(@"core\deep\A.cs")]
+    [InlineData(@"ui\src\app.tsx")]
+    [InlineData(@"ui\index.html")]
+    [InlineData(@"ui\vite.config.ts")]
+    [InlineData(@"ui\package.json")]
+    [InlineData(@"ui\tsconfig.json")]
+    [InlineData("Directory.Build.targets")]
+    public void A_newer_file_that_goes_into_the_build_makes_it_stale(string changed)
+    {
+        using var temp = new TempFolder();
+        foreach (var folder in new[] { "host", "core", @"ui\src" }) Directory.CreateDirectory(Path.Combine(temp.Path, folder));
+        File.SetLastWriteTimeUtc(temp.Write(changed, ""), new DateTime(2040, 1, 1));
+
+        Assert.Equal("False", PowerShell($"Test-UpToDate ([datetime]'2035-01-01') (Get-BuildTimes '{temp.Path}')"));
+    }
+
     // what Windows reads back from the line must be the arguments the script got: a quote in a link may not add one
     [Fact]
     public void An_argument_stays_one_argument()

@@ -26,6 +26,23 @@ function Get-SourceTimes {
     }
 }
 
+# The write times of what the page is built from, and of everything a build is made from.
+function Get-PageTimes {
+    param([string]$Root)
+    Get-SourceTimes (Join-Path $Root 'ui\src')
+    foreach ($name in 'index.html', 'vite.config.ts', 'package.json', 'tsconfig.json') {
+        $file = Join-Path $Root "ui\$name"
+        if ([IO.File]::Exists($file)) { [IO.File]::GetLastWriteTimeUtc($file) }
+    }
+}
+
+function Get-BuildTimes {
+    param([string]$Root)
+    Get-SourceTimes (@('host', 'core') | ForEach-Object { Join-Path $Root $_ })
+    foreach ($file in [IO.Directory]::GetFiles($Root, 'Directory.Build.*')) { [IO.File]::GetLastWriteTimeUtc($file) }
+    Get-PageTimes $Root
+}
+
 # One argument of a command line, so that the host gets exactly the arguments this script got.
 function Format-Argument {
     param([string]$Value)
@@ -44,8 +61,7 @@ try {
     function Get-WriteTime([string]$File) { if ([IO.File]::Exists($File)) { [IO.File]::GetLastWriteTimeUtc($File) } else { $null } }
 
     function Test-Built {
-        $sources = Get-SourceTimes (@('host', 'core', 'ui\src') | ForEach-Object { Join-Path $PSScriptRoot $_ })
-        [IO.File]::Exists($exe) -and [IO.File]::Exists($page) -and (Test-UpToDate (Get-WriteTime $stamp) $sources)
+        [IO.File]::Exists($exe) -and [IO.File]::Exists($page) -and (Test-UpToDate (Get-WriteTime $stamp) (Get-BuildTimes $PSScriptRoot))
     }
 
     # A running Session Manager holds its files, so nothing is built: this start goes through the built host, which hands over,
@@ -67,7 +83,8 @@ try {
 
     if (-not (Test-Built)) {
         $lock = New-Object System.Threading.Mutex($false, 'Local\SessionManagerBuild')
-        try { $null = $lock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+        try { $owned = $lock.WaitOne([TimeSpan]::FromMinutes(10)) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
+        if (-not $owned) { throw 'Another start has been building Session Manager for 10 minutes.' }
         try {
             # another start may have built it while this one waited
             if (-not (Test-Built) -and -not (Test-Running)) {
@@ -78,7 +95,7 @@ try {
                 . (Join-Path $PSScriptRoot 'env.ps1')
                 try {
                     $built = Get-WriteTime $page
-                    if (-not (Test-UpToDate $built (Get-SourceTimes (Join-Path $PSScriptRoot 'ui\src')))) {
+                    if (-not (Test-UpToDate $built (Get-PageTimes $PSScriptRoot))) {
                         Push-Location (Join-Path $PSScriptRoot 'ui')
                         try {
                             $installed = Get-WriteTime (Join-Path $PWD 'node_modules\.package-lock.json')
