@@ -1,0 +1,27 @@
+[
+    {
+        "id":  "Default",
+        "path":  "~\\Local\\Packages\\Claude_test\\LocalCache\\Roaming\\Claude",
+        "sessions":  "~\\Local\\Claude-Data\\Claude_test\\claude-code-sessions"
+    },
+    {
+        "id":  "Work",
+        "path":  "~\\Local\\ClaudeProfile-Work",
+        "sessions":  "~\\Local\\ClaudeProfile-Work\\claude-code-sessions"
+    },
+    {
+        "id":  "Busy",
+        "path":  "~\\Local\\ClaudeProfiles\\Busy",
+        "sessions":  "~\\Local\\ClaudeProfiles\\Busy\\claude-code-sessions"
+    },
+    {
+        "id":  "Moved",
+        "path":  "~\\Local\\ClaudeProfile-Moved",
+        "sessions":  "~\\Local\\ClaudeProfile-Moved\\claude-code-sessions"
+    },
+    {
+        "id":  "Cached",
+        "path":  "~\\Local\\ClaudeProfile-Cached",
+        "sessions":  "~\\Local\\Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Cached\\claude-code-sessions"
+    }
+]

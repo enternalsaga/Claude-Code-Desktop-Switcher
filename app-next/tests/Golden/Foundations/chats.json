@@ -1,0 +1,71 @@
+{
+    "records":  [
+                    {
+                        "file":  "a\\o\\local_aaaa0001-x.json",
+                        "text":  "{\"title\":\" Spaced title \",\"cwd\":\"C:\\\\work\\\\proj\",\"lastActivityAt\":1796830000000,\"spawnedFrom\":{\"sessionId\":\"local_p\"}}",
+                        "minutes":  10
+                    },
+                    {
+                        "file":  "a\\o\\local_bbbb0002-x.json",
+                        "text":  "{\"name\":\"Named\",\"workingDirectory\":\"D:\\\\a\\\\Scratch-Workspaces\\\\x\",\"forkedFromSessionId\":\"local_aaaa0001-x\",\"lastActivityAt\":9}",
+                        "minutes":  30
+                    },
+                    {
+                        "file":  "a\\o\\local_cccc0003-x.json",
+                        "text":  "broken",
+                        "minutes":  20
+                    },
+                    {
+                        "file":  "b\\o2\\local_aaaa0001-x.json",
+                        "text":  "{\"title\":\"Older copy\"}",
+                        "minutes":  5
+                    },
+                    {
+                        "file":  "b\\o2\\local_dddd0004-x.json",
+                        "text":  "{\"summary\":\"From summary\",\"folder\":\"E:\\\\f\\\\leaf\\\\\"}",
+                        "minutes":  40
+                    }
+                ],
+    "chats":  [
+                  {
+                      "id":  "local_dddd0004-x",
+                      "account":  "b",
+                      "org":  "o2",
+                      "title":  "From summary",
+                      "folder":  "leaf",
+                      "parent":  null,
+                      "spawnedFrom":  null,
+                      "activity":  1796085600000
+                  },
+                  {
+                      "id":  "local_bbbb0002-x",
+                      "account":  "a",
+                      "org":  "o",
+                      "title":  "Named",
+                      "folder":  "(no folder)",
+                      "parent":  "local_aaaa0001-x",
+                      "spawnedFrom":  null,
+                      "activity":  9
+                  },
+                  {
+                      "id":  "local_cccc0003-x",
+                      "account":  "a",
+                      "org":  "o",
+                      "title":  "Chat cccc0003",
+                      "folder":  "",
+                      "parent":  null,
+                      "spawnedFrom":  null,
+                      "activity":  1796084400000
+                  },
+                  {
+                      "id":  "local_aaaa0001-x",
+                      "account":  "a",
+                      "org":  "o",
+                      "title":  "Spaced title",
+                      "folder":  "proj",
+                      "parent":  null,
+                      "spawnedFrom":  "local_p",
+                      "activity":  1796830000000
+                  }
+              ]
+}

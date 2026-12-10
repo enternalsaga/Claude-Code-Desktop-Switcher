@@ -7,4 +7,8 @@
     <RootNamespace>Switcher.Core</RootNamespace>
     <AssemblyName>Switcher.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- process command lines (running map) -->
+    <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
 </Project>

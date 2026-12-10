@@ -1,0 +1,990 @@
+[
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"Old\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Old\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Old\",\"cwd\":\"C:\\\\w\",\"spawnedFrom\":{\"sessionId\":\"local_p\",\"title\":\"inner\"},\"lastActivityAt\":5}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"cwd\": \"D:\\\\x\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\r\n  \"sessionId\": \"local_a\"\r\n}"
+    },
+    {
+        "input":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\r\n  \"sessionId\": \"local_a\",\r\n  \"remote\": { \"title\": \"not me\", \"list\": [1, \"}]\", {\"cwd\": 2}] },\r\n  \"title\": \"Café \\\"q\\\" \\\\\",\r\n  \"cwd\": \"D:\\\\x\"\r\n}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"turnOpenAt\":2,\"title\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"lastTurnEdgeAt\":3}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":2,\"lastTurnEdgeAt\":3}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"first\"}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":2,\"lastTurnEdgeAt\":3}"
+    },
+    {
+        "input":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":2,\"title\":\"first\",\"lastTurnEdgeAt\":3}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"turnOpenAt\":null}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"x\",\"turnOpenAt\":null}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":null}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"x\"}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"turnOpenAt\":null}"
+    },
+    {
+        "input":  "{\"cwd\":\"x\",\"turnOpenAt\":null}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"x\",\"turnOpenAt\":null}"
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":[\"a\"]}"
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":7}"
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":7,\"cwd\":[\"a\"]}"
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{}"
+    },
+    {
+        "input":  "{\"title\":7,\"cwd\":[\"a\"]}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":7,\"cwd\":[\"a\"]}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"message\":{\"role\":\"user\",\"content\":\"Fix the login redirect. It loops after sign-in.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"system\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"subtype\":\"init\",\"uuid\":\"s1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"sessionId\":\"S\",\"message\":{\"role\":\"user\",\"content\":\"Hello there. A second sentence follows.\"},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"parentUuid\":null,\"isSidechain\":false,\"userType\":\"external\",\"cwd\":\"C:\\\\work\\\\alpha\",\"sessionId\":\"S\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Refactor the whole payment module so that every provider shares one interface and the tests stop depending on the network which keeps failing in CI, and then document it\"}]},\"uuid\":\"u1\",\"timestamp\":\"2026-12-01T08:00:00.000Z\"}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"Child chat\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Child chat\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Child chat\",\"cwd\":\"C:/work/project-x\",\"lastActivityAt\":1796831000000,\"forkedFromSessionId\":\"local_parent01\",\"spawnedFrom\":{\"sessionId\":\"local_spawner1\",\"extra\":{\"a\":[1,2]}},\"mcpServers\":{\"x\":{\"title\":\"not this\"}}}"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"New é \\\"t\\\" \\\\ \\u003ca\\u003e \\u0026 \\u0027b\\u0027\\n\\t\\u2028\\u0001\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "set",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  "New é \"t\" \\ \u003ca\u003e \u0026 \u0027b\u0027\n\t\u2028\u0001",
+        "result":  null
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "title"
+                 ],
+        "value":  null,
+        "result":  "{\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "cwd"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "turnOpenAt",
+                     "lastTurnEdgeAt"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "title",
+                     "cwd",
+                     "spawnedFrom",
+                     "remote"
+                 ],
+        "value":  null,
+        "result":  "{\"lastActivityAt\":1796830000000}\r\n"
+    },
+    {
+        "input":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n",
+        "op":  "remove",
+        "keys":  [
+                     "type"
+                 ],
+        "value":  null,
+        "result":  "{\"title\":\"Parent chat\",\"cwd\":\"C:\\\\data\\\\scratch-workspaces\\\\abc\",\"lastActivityAt\":1796830000000}\r\n"
+    }
+]
