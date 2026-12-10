@@ -1,0 +1,140 @@
+[
+    {
+        "link":  "",
+        "safe":  false,
+        "signIn":  false,
+        "shape":  null
+    },
+    {
+        "link":  "claude://login/abc123",
+        "safe":  true,
+        "signIn":  true,
+        "shape":  "claude://login/abc123"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callback?code=AbC-1_x.y~z\u0026state=s%2Fq",
+        "safe":  true,
+        "signIn":  true,
+        "shape":  "claude://claude.ai/sso-callback"
+    },
+    {
+        "link":  "claude://login/x\n",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x\n"
+    },
+    {
+        "link":  "claude://login/x\r",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x\r"
+    },
+    {
+        "link":  "claude://login/x\"",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x\""
+    },
+    {
+        "link":  "claude://login/x\" -Revert \"",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x\" -Revert \""
+    },
+    {
+        "link":  "claude://login/x y",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x y"
+    },
+    {
+        "link":  "claude://login/x\\y",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x\\y"
+    },
+    {
+        "link":  "https://claude.ai/login",
+        "safe":  false,
+        "signIn":  false,
+        "shape":  "claude://https:/"
+    },
+    {
+        "link":  "CLAUDE://login/x",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/x"
+    },
+    {
+        "link":  "claude://login/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "safe":  false,
+        "signIn":  true,
+        "shape":  "claude://login/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callback",
+        "safe":  true,
+        "signIn":  true,
+        "shape":  "claude://claude.ai/sso-callback"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callback/x",
+        "safe":  true,
+        "signIn":  true,
+        "shape":  "claude://claude.ai/sso-callback"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callback#f",
+        "safe":  true,
+        "signIn":  true,
+        "shape":  "claude://claude.ai/sso-callback"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callbackother",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://claude.ai/sso-callbackother"
+    },
+    {
+        "link":  "claude://claude.ai/sso-callback-other",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://claude.ai/sso-callback-other"
+    },
+    {
+        "link":  "claude://claude.ai/new",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://claude.ai/new"
+    },
+    {
+        "link":  "claude://loginx",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://loginx"
+    },
+    {
+        "link":  "claude://open?next=claude://login/x",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://open"
+    },
+    {
+        "link":  "claude://claude.ai/mcp/auth_callback?code=SECRET\u0026state=x",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://claude.ai/mcp"
+    },
+    {
+        "link":  "claude://claude.ai/new#SECRET",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://claude.ai/new"
+    },
+    {
+        "link":  "claude://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "safe":  true,
+        "signIn":  false,
+        "shape":  "claude://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+]

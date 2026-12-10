@@ -1,0 +1,462 @@
+{
+    "command":  "\"~\\System32\\conhost.exe\" --headless \"~\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+    "steps":  [
+                  {
+                      "name":  "register over an original",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                     "keyExisted":  true,
+                                     "description":  null,
+                                     "urlProtocol":  null
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "claude takes it back",
+                      "registered":  false,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                     "keyExisted":  true,
+                                     "description":  null,
+                                     "urlProtocol":  null
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "register again",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                     "keyExisted":  true,
+                                     "description":  null,
+                                     "urlProtocol":  null
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert while chosen",
+                      "registered":  false,
+                      "done":  [
+                                   "put back the claude:// handler Claude had registered",
+                                   "kept \u0027Claude Profile Router\u0027: it is still your choice for claude:// links in Settings \u003e Default apps. Links go straight to Default until you pick Claude there, then run -Revert again to remove it"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert once claude is picked",
+                      "registered":  false,
+                      "done":  [
+                                   "removed \u0027Claude Profile Router\u0027 from the apps Windows offers for claude:// links"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Claude\\Claude.exe\" \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "register with no original",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "",
+                                     "keyExisted":  false,
+                                     "description":  null,
+                                     "urlProtocol":  null
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert with no original",
+                      "registered":  false,
+                      "done":  [
+                                   "removed our claude:// handler; Claude registers its own the next time it starts",
+                                   "removed \u0027Claude Profile Router\u0027 from the apps Windows offers for claude:// links"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "register over a bare key",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "",
+                                     "keyExisted":  true,
+                                     "description":  null,
+                                     "urlProtocol":  ""
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert to the bare key",
+                      "registered":  false,
+                      "done":  [
+                                   "removed our claude:// handler; Claude registers its own the next time it starts",
+                                   "removed \u0027Claude Profile Router\u0027 from the apps Windows offers for claude:// links"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "register over a described key",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  {
+                                     "command":  "",
+                                     "keyExisted":  true,
+                                     "description":  "Claude link",
+                                     "urlProtocol":  ""
+                                 },
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert to the described key",
+                      "registered":  false,
+                      "done":  [
+                                   "removed our claude:// handler; Claude registers its own the next time it starts",
+                                   "removed \u0027Claude Profile Router\u0027 from the apps Windows offers for claude:// links"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=Claude link",
+                                   "Classes\\claude|URL Protocol=",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "backup lost",
+                      "registered":  true,
+                      "done":  [
+
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "App",
+                                   "App\\Capabilities",
+                                   "App\\Capabilities|ApplicationDescription=Sends each Claude sign-in to the account that asked for it",
+                                   "App\\Capabilities|ApplicationName=Claude Profile Router",
+                                   "App\\Capabilities\\URLAssociations",
+                                   "App\\Capabilities\\URLAssociations|claude=ClaudeProfileRouter.claude",
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "Classes\\claude\\shell",
+                                   "Classes\\claude\\shell\\open",
+                                   "Classes\\claude\\shell\\open\\command",
+                                   "Classes\\claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "Classes\\ClaudeProfileRouter.claude",
+                                   "Classes\\ClaudeProfileRouter.claude|=URL:claude",
+                                   "Classes\\ClaudeProfileRouter.claude|URL Protocol=",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application",
+                                   "Classes\\ClaudeProfileRouter.claude\\Application|ApplicationName=Claude Profile Router",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command",
+                                   "Classes\\ClaudeProfileRouter.claude\\shell\\open\\command|=\"C:\\Windows\\System32\\conhost.exe\" --headless \"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -HandleLink \"%1\"",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|ClaudeProfileRouter=~\\App\\Capabilities",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "revert without a backup",
+                      "registered":  false,
+                      "done":  [
+                                   "removed our claude:// handler; Claude registers its own the next time it starts",
+                                   "removed \u0027Claude Profile Router\u0027 from the apps Windows offers for claude:// links"
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  },
+                  {
+                      "name":  "nothing left",
+                      "registered":  false,
+                      "done":  [
+
+                               ],
+                      "backup":  null,
+                      "tree":  [
+                                   "Classes",
+                                   "Classes\\claude",
+                                   "Classes\\claude|=URL:claude",
+                                   "Classes\\claude|URL Protocol=",
+                                   "RegisteredApplications",
+                                   "RegisteredApplications|SomeOtherApp=Software\\Other\\Capabilities"
+                               ]
+                  }
+              ],
+    "chosen":  [
+                   {
+                       "kind":  "Msix",
+                       "progId":  null,
+                       "chosen":  false
+                   },
+                   {
+                       "kind":  "Msix",
+                       "progId":  "claude",
+                       "chosen":  false
+                   },
+                   {
+                       "kind":  "Msix",
+                       "progId":  "AppXclaude",
+                       "chosen":  false
+                   },
+                   {
+                       "kind":  "Msix",
+                       "progId":  "ClaudeProfileRouter.claude",
+                       "chosen":  true
+                   },
+                   {
+                       "kind":  "Classic",
+                       "progId":  null,
+                       "chosen":  true
+                   },
+                   {
+                       "kind":  "Classic",
+                       "progId":  "claude",
+                       "chosen":  true
+                   },
+                   {
+                       "kind":  "Classic",
+                       "progId":  "AppXclaude",
+                       "chosen":  false
+                   },
+                   {
+                       "kind":  "Classic",
+                       "progId":  "ClaudeProfileRouter.claude",
+                       "chosen":  true
+                   }
+               ]
+}

@@ -1,0 +1,322 @@
+[
+    {
+        "workSignedIn":  true,
+        "pending":  "",
+        "front":  0,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "",
+        "front":  10,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "",
+        "front":  20,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "",
+        "front":  99,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Closed",
+        "front":  0,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Closed",
+        "front":  10,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Closed",
+        "front":  20,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Closed",
+        "front":  99,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Default",
+        "front":  0,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Default",
+        "front":  10,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Default",
+        "front":  20,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Default",
+        "front":  99,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Deleted",
+        "front":  0,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Deleted",
+        "front":  10,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Deleted",
+        "front":  20,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "Deleted",
+        "front":  99,
+        "target":  "Fresh",
+        "reason":  "the only open account that is signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "work",
+        "front":  0,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "work",
+        "front":  10,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "work",
+        "front":  20,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  true,
+        "pending":  "work",
+        "front":  99,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "",
+        "front":  0,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "",
+        "front":  10,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "",
+        "front":  20,
+        "target":  "Work",
+        "reason":  "its window was used most recently",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "",
+        "front":  99,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Closed",
+        "front":  0,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Closed",
+        "front":  10,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Closed",
+        "front":  20,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Closed",
+        "front":  99,
+        "target":  "Closed",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Default",
+        "front":  0,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Default",
+        "front":  10,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Default",
+        "front":  20,
+        "target":  "Work",
+        "reason":  "its window was used most recently",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Default",
+        "front":  99,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Deleted",
+        "front":  0,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Deleted",
+        "front":  10,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Deleted",
+        "front":  20,
+        "target":  "Work",
+        "reason":  "its window was used most recently",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "Deleted",
+        "front":  99,
+        "target":  null,
+        "reason":  null,
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "work",
+        "front":  0,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "work",
+        "front":  10,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "work",
+        "front":  20,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  "Work"
+    },
+    {
+        "workSignedIn":  false,
+        "pending":  "work",
+        "front":  99,
+        "target":  "Work",
+        "reason":  "launched while signed out",
+        "recent":  null
+    }
+]

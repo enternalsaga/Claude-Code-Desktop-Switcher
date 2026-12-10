@@ -1,0 +1,34 @@
+[
+    {
+        "config":  "{\"windowSizeWasSignedIn\":true}",
+        "signedIn":  true
+    },
+    {
+        "config":  "{\"windowSizeWasSignedIn\":false,\"oauth:tokenCacheV2\":\"x\"}",
+        "signedIn":  false
+    },
+    {
+        "config":  "{\"oauth:tokenCacheV2\":\"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"}",
+        "signedIn":  true
+    },
+    {
+        "config":  "{\"oauth:tokenCacheV2\":\"tttttttttttttttttttttttttttttttttttttttttttt\"}",
+        "signedIn":  false
+    },
+    {
+        "config":  "{\"somethingElse\":1}",
+        "signedIn":  false
+    },
+    {
+        "config":  "not json",
+        "signedIn":  null
+    },
+    {
+        "config":  "{\"windowSizeWasSignedIn\":null}",
+        "signedIn":  false
+    },
+    {
+        "config":  "{\"windowSizeWasSignedIn\":1}",
+        "signedIn":  true
+    }
+]
