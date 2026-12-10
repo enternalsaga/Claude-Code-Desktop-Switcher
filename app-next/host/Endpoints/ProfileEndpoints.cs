@@ -29,6 +29,9 @@ public sealed record ProfileRunServices(
     public TimeSpan QuitWait { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The real app: this user's profiles, Windows' processes and Claude.</summary>
+    /// <summary>The one launcher of this app, for every endpoint that starts or closes a profile.</summary>
+    public static Lazy<ProfileRunServices> Shared { get; } = new(Windows);
+
     public static ProfileRunServices Windows()
     {
         var folders = InstallFolders.Current();
@@ -87,7 +90,7 @@ public sealed record ProfileRunServices(
 /// </summary>
 public static class ProfileEndpoints
 {
-    private static readonly Lazy<ProfileRunServices> Real = new(ProfileRunServices.Windows);
+    private static readonly Lazy<ProfileRunServices> Real = ProfileRunServices.Shared;
 
     public static void Register(Dispatcher calls, Func<ProfileRunServices>? services = null)
     {

@@ -30,7 +30,7 @@ public sealed record ProfileWriteServices(
 {
     public static ProfileWriteServices Windows()
     {
-        var run = ProfileRunServices.Windows();
+        var run = ProfileRunServices.Shared.Value;
         var machine = ProfileMachine.Current(run.Settings);
         ProfileShortcuts? Shortcuts() => machine.Install() is { } install
             ? new ProfileShortcuts(machine.Icons, machine.Command, install, machine.Home) : null;

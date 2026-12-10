@@ -9,7 +9,7 @@ namespace Switcher;
 /// <summary>The chat writes: staged steps are planned (reads only), shown, then applied. Core does the work.</summary>
 public static class ChatOpsEndpoints
 {
-    private static readonly Lazy<ProfileRunServices> Run = new(ProfileRunServices.Windows);
+    private static readonly Lazy<ProfileRunServices> Run = ProfileRunServices.Shared;
 
     public static void Register(Dispatcher calls) => Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)));
 
