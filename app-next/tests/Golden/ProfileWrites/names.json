@@ -1,0 +1,372 @@
+[
+    {
+        "name":  "",
+        "except":  "",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "",
+        "except":  "Work",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "   ",
+        "except":  "",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "   ",
+        "except":  "Work",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "a\\b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\\b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a/b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a/b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a:b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a:b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a*b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a*b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a?b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a?b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\"b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\"b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\u003cb",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\u003cb",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a|b",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a|b",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\tb",
+        "except":  "",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a\tb",
+        "except":  "Work",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  ".hidden",
+        "except":  "",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  ".hidden",
+        "except":  "Work",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "end.",
+        "except":  "",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "end.",
+        "except":  "Work",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "end ",
+        "except":  "",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "end ",
+        "except":  "Work",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  " lead",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  " lead",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "CON",
+        "except":  "",
+        "problem":  "\u0027CON\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "CON",
+        "except":  "Work",
+        "problem":  "\u0027CON\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "con.txt",
+        "except":  "",
+        "problem":  "\u0027con.txt\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "con.txt",
+        "except":  "Work",
+        "problem":  "\u0027con.txt\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "Com1",
+        "except":  "",
+        "problem":  "\u0027Com1\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "Com1",
+        "except":  "Work",
+        "problem":  "\u0027Com1\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "COM10",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "COM10",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "LPT9",
+        "except":  "",
+        "problem":  "\u0027LPT9\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "LPT9",
+        "except":  "Work",
+        "problem":  "\u0027LPT9\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "NUL",
+        "except":  "",
+        "problem":  "\u0027NUL\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "NUL",
+        "except":  "Work",
+        "problem":  "\u0027NUL\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "console",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "console",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "except":  "",
+        "problem":  "Name is too long (40 characters max)."
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "except":  "Work",
+        "problem":  "Name is too long (40 characters max)."
+    },
+    {
+        "name":  "Add account",
+        "except":  "",
+        "problem":  "\u0027Add account\u0027 is the name of the switcher\u0027s own shortcut."
+    },
+    {
+        "name":  "Add account",
+        "except":  "Work",
+        "problem":  "\u0027Add account\u0027 is the name of the switcher\u0027s own shortcut."
+    },
+    {
+        "name":  "add Account",
+        "except":  "",
+        "problem":  "\u0027Add account\u0027 is the name of the switcher\u0027s own shortcut."
+    },
+    {
+        "name":  "add Account",
+        "except":  "Work",
+        "problem":  "\u0027Add account\u0027 is the name of the switcher\u0027s own shortcut."
+    },
+    {
+        "name":  "Work",
+        "except":  "",
+        "problem":  "A profile named \u0027Work\u0027 already exists."
+    },
+    {
+        "name":  "Work",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "WORK",
+        "except":  "",
+        "problem":  "A profile named \u0027WORK\u0027 already exists."
+    },
+    {
+        "name":  "WORK",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "Job",
+        "except":  "",
+        "problem":  "A profile named \u0027Job\u0027 already exists."
+    },
+    {
+        "name":  "Job",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "job",
+        "except":  "",
+        "problem":  "A profile named \u0027job\u0027 already exists."
+    },
+    {
+        "name":  "job",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "Main",
+        "except":  "",
+        "problem":  "A profile named \u0027Main\u0027 already exists."
+    },
+    {
+        "name":  "Main",
+        "except":  "Work",
+        "problem":  "A profile named \u0027Main\u0027 already exists."
+    },
+    {
+        "name":  "Default",
+        "except":  "",
+        "problem":  "A profile named \u0027Default\u0027 already exists."
+    },
+    {
+        "name":  "Default",
+        "except":  "Work",
+        "problem":  "A profile named \u0027Default\u0027 already exists."
+    },
+    {
+        "name":  "Personal",
+        "except":  "",
+        "problem":  "A profile named \u0027Personal\u0027 already exists."
+    },
+    {
+        "name":  "Personal",
+        "except":  "Work",
+        "problem":  "A profile named \u0027Personal\u0027 already exists."
+    },
+    {
+        "name":  "Busy",
+        "except":  "",
+        "problem":  "A profile named \u0027Busy\u0027 already exists."
+    },
+    {
+        "name":  "Busy",
+        "except":  "Work",
+        "problem":  "A profile named \u0027Busy\u0027 already exists."
+    },
+    {
+        "name":  "Fresh",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "Fresh",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "Đề an",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "Đề an",
+        "except":  "Work",
+        "problem":  null
+    },
+    {
+        "name":  "Account 2",
+        "except":  "",
+        "problem":  null
+    },
+    {
+        "name":  "Account 2",
+        "except":  "Work",
+        "problem":  null
+    }
+]

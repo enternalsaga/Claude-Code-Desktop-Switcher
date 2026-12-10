@@ -32,15 +32,12 @@ public sealed class SettingsStore(string path, Action? waitBeforeRetry = null)
     /// </summary>
     public void Set(string name, JsonNode? value)
     {
-        var bag = Load();
-        var existing = bag.Select(p => p.Key).FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
-        bag[existing ?? name] = value?.DeepClone();
-
+        var bytes = BytesWith(name, value);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         var temp = $"{Path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(temp, bag.ToJsonString(Indented), new UTF8Encoding(true));
+            File.WriteAllBytes(temp, bytes);
             if (File.Exists(Path)) File.Replace(temp, Path, Path + ".bak");
             else File.Move(temp, Path);
         }
@@ -48,6 +45,15 @@ public sealed class SettingsStore(string path, Action? waitBeforeRetry = null)
         {
             if (File.Exists(temp)) File.Delete(temp);
         }
+    }
+
+    /// <summary>The whole file with that one name set, for a caller that writes it through <see cref="SafeWriter"/>.</summary>
+    public byte[] BytesWith(string name, JsonNode? value)
+    {
+        var bag = Load();
+        var existing = bag.Select(p => p.Key).FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+        bag[existing ?? name] = value?.DeepClone();
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(bag.ToJsonString(Indented))];
     }
 
     // empty for a missing or damaged file; throws when the file cannot be opened

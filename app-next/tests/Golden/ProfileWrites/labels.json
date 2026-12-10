@@ -1,0 +1,56 @@
+[
+    {
+        "id":  "Work",
+        "label":  "Đề an",
+        "labels":  {
+                       "Work":  "Đề an"
+                   }
+    },
+    {
+        "id":  "Personal",
+        "label":  "Home",
+        "labels":  {
+                       "Personal":  "Home",
+                       "Work":  "Đề an"
+                   }
+    },
+    {
+        "id":  "work",
+        "label":  "Job",
+        "labels":  {
+                       "Personal":  "Home",
+                       "Work":  "Job"
+                   }
+    },
+    {
+        "id":  "Personal",
+        "label":  "Personal",
+        "labels":  {
+                       "Work":  "Job"
+                   }
+    },
+    {
+        "id":  "Busy",
+        "label":  "  ",
+        "labels":  {
+                       "Work":  "Job"
+                   }
+    },
+    {
+        "id":  "Running",
+        "label":  "running",
+        "labels":  {
+                       "Running":  "running",
+                       "Work":  "Job"
+                   }
+    },
+    {
+        "id":  "Default",
+        "label":  "Main",
+        "labels":  {
+                       "Default":  "Main",
+                       "Running":  "running",
+                       "Work":  "Job"
+                   }
+    }
+]

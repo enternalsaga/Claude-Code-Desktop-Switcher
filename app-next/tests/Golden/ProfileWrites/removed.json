@@ -1,0 +1,69 @@
+{
+    "cases":  [
+                  {
+                      "id":  "Default",
+                      "problem":  "The Default profile cannot be deleted.",
+                      "labels":  {
+                                     "Default":  "Main",
+                                     "Running":  "running",
+                                     "Work":  "Job"
+                                 }
+                  },
+                  {
+                      "id":  "Busy",
+                      "problem":  "Close the \u0027Busy\u0027 window before deleting it.",
+                      "labels":  {
+                                     "Default":  "Main",
+                                     "Running":  "running",
+                                     "Work":  "Job"
+                                 }
+                  },
+                  {
+                      "id":  "Work",
+                      "problem":  null,
+                      "labels":  {
+                                     "Default":  "Main",
+                                     "Running":  "running"
+                                 }
+                  },
+                  {
+                      "id":  "Personal",
+                      "problem":  null,
+                      "labels":  {
+                                     "Default":  "Main",
+                                     "Running":  "running"
+                                 }
+                  }
+              ],
+    "tree":  [
+                 "ClaudeProfile-Blocked\\",
+                 "ClaudeProfile-Blocked\\keep.txt",
+                 "ClaudeProfile-Busy\\",
+                 "ClaudeProfile-Busy\\config.json",
+                 "ClaudeProfile-Stranded\\",
+                 "ClaudeProfile-Stranded\\config.json",
+                 "ClaudeProfiles\\",
+                 "ClaudeProfiles\\.switcher\\",
+                 "ClaudeProfiles\\.switcher\\icons\\",
+                 "ClaudeProfiles\\.switcher\\icons\\Work2.ico",
+                 "ClaudeProfiles\\Blocked\\",
+                 "ClaudeProfiles\\Blocked\\config.json",
+                 "ClaudeProfiles\\Busy -\u003e",
+                 "ClaudeProfiles\\Running\\",
+                 "ClaudeProfiles\\Running\\config.json",
+                 "ClaudeProfiles\\Stranded -\u003e",
+                 "Packages\\",
+                 "Packages\\Claude_test\\",
+                 "Packages\\Claude_test\\LocalCache\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Personal\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Personal\\claude-code-sessions\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Personal\\claude-code-sessions\\a.json",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Stranded\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfiles\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfiles\\Stranded\\",
+                 "Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfiles\\Stranded\\claude-code-sessions\\",
+                 "Packages\\Claude_test\\LocalCache\\Roaming\\",
+                 "Packages\\Claude_test\\LocalCache\\Roaming\\Claude\\"
+             ]
+}

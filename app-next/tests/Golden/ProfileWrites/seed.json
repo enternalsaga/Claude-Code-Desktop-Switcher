@@ -1,0 +1,19 @@
+[
+    "d|ClaudeProfiles\\.switcher\\icons",
+    "f|ClaudeProfiles\\.switcher\\icons\\Work.ico",
+    "f|ClaudeProfiles\\.switcher\\icons\\Work-W.ico",
+    "f|ClaudeProfiles\\.switcher\\icons\\Work2.ico",
+    "f|ClaudeProfile-Work\\config.json",
+    "f|ClaudeProfile-Work\\Cache\\data",
+    "f|ClaudeProfiles\\Personal\\config.json",
+    "f|ClaudeProfiles\\Busy\\config.json",
+    "d|ClaudeProfile-Busy\\ChromeNativeHost",
+    "f|ClaudeProfiles\\Blocked\\config.json",
+    "f|ClaudeProfile-Blocked\\keep.txt",
+    "f|ClaudeProfiles\\Running\\config.json",
+    "f|ClaudeProfiles\\Stranded\\config.json",
+    "f|Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfiles\\Personal\\claude-code-sessions\\a.json",
+    "d|Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfiles\\Stranded\\claude-code-sessions",
+    "d|Packages\\Claude_test\\LocalCache\\Local\\ClaudeProfile-Stranded",
+    "d|Packages\\Claude_test\\LocalCache\\Roaming\\Claude"
+]
