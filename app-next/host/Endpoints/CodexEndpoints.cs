@@ -105,7 +105,7 @@ public static class CodexEndpoints
     private static List<MissingChat> Find(CodexServices s, CodexProfile profile, CancellationToken cancel)
     {
         string? failure = null;
-        var found = Repair(s, m => failure = m).Find(profile, cancel);
+        var found = Repair(s, m => failure = m).Find(profile, ct: cancel);
         return failure is null ? found : throw new BridgeException(BridgeError.Internal, failure);
     }
 }

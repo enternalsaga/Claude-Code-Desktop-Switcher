@@ -26,9 +26,11 @@ public sealed class CodexRepair(Func<IReadOnlyList<CodexProfile>> profiles, Safe
 
     /// <summary>
     /// Rollouts Codex does not list properly. Reason: no-thread-row, compressed-rollout, archived, provider-mismatch or
-    /// not-in-session-index. Reads only, never throws: an error gives an empty list and one log line.
+    /// not-in-session-index. The last is listed only with <paramref name="includeIndexOnly"/>: current Codex no longer writes
+    /// session_index.jsonl, so a missing line there is normal. Reads only, never throws: an error gives an empty list and one
+    /// log line.
     /// </summary>
-    public List<MissingChat> Find(CodexProfile profile, CancellationToken ct = default)
+    public List<MissingChat> Find(CodexProfile profile, bool includeIndexOnly = false, CancellationToken ct = default)
     {
         try
         {
@@ -42,6 +44,7 @@ public sealed class CodexRepair(Func<IReadOnlyList<CodexProfile>> profiles, Safe
                 else if (row.Archived) reason = "archived";
                 else if (!CodexChats.ProviderSupported(profile.CodexHome, row.Provider)) reason = "provider-mismatch";
                 else if (!indexed.Contains(id)) reason = "not-in-session-index";
+                if (reason == "not-in-session-index" && !includeIndexOnly) continue;
                 if (reason is null) continue;
                 items.Add(new MissingChat("codex", profile.Id, id, file.FullName, reason, reason is "no-thread-row" or "not-in-session-index",
                     facts is null ? "" : Transcript.Sentence(facts.FirstUserText),

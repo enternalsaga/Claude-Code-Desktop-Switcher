@@ -149,7 +149,10 @@ public sealed class CodexAppServerTests : IDisposable
         var asked = new List<string>();
         var repair = new CodexRepair(() => [home], new SafeWriter(fx.At("switcher")), new ProfileGuard(fx.Map), (_, id) => { asked.Add(id); return true; });
 
-        var items = repair.Find(home);
+        // a missing index line alone is normal in current Codex
+        Assert.Equal([(NoRow, "no-thread-row"), (Packed, "compressed-rollout")],
+            repair.Find(home).Select(i => (i.Id, i.Reason)).OrderBy(i => i.Id));
+        var items = repair.Find(home, includeIndexOnly: true);
         Assert.Equal([(NoRow, "no-thread-row"), (NoLine, "not-in-session-index"), (Packed, "compressed-rollout")],
             items.Select(i => (i.Id, i.Reason)).OrderBy(i => i.Id));
         Assert.Equal("Fix the bug", items.Single(i => i.Id == NoRow).Title);
