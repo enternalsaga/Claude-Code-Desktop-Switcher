@@ -1,0 +1,32 @@
+[
+    {
+        "path":  "H:\\AI_Software\\Switcher\\src",
+        "absolute":  "H:\\AI_Software\\Switcher\\src",
+        "root":  "Proj",
+        "relative":  "src"
+    },
+    {
+        "path":  "h:\\ai_software\\Other\\deep",
+        "absolute":  "h:\\ai_software\\Other\\deep",
+        "root":  "AI_Software",
+        "relative":  "Other\\deep"
+    },
+    {
+        "path":  "H:\\AI_Software",
+        "absolute":  "H:\\AI_Software",
+        "root":  "AI_Software",
+        "relative":  ""
+    },
+    {
+        "path":  "H:\\AI_Software2\\x",
+        "absolute":  "H:\\AI_Software2\\x",
+        "root":  null,
+        "relative":  null
+    },
+    {
+        "path":  "C:\\Users\\x\\Docs\\a",
+        "absolute":  "C:\\Users\\x\\Docs\\a",
+        "root":  "Docs",
+        "relative":  "a"
+    }
+]

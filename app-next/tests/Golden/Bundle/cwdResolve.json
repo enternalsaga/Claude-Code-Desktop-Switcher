@@ -1,0 +1,92 @@
+[
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "x\\y",
+        "resolved":  "E:\\Work\\x\\y"
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "ai_software",
+        "relative":  "",
+        "resolved":  "E:\\Work"
+    },
+    {
+        "absolute":  "X:\\a",
+        "root":  "Unknown",
+        "relative":  "a",
+        "resolved":  null
+    },
+    {
+        "absolute":  "C:\\proj",
+        "root":  null,
+        "relative":  null,
+        "resolved":  "C:\\proj"
+    },
+    {
+        "absolute":  "\\\\srv\\share\\p",
+        "root":  null,
+        "relative":  null,
+        "resolved":  "\\\\srv\\share\\p"
+    },
+    {
+        "absolute":  "rel\\path",
+        "root":  null,
+        "relative":  null,
+        "resolved":  null
+    },
+    {
+        "absolute":  "",
+        "root":  null,
+        "relative":  null,
+        "resolved":  null
+    },
+    {
+        "absolute":  "C:\\a\nb",
+        "root":  null,
+        "relative":  null,
+        "resolved":  null
+    },
+    {
+        "absolute":  "\\\\",
+        "root":  null,
+        "relative":  null,
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "..\\..\\Windows",
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "a/../b",
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "C:\\x",
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "\\x",
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "a\tb",
+        "resolved":  null
+    },
+    {
+        "absolute":  "H:\\x",
+        "root":  "AI_Software",
+        "relative":  "x.y\\z w",
+        "resolved":  "E:\\Work\\x.y\\z w"
+    }
+]

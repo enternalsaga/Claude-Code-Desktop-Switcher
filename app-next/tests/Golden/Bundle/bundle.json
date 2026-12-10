@@ -1,0 +1,59 @@
+{
+    "names":  [
+                  "native/a-b.json",
+                  "native/ab.json",
+                  "native/Z_1.json",
+                  "native/a.b",
+                  "native/agent-1.jsonl",
+                  "native/agent_1.jsonl",
+                  "transcript.md"
+              ],
+    "content":  "Đề án",
+    "chatKey":  "claude:abc",
+    "title":  "key [REDACTED]",
+    "files":  [
+                  {
+                      "role":  "native",
+                      "path":  "native/a-b.json",
+                      "size":  25,
+                      "sha256":  "3e8ee7152bad3b4d14863a643d542a95e70351bdad9336a42614569c03ba5a52"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "native/ab.json",
+                      "size":  24,
+                      "sha256":  "71f2c23cc08425710cfe38ca1c1ee04a6dcfed70c753a11244fc4b72523fa3c2"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "native/Z_1.json",
+                      "size":  25,
+                      "sha256":  "5dff4262642d56516b1f2fd09028766ea6f4bd87e4b6380987b3723d8decab6c"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "native/a.b",
+                      "size":  20,
+                      "sha256":  "da750d819c91ad0cb55eb85dacad1da0b637825a07f2583cd146a6d8c4428e4b"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "native/agent-1.jsonl",
+                      "size":  30,
+                      "sha256":  "44562e2e7b3bda35ed5ebb036e058e099eed378d2fc43cf2b0ad4b4d34f7149c"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "native/agent_1.jsonl",
+                      "size":  30,
+                      "sha256":  "4133c1a6cfa2af77d9077cdba14df80d12a319f10acb34cd0ae26216e64d2da8"
+                  },
+                  {
+                      "role":  "native",
+                      "path":  "transcript.md",
+                      "size":  23,
+                      "sha256":  "2dbfabf09127448b95690d117b36afb7a414e6e8496413c2fc8b5c06ea514473"
+                  }
+              ],
+    "contentSha256":  "f4f67ee33e0d5f64536e07b5552241025f8f74e006171633c50172090267cd69"
+}
