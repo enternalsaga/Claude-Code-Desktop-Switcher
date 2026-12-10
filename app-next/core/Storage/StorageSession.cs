@@ -1,7 +1,8 @@
 namespace Switcher.Core;
 
 /// <summary>One piece of a session on disk. Kind: file, dir or row (a database row, never touched by the writes).</summary>
-public sealed record StoragePart(string Role, string Path, string Kind, long Bytes = 0, long MTimeTicks = 0, string ProfileId = "");
+public sealed record StoragePart(string Role, string Path, string Kind, long Bytes = 0, long MTimeTicks = 0, string ProfileId = "",
+    int Files = 1);
 
 public sealed record StorageProfile(string Id, string Name);
 

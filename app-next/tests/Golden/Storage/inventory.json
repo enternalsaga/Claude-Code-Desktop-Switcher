@@ -1,0 +1,91 @@
+{
+    "sessions":  [
+                     {
+                         "key":  "antigravity:0b7e0000-0000-4000-8000-00000000c0de.a172cedc",
+                         "title":  "Preview text",
+                         "cwd":  "C:\\work\\My App",
+                         "lastActivity":  1794553726213,
+                         "created":  null,
+                         "bytes":  6000,
+                         "profiles":  "app",
+                         "parts":  "brain:dir:1200:1 conversation-db:file:4000:1 conversation-wal:file:800:1 summary-row:row:0:0",
+                         "flags":  ""
+                     },
+                     {
+                         "key":  "claude:aaaaaaaa-0000-4000-8000-000000000001",
+                         "title":  "Shared chat, newer",
+                         "cwd":  "C:\\work\\beta",
+                         "lastActivity":  1794303000000,
+                         "created":  1762761600000,
+                         "bytes":  1707,
+                         "profiles":  "Default,Work",
+                         "parts":  "cli-dir:dir:1000:1 profile-meta:file:157:1 profile-meta:file:164:1 transcript:file:386:1",
+                         "flags":  "Trimmable"
+                     },
+                     {
+                         "key":  "claude:aaaaaaaa-0000-4000-8000-000000000002",
+                         "title":  "AI name",
+                         "cwd":  "C:\\work\\alpha",
+                         "lastActivity":  1794384000000,
+                         "created":  1794384000000,
+                         "bytes":  233,
+                         "profiles":  "",
+                         "parts":  "transcript:file:233:1",
+                         "flags":  "Trimmable"
+                     },
+                     {
+                         "key":  "claude:aaaaaaaa-0000-4000-8000-000000000003",
+                         "title":  "Renamed",
+                         "cwd":  "C:\\work\\alpha",
+                         "lastActivity":  1794483900000,
+                         "created":  1794470400000,
+                         "bytes":  200572,
+                         "profiles":  "",
+                         "parts":  "transcript:file:200572:1",
+                         "flags":  "Trimmable"
+                     },
+                     {
+                         "key":  "claude:local_x9",
+                         "title":  "No transcript",
+                         "cwd":  null,
+                         "lastActivity":  1762700000000,
+                         "created":  null,
+                         "bytes":  56,
+                         "profiles":  "Default",
+                         "parts":  "profile-meta:file:56:1",
+                         "flags":  ""
+                     },
+                     {
+                         "key":  "codex:019a0000-0000-7000-8000-00000000000a.37a8eec1",
+                         "title":  "Codex active",
+                         "cwd":  "C:\\work\\alpha",
+                         "lastActivity":  1762800000123,
+                         "created":  1762700000000,
+                         "bytes":  100,
+                         "profiles":  "Default",
+                         "parts":  "rollout:file:100:1 threads-row:row:0:0",
+                         "flags":  "Trimmable"
+                     },
+                     {
+                         "key":  "codex:019a0000-0000-7000-8000-00000000000b.37a8eec1",
+                         "title":  "Named",
+                         "cwd":  "C:\\work\\beta",
+                         "lastActivity":  1762100000000,
+                         "created":  1762000000000,
+                         "bytes":  3000,
+                         "profiles":  "Default",
+                         "parts":  "rollout:file:3000:1 threads-row:row:0:0",
+                         "flags":  "CodexArchived,HasZst,Subagent"
+                     }
+                 ],
+    "profiles":  [
+                     "claude/Default 2 1763 1707",
+                     "claude/Work 1 1707 1707",
+                     "codex/Default 2 3100 0",
+                     "antigravity/app 1 6000 0"
+                 ],
+    "cliOnly":  {
+                    "sessions":  2,
+                    "bytes":  200805
+                }
+}

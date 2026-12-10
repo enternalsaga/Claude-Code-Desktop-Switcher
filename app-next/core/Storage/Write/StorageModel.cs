@@ -3,7 +3,7 @@ namespace Switcher.Core;
 /// <summary>A refused or failed storage write; the message starts with the code the PowerShell app uses.</summary>
 public sealed class StorageException(string message) : IOException(message);
 
-public sealed record StorageClaudeRoot(string Id, string Name, string SessionRoot, bool IsDefault);
+public sealed record StorageClaudeRoot(string Id, string Name, string SessionRoot, bool IsDefault, string DataDir = "");
 
 public sealed record StorageHome(string Id, string Name, string Home);
 

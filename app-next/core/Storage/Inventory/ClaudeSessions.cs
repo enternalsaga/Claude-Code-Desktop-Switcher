@@ -1,0 +1,141 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Switcher.Core;
+
+/// <summary>
+/// One session per transcript id: the jsonl, its folder and the local file of every profile that lists it. A session no
+/// profile lists is CLI-only.
+/// </summary>
+public static partial class StorageInventory
+{
+    private sealed record ProfileRef(string ProfileId, string ProfileName, FileInfo File, StorageLocalMeta Meta, bool Unreadable);
+
+    private static List<StorageSession> Claude(StorageRoots roots, Scan scan)
+    {
+        var refs = ProfileRefs(roots.ClaudeProfiles, scan);
+        var transcripts = Transcripts(roots.ClaudeProjects, scan.Ct);
+        scan.Expect("claude", refs.Count + transcripts.Count);
+        ReadAhead(transcripts.Where(t => t.File is not null).Select(t => t.File!), scan, StorageMetaReader.Transcript);
+
+        var by = new Dictionary<string, Builder>(Same);
+        foreach (var (cli, file, folder) in transcripts)
+        {
+            if (scan.Ct.IsCancellationRequested) break;
+            if (!by.TryGetValue(cli, out var b)) by[cli] = b = new Builder("claude", cli);
+            if (file is not null)
+            {
+                b.Parts.Add(new StoragePart("transcript", file.FullName, "file", file.Length, file.LastWriteTimeUtc.Ticks));
+                if (!DirMeasure.IsCloudPlaceholder(file.Attributes))
+                {
+                    try
+                    {
+                        var m = scan.Cache.Get(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, StorageMetaReader.Transcript);
+                        b.AltTitle ??= m.Title;
+                        b.Cwd ??= m.Cwd;
+                        if (m.Last > b.Activity) b.Activity = m.Last.Value;
+                        b.Created ??= m.First;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // not known what it holds, so nothing may remove it
+                        b.Flags = b.Flags with { DbUnreadable = true };
+                        scan.Warnings.Add($"Could not read {file.FullName}: {ex.Message}");
+                    }
+                }
+            }
+            if (folder is not null)
+            {
+                var size = DirMeasure.Measure(folder.FullName, scan.Ct);
+                b.Parts.Add(new StoragePart("cli-dir", folder.FullName, "dir", size.Bytes, size.NewestTicks, Files: size.Files));
+            }
+            scan.Step("claude");
+        }
+        foreach (var r in refs)
+        {
+            var id = r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);
+            if (!by.TryGetValue(id, out var b)) by[id] = b = new Builder("claude", id);
+            b.Parts.Add(new StoragePart("profile-meta", r.File.FullName, "file", r.File.Length, r.File.LastWriteTimeUtc.Ticks, r.ProfileId));
+            b.Profile(r.ProfileId, r.ProfileName);
+            if (r.Unreadable) b.Flags = b.Flags with { DbUnreadable = true };
+            var at = r.Meta.Activity ?? Milliseconds(r.File.LastWriteTimeUtc.Ticks);
+            if (r.Meta.Title is not null && at > b.RefAt) (b.RefTitle, b.RefAt) = (r.Meta.Title, at);
+            if (r.Meta.Cwd is not null) b.Cwd = r.Meta.Cwd;
+            if (at > b.Activity) b.Activity = at;
+            if (r.Meta.Created is not null) b.Created = r.Meta.Created;
+            scan.Step("claude");
+        }
+        var unreadable = refs.Any(r => r.Unreadable);
+        return by.Select(pair =>
+        {
+            var (id, b) = (pair.Key, pair.Value);
+            // it may belong to the profile file that could not be read
+            if (b.Profiles.Count == 0 && unreadable) b.Flags = b.Flags with { DbUnreadable = true };
+            b.Flags = b.Flags with { Trimmable = b.Parts.Any(p => p.Role == "transcript") };
+            if (b.AltTitle is null && b.RefTitle is null && id.Length >= 8) b.AltTitle = "Chat " + id[..8];
+            return b.Build();
+        }).ToList();
+    }
+
+    // first reads of many files go in parallel; a file that fails here is read again, in turn, by the caller, who reports it
+    private static void ReadAhead<T>(IEnumerable<FileInfo> files, Scan scan, Func<string, T> read)
+    {
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, Environment.ProcessorCount) };
+        Parallel.ForEach(files.Where(f => !DirMeasure.IsCloudPlaceholder(f.Attributes)), options, file =>
+        {
+            if (scan.Ct.IsCancellationRequested) return;
+            try { scan.Cache.Get(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, read); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        });
+    }
+
+    private static List<ProfileRef> ProfileRefs(IReadOnlyList<StorageClaudeRoot> profiles, Scan scan)
+    {
+        var found = new List<(StorageClaudeRoot Profile, FileInfo File)>();
+        foreach (var profile in profiles)
+            foreach (var account in DirMeasure.Entries(profile.SessionRoot).OfType<DirectoryInfo>())
+                foreach (var organisation in DirMeasure.Entries(account.FullName).OfType<DirectoryInfo>())
+                    found.AddRange(DirMeasure.Entries(organisation.FullName).OfType<FileInfo>()
+                        .Where(f => f.Name.StartsWith("local_", StringComparison.OrdinalIgnoreCase) && Same.Equals(f.Extension, ".json"))
+                        .Select(f => (profile, f)));
+        ReadAhead(found.Select(f => f.File), scan, StorageMetaReader.Local);
+
+        var refs = new List<ProfileRef>();
+        foreach (var (profile, file) in found)
+        {
+            if (scan.Ct.IsCancellationRequested) break;
+            var meta = new StorageLocalMeta();
+            var unreadable = false;
+            try { meta = scan.Cache.Get(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, StorageMetaReader.Local); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                unreadable = true;
+                scan.Warnings.Add($"Could not read {file.FullName}: {ex.Message} The sessions of this profile are marked unreadable until the next scan can read it.");
+            }
+            refs.Add(new ProfileRef(profile.Id, profile.Name, file, meta, unreadable));
+        }
+        return refs;
+    }
+
+    // every <slug>\<id>.jsonl under projects with its <id> folder (subagents, tool results), and an <id> folder on its own
+    private static List<(string Cli, FileInfo? File, DirectoryInfo? Folder)> Transcripts(string projects, CancellationToken ct)
+    {
+        var found = new List<(string, FileInfo?, DirectoryInfo?)>();
+        foreach (var slug in DirMeasure.Entries(projects).OfType<DirectoryInfo>())
+        {
+            if (ct.IsCancellationRequested) break;
+            var entries = DirMeasure.Entries(slug.FullName);
+            var folders = entries.OfType<DirectoryInfo>().ToDictionary(d => d.Name, Same);
+            var seen = new HashSet<string>(Same);
+            foreach (var file in entries.OfType<FileInfo>().Where(f => Same.Equals(f.Extension, ".jsonl")))
+            {
+                var cli = Path.GetFileNameWithoutExtension(file.Name);
+                seen.Add(cli);
+                found.Add((cli, file, folders.GetValueOrDefault(cli)));
+            }
+            found.AddRange(folders.Where(f => !seen.Contains(f.Key) && Regex.IsMatch(f.Key, $@"\A{GuidPattern}\z"))
+                .Select(f => (f.Key, (FileInfo?)null, (DirectoryInfo?)f.Value)));
+        }
+        return found;
+    }
+}
