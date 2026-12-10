@@ -20,6 +20,7 @@ export interface ChatInfo {
   spawnedFrom: string | null;
   account: string;
   org: string;
+  projectKey: string;
 }
 
 export interface ChatList {

@@ -14,12 +14,17 @@ public static class ChatTree
     public static string ParentId(ListedChat chat) =>
         !string.IsNullOrEmpty(chat.SpawnedFrom) ? chat.SpawnedFrom : chat.Parent ?? "";
 
-    /// <summary>The working folder of a chat; "" for none and for the scratch folders Claude makes for chats without one.</summary>
-    public static string ProjectFolder(ListedChat chat)
+    /// <summary>
+    /// The one project key of a working folder, for the tree groups and the project filter: the full folder without a trailing
+    /// backslash; "" ("no folder") for none and for every scratch workspace Claude makes. Compare ignoring case.
+    /// </summary>
+    public static string ProjectKey(string? cwd)
     {
-        var cwd = (chat.Cwd ?? "").TrimEnd('\\');
-        return cwd.Contains(@"\scratch-workspaces\", StringComparison.OrdinalIgnoreCase) ? "" : cwd;
+        var folder = (cwd ?? "").Trim().TrimEnd('\\');
+        return folder.Contains(@"\scratch-workspaces\", StringComparison.OrdinalIgnoreCase) ? "" : folder;
     }
+
+    public static string ProjectFolder(ListedChat chat) => ProjectKey(chat.Cwd);
 
     /// <summary>The rows in the order to draw them. Siblings keep the order of <paramref name="chats"/>, so sort first.</summary>
     public static List<ChatTreeRow> Rows(IReadOnlyList<ListedChat> chats, IReadOnlySet<string>? collapsed = null)

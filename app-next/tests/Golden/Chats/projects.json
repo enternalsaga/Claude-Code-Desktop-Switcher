@@ -1,0 +1,38 @@
+[
+    {
+        "record":  "{\"cwd\":\"D:\\\\a\\\\proj\"}",
+        "key":  "D:\\a\\proj"
+    },
+    {
+        "record":  "{\"cwd\":\"E:\\\\b\\\\proj\"}",
+        "key":  "E:\\b\\proj"
+    },
+    {
+        "record":  "{\"cwd\":\" D:\\\\A\\\\Proj\\\\ \"}",
+        "key":  "D:\\A\\Proj"
+    },
+    {
+        "record":  "{\"originCwd\":\"F:\\\\only\\\\origin\"}",
+        "key":  "F:\\only\\origin"
+    },
+    {
+        "record":  "{\"cwd\":\"\",\"workingDirectory\":\"G:\\\\wd\"}",
+        "key":  "G:\\wd"
+    },
+    {
+        "record":  "{\"cwd\":\"C:\\\\x\\\\scratch-workspaces\\\\one\"}",
+        "key":  ""
+    },
+    {
+        "record":  "{\"cwd\":\"C:\\\\y\\\\Scratch-Workspaces\\\\two\\\\\"}",
+        "key":  ""
+    },
+    {
+        "record":  "{\"projectPath\":\"H:\\\\not\\\\used\"}",
+        "key":  ""
+    },
+    {
+        "record":  "{}",
+        "key":  ""
+    }
+]

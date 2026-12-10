@@ -22,6 +22,14 @@ $sets = @(foreach ($id in 'p', 'k1', 'o', 's', 'late', 'c1', 'nobody') {
 $headers = @(foreach ($cwd in '', 'D:\Proj', 'E:\a b') { [ordered]@{ cwd = $cwd; text = (Get-ChatGroupHeader -Cwd $cwd -Count 3) } })
 $tree = [ordered]@{ nodes = $nodes; trees = $trees; sets = $sets; headers = $headers }
 
+# ---- project keys: the adapter's folder (cwd, originCwd, workingDirectory) as Get-ChatProjectFolder groups it ----------------
+$records = @('{"cwd":"D:\\a\\proj"}', '{"cwd":"E:\\b\\proj"}', '{"cwd":" D:\\A\\Proj\\ "}', '{"originCwd":"F:\\only\\origin"}', '{"cwd":"","workingDirectory":"G:\\wd"}',
+    '{"cwd":"C:\\x\\scratch-workspaces\\one"}', '{"cwd":"C:\\y\\Scratch-Workspaces\\two\\"}', '{"projectPath":"H:\\not\\used"}', '{}')
+$projects = @(foreach ($r in $records) {
+    $cwd = Get-FirstValue ($r | ConvertFrom-Json) 'cwd', 'originCwd', 'workingDirectory'
+    [ordered]@{ record = $r; key = (Get-ChatProjectFolder ([pscustomobject]@{ Tooltip = $cwd })) }
+})
+
 # ---- statuses ------------------------------------------------------------------------------------------------------------------
 $catalog = @([pscustomobject]@{ chatKey = 'claude:c1'; bundleId = 'b1'; MachineName = 'OTHER-PC' }, [pscustomobject]@{ chatKey = 'claude:c2'; bundleId = 'b2'; MachineName = 'PC-C' },
     [pscustomobject]@{ chatKey = 'claude:c1'; bundleId = 'second'; MachineName = 'PC-B' })
@@ -121,4 +129,4 @@ try {
     $finder = [ordered]@{ sources = $sources; records = @($lists | ForEach-Object { [ordered]@{ file = $_[0]; text = $_[1] } }); cases = $missing }
 } finally { Remove-TestTempDir $tmp }
 
-return [ordered]@{ tree = $tree; statuses = $statuses; roots = $roots; when = $when; transcripts = $transcripts; sentences = $sentences; working = $sessions; missing = $finder }
+return [ordered]@{ projects = $projects; tree = $tree; statuses = $statuses; roots = $roots; when = $when; transcripts = $transcripts; sentences = $sentences; working = $sessions; missing = $finder }

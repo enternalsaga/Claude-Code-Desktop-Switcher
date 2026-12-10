@@ -5,11 +5,9 @@ public sealed record ListedChat(string ChatId, string Title, string? Cwd, double
 
 public static class ClaudeChats
 {
-    private static readonly string[] CwdNames = ["cwd", "originCwd", "workingDirectory"];
-
     /// <summary>The chats under a claude-code-sessions folder with their working folder (the claude ListChats adapter).</summary>
     public static List<ListedChat> List(string sessionRoot, string profileId = "", Action<int, int>? progress = null, CancellationToken ct = default) =>
         CodeSessions.List(sessionRoot, ct, progress)
-            .Select(s => new ListedChat(s.Id, s.Title, ChatHead.Read(s.File)?.FirstValue(CwdNames), s.Activity, s.Parent, s.SpawnedFrom, profileId))
+            .Select(s => new ListedChat(s.Id, s.Title, s.Cwd, s.Activity, s.Parent, s.SpawnedFrom, profileId))
             .ToList();
 }

@@ -39,6 +39,20 @@ public class ChatsGoldenTests
     }
 
     [Fact]
+    public void ProjectKeys()
+    {
+        var actual = Golden("projects").EnumerateArray().Select(c => Text(c, "record")!)
+            .Select(record => new { record, key = ChatReader.Parse("local_x", System.Text.Encoding.UTF8.GetBytes(record), DateTime.UnixEpoch, "a", "o").ProjectKey }).ToList();
+        ParityAssert.Golden("Chats", "projects", actual);
+
+        // two folders with one leaf name stay apart; every scratch workspace is the one "no folder" entry
+        var keys = actual.Select(a => a.key).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Assert.Contains(@"D:\a\proj", keys);
+        Assert.Contains(@"E:\b\proj", keys);
+        Assert.Single(keys, k => k.Length == 0);
+    }
+
+    [Fact]
     public void TheStatusTable()
     {
         var catalog = ChatStatuses.Index([new("claude:c1", "b1", null, "OTHER-PC"), new("claude:c2", "b2", null, "PC-C"), new("claude:c1", "second", null, "PC-B")]);

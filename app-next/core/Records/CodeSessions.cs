@@ -3,13 +3,15 @@ using System.Collections.Concurrent;
 namespace Switcher.Core;
 
 public sealed record CodeSession(string File, string Account, string Org, string Title, string Folder, DateTime UpdatedUtc,
-    string Id, string? Parent, string? SpawnedFrom, double Activity);
+    string Id, string? Parent, string? SpawnedFrom, double Activity, string? Cwd = null);
 
 /// <summary>The chat records of one profile (Get-CodeSessions): root\account\org\local_*.json.</summary>
 public static class CodeSessions
 {
     private static readonly string[] TitleNames = ["title", "name", "summary", "customTitle", "displayName"];
     private static readonly string[] FolderNames = ["cwd", "workingDirectory", "projectPath", "folder", "path"];
+    // the working folder the tree and the project filter group by (the claude ListChats adapter)
+    private static readonly string[] CwdNames = ["cwd", "originCwd", "workingDirectory"];
 
     /// <summary>
     /// The same chat under two accounts is listed once, from the file written last; newest file first. A record is large, so
@@ -62,6 +64,6 @@ public static class CodeSessions
             : Path.GetFileName(folder.TrimEnd('\\', '/'));
         var spawned = head?.SpawnedFrom?.FirstValue("sessionId");
         return new CodeSession(path, account, org, title, leaf, writtenUtc, id, head?.FirstValue("forkedFromSessionId"),
-            spawned, ChatHead.Activity(head, writtenUtc));
+            spawned, ChatHead.Activity(head, writtenUtc), head?.FirstValue(CwdNames));
     }
 }

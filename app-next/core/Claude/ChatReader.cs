@@ -1,6 +1,6 @@
 namespace Switcher.Core;
 
-public sealed record ChatInfo(string Id, string Title, string Folder, double Activity, string? Parent, string? SpawnedFrom, string Account, string Org);
+public sealed record ChatInfo(string Id, string Title, string Folder, double Activity, string? Parent, string? SpawnedFrom, string Account, string Org, string ProjectKey);
 
 /// <summary>
 /// The chat list the page shows. The record rules live in <see cref="CodeSessions"/> and <see cref="ChatHead"/>; this only
@@ -15,7 +15,7 @@ public static class ChatReader
     public static List<ChatInfo> Read(string root, Action<int, int>? progress = null) =>
         CodeSessions.List(root, progress: progress).Select(Info).OrderByDescending(c => c.Activity).ToList();
 
-    private static ChatInfo Info(CodeSession s) => new(s.Id, s.Title, s.Folder, s.Activity, s.Parent, s.SpawnedFrom, s.Account, s.Org);
+    private static ChatInfo Info(CodeSession s) => new(s.Id, s.Title, s.Folder, s.Activity, s.Parent, s.SpawnedFrom, s.Account, s.Org, ChatTree.ProjectKey(s.Cwd));
 
     internal static byte[] ReadShared(string path)
     {
