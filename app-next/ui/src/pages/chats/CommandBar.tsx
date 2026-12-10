@@ -2,6 +2,7 @@
 import { Icon, type IconName } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { mergeFor } from '../../dialogs/merge/MergeDialog';
+import { openSync } from '../../dialogs/sync/store';
 import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
@@ -42,15 +43,6 @@ const off = (label: string, icon: IconName): MenuEntry => ({ label, icon, disabl
 const needs = (label: string, icon: IconName, on: boolean, onSelect: () => void): MenuEntry =>
   ({ label, icon, disabled: on ? undefined : 'Tick a chat first', onSelect });
 
-function Off({ label, icon, text = label }: { label: string; icon: IconName; text?: string }) {
-  return (
-    <button type="button" class="btn" aria-disabled="true" title={`${label}: ${later}`}>
-      <Icon name={icon} />
-      {text}
-    </button>
-  );
-}
-
 function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why?: string; onClick: () => void }) {
   return (
     <button type="button" class="btn" aria-disabled={!!why} title={why} onClick={() => !why && onClick()}>
@@ -69,6 +61,10 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
   const refs = rows.map((c) => ({ id: c.id, title: c.title }));
   const clear = () => update(profile.id, { ticked: new Set() });
   const canMove = claude && n > 0 && !!target && target.harness === 'claude' && !busy();
+
+  // Drive sync takes Claude chats for now; the preview writes nothing
+  const drive = !claude ? later : n ? undefined : 'Tick a chat first';
+  const sync = (tab: 'pull' | 'push') => openSync({ profileId: profile.id, tab, keys: [...state.ticked].map((id) => `claude:${id}`), ticked: [...state.ticked] });
 
   const move = () => {
     if (!canMove) return;
@@ -114,8 +110,8 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
           </MenuButton>
         </span>
       )}
-      <Off label="Push to Drive" text="Push" icon="push" />
-      <Off label="Pull from Drive" text="Pull" icon="pull" />
+      <Act label="Push" icon="push" why={drive} onClick={() => sync('push')} />
+      <Act label="Pull" icon="pull" why={drive} onClick={() => sync('pull')} />
       {n > 0 && claude && (
         <>
           <span class="sep" />

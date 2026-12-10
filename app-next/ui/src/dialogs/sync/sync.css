@@ -1,0 +1,6 @@
+.dlg fieldset.fld{border:0;margin:0;padding:0;min-width:0}
+.dlg .fld legend{font-weight:600;padding:0;margin-bottom:6px}
+.dlg .fld input[type=password],.dlg .fld input[type=text]{height:26px;padding:0 8px;border:1px solid var(--ctl);border-radius:3px;background:var(--panel);font:inherit;color:inherit}
+.rootline{display:flex;align-items:center;gap:8px}
+.rootline input:last-of-type{flex:1;min-width:0}
+.dlg .lr select{max-width:100%}

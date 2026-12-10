@@ -1,11 +1,15 @@
 // The frame of each page. Their content arrives with the lanes that own ui\src\pages.
+import { SetupDialog } from '../dialogs/sync/SetupDialog';
+import { SyncDialog } from '../dialogs/sync/SyncDialog';
 import { ChatsPage } from '../pages/chats/ChatsPage';
+import { DrivePage } from '../pages/drive/DrivePage';
 import type { Page } from './store';
 
 const placeholders: Record<Exclude<Page, 'chats'>, string> = { drive: 'Drive', storage: 'Storage', settings: 'Settings' };
 
 export function CurrentPage({ id }: { id: Page }) {
-  if (id === 'chats') return <ChatsPage />;
+  if (id === 'chats') return <><ChatsPage /><SyncDialog /><SetupDialog /></>;
+  if (id === 'drive') return <><DrivePage /><SyncDialog /><SetupDialog /></>;
   return (
     <>
       <div class="ph">

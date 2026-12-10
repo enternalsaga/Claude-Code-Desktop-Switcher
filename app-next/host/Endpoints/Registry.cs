@@ -16,6 +16,7 @@ public static class Registry
         ChatsEndpoints.Register(calls);
         ChatOpsEndpoints.Register(calls);
         QuotaEndpoints.Register(calls);
+        SyncEndpoints.Register(calls);
         SettingsEndpoints.Register(calls);
         ProfileWriteEndpoints.Register(calls);
         ProfileEndpoints.Register(calls);

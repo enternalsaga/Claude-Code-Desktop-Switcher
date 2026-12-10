@@ -85,6 +85,28 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface DriveChoice {
+  index: number;
+  label: string;
+  mounted: boolean;
+}
+
+export interface DriveRow {
+  chatKey: string;
+  title: string;
+  harness: string;
+  from: string;
+  when: string;
+  activity: number;
+  status: string;
+  profileId: string | null;
+}
+
+export interface DriveView {
+  rows: DriveRow[];
+  refreshedAt: string;
+}
+
 export interface FileHolder {
   pid: number;
   name: string;
@@ -304,6 +326,126 @@ export interface SettingsView {
   folderRoots: PathRoot[];
 }
 
+export interface SyncPlanRow {
+  chatKey: string;
+  title: string;
+  action: string;
+  reason: string;
+  from: string;
+}
+
+export interface SyncPullApplyRequest {
+  plan: SyncPullPlan;
+  choices: Record<string, string>;
+}
+
+export interface SyncPullItem {
+  chatKey: string;
+  title: string;
+  action: string;
+  bundleId: string;
+  machineId: string;
+  machineName: string;
+  pushedAt: string;
+}
+
+export interface SyncPullPlan {
+  profileId: string;
+  rows: SyncPullItem[];
+}
+
+export interface SyncPullPlanRequest {
+  profileId: string;
+  chatKeys: string[] | null;
+}
+
+export interface SyncPullView {
+  plan: SyncPullPlan;
+  rows: SyncPlanRow[];
+}
+
+export interface SyncPushApplyRequest {
+  plan: SyncPushPlan;
+}
+
+export interface SyncPushItem {
+  chatId: string;
+  chatKey: string;
+  title: string;
+  action: string;
+  retentionDeletes: string[];
+}
+
+export interface SyncPushPlan {
+  profileId: string;
+  rows: SyncPushItem[];
+}
+
+export interface SyncPushPlanRequest {
+  profileId: string;
+  scope: string;
+  chatIds: string[];
+}
+
+export interface SyncPushView {
+  plan: SyncPushPlan;
+  conflicts: SyncPullPlan;
+  rows: SyncPlanRow[];
+}
+
+export interface SyncResult {
+  rows: SyncResultRow[];
+}
+
+export interface SyncResultRow {
+  chatKey: string;
+  status: string;
+  reason: string;
+  root: string | null;
+  path: string | null;
+  prompt: string | null;
+  cwdMissing: boolean;
+}
+
+export interface SyncRootRemoveRequest {
+  name: string;
+}
+
+export interface SyncRootSetRequest {
+  name: string;
+  path: string;
+}
+
+export interface SyncSetupCheck {
+  existing: boolean;
+}
+
+export interface SyncSetupCheckRequest {
+  accountIndex: number | null;
+  customPath: string | null;
+}
+
+export interface SyncSetupRequest {
+  accountIndex: number | null;
+  customPath: string | null;
+  passphrase: string;
+  confirmation: string;
+  acknowledged: boolean;
+}
+
+export interface SyncSetupResult {
+  problems: string[];
+  firstMachine: boolean;
+}
+
+export interface SyncStatusView {
+  state: string;
+  where: string | null;
+  machine: string;
+  accounts: DriveChoice[];
+  roots: PathRoot[];
+}
+
 export interface UiRendered {
   sinceStartMs: number;
 }
@@ -341,6 +483,16 @@ export interface Methods {
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
   'settings.set': { params: SettingsSetRequest; result: SettingsView };
+  'sync.pull.apply': { params: SyncPullApplyRequest; result: JobStarted; job: SyncResult };
+  'sync.pull.plan': { params: SyncPullPlanRequest; result: JobStarted; job: SyncPullView };
+  'sync.push.apply': { params: SyncPushApplyRequest; result: JobStarted; job: SyncResult };
+  'sync.push.plan': { params: SyncPushPlanRequest; result: JobStarted; job: SyncPushView };
+  'sync.refresh': { params: undefined; result: JobStarted; job: DriveView };
+  'sync.roots.remove': { params: SyncRootRemoveRequest; result: SyncStatusView };
+  'sync.roots.set': { params: SyncRootSetRequest; result: SyncStatusView };
+  'sync.setup': { params: SyncSetupRequest; result: JobStarted; job: SyncSetupResult };
+  'sync.setup.check': { params: SyncSetupCheckRequest; result: SyncSetupCheck };
+  'sync.status': { params: undefined; result: SyncStatusView };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
 }
 
