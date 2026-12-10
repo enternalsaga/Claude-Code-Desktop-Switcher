@@ -19,7 +19,7 @@ public sealed class StaleProcesses(IProcessSource processes, Regex? desktopExe, 
     /// The root processes of this profile's Claude, only when none of its processes owns a visible window. When the process list
     /// or the window check fails the answer is empty: nothing is stopped on a guess.
     /// </summary>
-    public List<ProcessInfo> Find(ClaudeProfile profile)
+    public List<ProcessInfo> Find(ProfileListItem profile)
     {
         try
         {
@@ -39,7 +39,7 @@ public sealed class StaleProcesses(IProcessSource processes, Regex? desktopExe, 
     }
 
     /// <summary>Ends the stale processes of one profile: only the PIDs found for its folder, never by name.</summary>
-    public async Task<List<StoppedProcess>> StopAsync(ClaudeProfile profile, IAppControl app, CancellationToken ct = default)
+    public async Task<List<StoppedProcess>> StopAsync(ProfileListItem profile, IAppControl app, CancellationToken ct = default)
     {
         var stopped = new List<StoppedProcess>();
         foreach (var p in Find(profile)) stopped.Add(new StoppedProcess(p.Id, await app.StopAsync(p.Id, "claude", ct).ConfigureAwait(false)));
@@ -47,7 +47,7 @@ public sealed class StaleProcesses(IProcessSource processes, Regex? desktopExe, 
     }
 
     /// <summary>True when the profile has processes but none shows a window for the whole wait, one check a second.</summary>
-    public async Task<bool> LaunchStuckAsync(ClaudeProfile profile, int waitSeconds = 10, CancellationToken ct = default)
+    public async Task<bool> LaunchStuckAsync(ProfileListItem profile, int waitSeconds = 10, CancellationToken ct = default)
     {
         for (var i = 0; i < waitSeconds; i++)
         {

@@ -12,6 +12,7 @@ public sealed class ProfilePaths(string localAppData, string defaultProfilePath,
 
     public string LocalAppData { get; } = localAppData;
     public string DefaultProfilePath { get; } = defaultProfilePath;
+    public bool IsMsix => msix;
     public string ProfileRoot => Path.Combine(LocalAppData, "ClaudeProfiles");
 
     public static bool IsJunction(string path)

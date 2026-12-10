@@ -67,7 +67,7 @@ public sealed class AppUpdateTests : IDisposable
         finally { File.SetAttributes(file, FileAttributes.Normal); }
     }
 
-    private static readonly ClaudeProfile ProfileA = new("A", "A", false, @"D:\p\ClaudeProfile-A", "", []);
+    private static readonly ProfileListItem ProfileA = new("A", "A", @"D:\p\ClaudeProfile-A", false, null, null);
 
     private static StaleProcesses Stale(Func<IReadOnlyList<int>, bool> hasWindow, List<TimeSpan>? slept = null, bool running = true)
     {

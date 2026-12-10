@@ -16,6 +16,26 @@ public sealed class ProfilesList(ProfilePaths paths, SettingsStore settings, Fun
     // files Electron and Claude rewrite while running: the folder's own time only moves with its direct children
     private static readonly string[] UsedFiles = ["Preferences", "Local State", "config.json", "window-state.json", @"Network\Cookies"];
 
+    /// <summary>The list of this user's profiles. The install is looked up but nothing is saved.</summary>
+    public static ProfilesList Local()
+    {
+        var folders = InstallFolders.Current();
+        var settings = new SettingsStore(System.IO.Path.Combine(folders.LocalAppData, "ClaudeProfiles", "settings.json"));
+        var install = new InstallDetection(new WindowsClaudeSystem(), folders).Resolve(settings, allowCache: true);
+        var paths = new ProfilePaths(folders.LocalAppData, install?.DefaultProfilePath ?? System.IO.Path.Combine(folders.AppData, "Claude"), install?.IsMsix ?? false);
+        var processes = new RunningMap(new WmiProcessSource());
+        return new ProfilesList(paths, settings, () => install is null
+            ? new Dictionary<string, int>()
+            : processes.Claude(RunningMap.DesktopExePattern(install.Exe, install.IsMsix), paths.DefaultProfilePath));
+    }
+
+    /// <summary>Where the profile's Code chats are.</summary>
+    public string SessionRoot(ProfileListItem profile) => paths.CodeSessionRoot(profile.Path, profile.IsDefault);
+
+    /// <summary>The folders that may hold the profile's usage history, best first.</summary>
+    public IReadOnlyList<string> UsageDirs(ProfileListItem profile) => QuotaService.ClaudeUsageDirs(
+        SessionRoot(profile), profile.Path, paths.LocalAppData, paths.IsMsix ? paths.DefaultProfilePath : null);
+
     public List<ProfileListItem> Get(bool skipStatus = false)
     {
         var pids = skipStatus ? null : running();

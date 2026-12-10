@@ -10,5 +10,7 @@
   <ItemGroup>
     <!-- process command lines (running map) -->
     <PackageReference Include="System.Management" Version="10.0.0" />
+    <!-- badged profile icons -->
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
   </ItemGroup>
 </Project>

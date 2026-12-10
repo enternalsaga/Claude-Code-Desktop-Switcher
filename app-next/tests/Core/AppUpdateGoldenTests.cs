@@ -51,7 +51,7 @@ public class AppUpdateGoldenTests
         var source = new Listed(processes.Select(p => new ProcessInfo(p.id, p.parent, p.commandLine, p.path)).ToList());
         var cases = golden.GetProperty("cases").EnumerateArray().Select(c => (Path: Text(c, "path")!, IsDefault: c.GetProperty("isDefault").GetBoolean())).Select(c =>
         {
-            var profile = new ClaudeProfile("x", "x", c.IsDefault, c.Path, "", []);
+            var profile = new ProfileListItem("x", "x", c.Path, c.IsDefault, null, null);
             var asked = new List<int>();
             var stale = new StaleProcesses(source, new Regex(@"^C:\\app\\"), ids => { asked.AddRange(ids); return false; }).Find(profile).Select(p => p.Id);
             var withWindow = new StaleProcesses(source, new Regex(@"^C:\\app\\"), _ => true).Find(profile).Count;

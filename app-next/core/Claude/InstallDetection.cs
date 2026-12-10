@@ -67,14 +67,48 @@ public sealed class InstallDetection(IClaudeSystem system, InstallFolders folder
 {
     /// <summary>
     /// A path the user pointed at earlier (ClaudePath), then with <paramref name="allowCache"/> the last search result
-    /// (InstallCache), then a search. Unlike the PowerShell app it saves nothing: whoever launches writes the cache.
+    /// (InstallCache), then a search. Reads only: the launcher uses <see cref="ResolveAndRemember"/>.
     /// Null when Claude is not on this computer.
     /// </summary>
-    public InstallInfo? Resolve(SettingsStore settings, bool allowCache = false)
+    public InstallInfo? Resolve(SettingsStore settings, bool allowCache = false) =>
+        Remembered(settings, allowCache) ?? Find();
+
+    /// <summary>
+    /// Resolve-ClaudeInstall as the app runs it: -ClaudePath first (<paramref name="claudePath"/>; a missing file is an error,
+    /// and a good one is saved as the ClaudePath setting), and the result of a fresh search is saved as InstallCache.
+    /// </summary>
+    public InstallInfo? ResolveAndRemember(SettingsStore settings, bool allowCache = false, string? claudePath = null)
+    {
+        if (!string.IsNullOrWhiteSpace(claudePath))
+        {
+            if (!File.Exists(claudePath)) throw new FileNotFoundException($"-ClaudePath points at '{claudePath}', which does not exist.", claudePath);
+            var full = Path.GetFullPath(claudePath);
+            settings.Set("ClaudePath", full);
+            return Classic(full);
+        }
+        if (Remembered(settings, allowCache) is { } known) return known;
+        var found = Find();
+        if (found is not null) Cache(settings, found);
+        return found;
+    }
+
+    private InstallInfo? Remembered(SettingsStore settings, bool allowCache)
     {
         if (settings.GetString("ClaudePath") is { Length: > 0 } saved && File.Exists(saved)) return Classic(saved);
-        if (allowCache && Cached(settings) is { } cached) return cached;
-        return Find();
+        return allowCache ? Cached(settings) : null;
+    }
+
+    private static void Cache(SettingsStore settings, InstallInfo info)
+    {
+        try
+        {
+            settings.Set("InstallCache", new System.Text.Json.Nodes.JsonObject
+            {
+                ["Kind"] = info.Kind, ["Exe"] = info.Exe, ["Version"] = info.Version,
+                ["AppUserModelId"] = info.AppUserModelId, ["DefaultProfilePath"] = info.DefaultProfilePath,
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // only a faster next start is lost
     }
 
     public InstallInfo? Find()

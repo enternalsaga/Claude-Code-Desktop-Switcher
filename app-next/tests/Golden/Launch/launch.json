@@ -1,0 +1,142 @@
+{
+    "settings":  "{\"ProfileArgs\":{\"Work\":[\"--a\",\"b c\",\"d\\\"e\",\"--dir=C:\\\\My Dir\\\\\",\"a\\\\\\\"b c\",\"C:\\\\no\\\\spaces\\\\\"],\"Line\":\"--a\\r\\n--b\",\"Default\":\"--d\",\"Text\":\"--enable-logging --v=1\"},\"Colors\":{\"Old\":0,\"Gone\":1,\"Kept\":2}}",
+    "lines":  [
+                  {
+                      "id":  "Work",
+                      "path":  "C:\\p q",
+                      "link":  "",
+                      "extra":  "--a \"b c\" \"d\\\"e\" \"--dir=C:\\My Dir\\\\\" \"a\\\\\\\"b c\" C:\\no\\spaces\\",
+                      "line":  "--user-data-dir=\"C:\\p q\" --a \"b c\" \"d\\\"e\" \"--dir=C:\\My Dir\\\\\" \"a\\\\\\\"b c\" C:\\no\\spaces\\"
+                  },
+                  {
+                      "id":  "Line",
+                      "path":  "C:\\p",
+                      "link":  "",
+                      "extra":  "--a --b",
+                      "line":  "--user-data-dir=\"C:\\p\" --a --b"
+                  },
+                  {
+                      "id":  "Default",
+                      "path":  "",
+                      "link":  "claude://claude.ai/new",
+                      "extra":  "--d",
+                      "line":  "--d \"claude://claude.ai/new\""
+                  },
+                  {
+                      "id":  "Text",
+                      "path":  "C:\\p",
+                      "link":  "claude://x",
+                      "extra":  "--enable-logging --v=1",
+                      "line":  "--user-data-dir=\"C:\\p\" --enable-logging --v=1 \"claude://x\""
+                  },
+                  {
+                      "id":  "Other",
+                      "path":  "C:\\p",
+                      "link":  "",
+                      "extra":  "",
+                      "line":  "--user-data-dir=\"C:\\p\""
+                  },
+                  {
+                      "id":  "Default",
+                      "path":  "",
+                      "link":  "",
+                      "extra":  "--d",
+                      "line":  "--d"
+                  }
+              ],
+    "identities":  [
+                       {
+                           "id":  "Work",
+                           "name":  "Work",
+                           "letter":  "W",
+                           "aumid":  "ClaudeProfileSwitcher.ProfileWork.h104AB9213E.b0057"
+                       },
+                       {
+                           "id":  "Account 2",
+                           "name":  "Account 2",
+                           "letter":  "A",
+                           "aumid":  "ClaudeProfileSwitcher.ProfileAccount2.hB4908BDDF2.b0041"
+                       },
+                       {
+                           "id":  "Account2",
+                           "name":  "Account2",
+                           "letter":  "A",
+                           "aumid":  "ClaudeProfileSwitcher.ProfileAccount2.h4CF37D6691.b0041"
+                       },
+                       {
+                           "id":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                           "name":  "Long",
+                           "letter":  "L",
+                           "aumid":  "ClaudeProfileSwitcher.Profilexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.hBD913FF682.b004c"
+                       },
+                       {
+                           "id":  "Caf-e 1",
+                           "name":  "#1 cafe",
+                           "letter":  "1",
+                           "aumid":  "ClaudeProfileSwitcher.ProfileCafe1.h20442710FB.b0031"
+                       },
+                       {
+                           "id":  "Đề án",
+                           "name":  "Đề án",
+                           "letter":  "Đ",
+                           "aumid":  "ClaudeProfileSwitcher.Profilen.hF1D572ECE1.b0110"
+                       },
+                       {
+                           "id":  "p",
+                           "name":  "!!",
+                           "letter":  "!",
+                           "aumid":  "ClaudeProfileSwitcher.Profilep.h148DE9C5A7.b0021"
+                       }
+                   ],
+    "relaunch":  "\"~win\\System32\\conhost.exe\" --headless \"~win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -Launch \"Account 2\"",
+    "links":  [
+                  {
+                      "scriptArgs":  "-Launch \"Account 2\"",
+                      "target":  "~win\\System32\\conhost.exe",
+                      "arguments":  "--headless \"~win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -Launch \"Account 2\""
+                  },
+                  {
+                      "scriptArgs":  "-Tray",
+                      "target":  "~win\\System32\\conhost.exe",
+                      "arguments":  "--headless \"~win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\" -Tray"
+                  },
+                  {
+                      "scriptArgs":  "",
+                      "target":  "~win\\System32\\conhost.exe",
+                      "arguments":  "--headless \"~win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File \"C:\\Tools\\Claude Switcher\\ClaudeSwitcher.ps1\""
+                  }
+              ],
+    "colors":  [
+                   {
+                       "id":  "New",
+                       "rgb":  "76,150,96"
+                   },
+                   {
+                       "id":  "Newer",
+                       "rgb":  "190,80,110"
+                   },
+                   {
+                       "id":  "Kept",
+                       "rgb":  "150,96,180"
+                   }
+               ],
+    "notices":  {
+                    "busy":  "\u0027DL1\u0027 must restart to list 3 moved chat(s). Restarting stops these Code sessions that are working now: One, Đề án. Save or finish what you need first.\n\nRestart now?",
+                    "idle":  "\u0027DL1\u0027 must restart to list 1 pulled chat(s). Restarting stops no Code session (none is working now). Save or finish what you need first.\n\nRestart now?",
+                    "graceful":  "These sessions were working when \u0027DL1\u0027 restarted: One, Đề án. Claude resumes them when it opens; one that was waiting for your approval shows Try again.\n\nOpen \u0027DL1\u0027 now?",
+                    "forced":  "These sessions were working when \u0027DL1\u0027 had to be forced to quit: One, Đề án. Claude cannot resume them by itself: click Try again in each.\n\nOpen \u0027DL1\u0027 now?"
+                },
+    "interrupted":  {
+                        "fileName":  "Account_2.json",
+                        "profileId":  "Account 2",
+                        "profileName":  "Đề án",
+                        "sessions":  [
+                                         {
+                                             "id":  "local_a",
+                                             "title":  "Đề án",
+                                             "cwd":  "C:\\w",
+                                             "cliSessionId":  null
+                                         }
+                                     ]
+                    }
+}

@@ -42,30 +42,30 @@ public static class AppEndpoints
     // edited by the hot reload measurement
     private static string Pong() => "pong";
 
-    private static ClaudeProfile Find(string id) =>
-        ProfileStore.Local().List().FirstOrDefault(p => p.Id == id) ?? throw new BridgeException(BridgeError.Invalid, $"no profile '{id}'");
+    private static (ProfilesList All, ProfileListItem Profile) Find(string id) => ProfilesList.Local() is var all
+        && all.Get(skipStatus: true).FirstOrDefault(p => p.Id == id) is { } found ? (all, found) : throw new BridgeException(BridgeError.Invalid, $"no profile '{id}'");
 
-    private static IReadOnlyList<ProfileSummary> ListProfiles() =>
-        ProfileStore.Local().List().Select(p => new ProfileSummary(p.Id, p.Name, p.IsDefault, QuotaReader.Read(p, DateTime.UtcNow))).ToList();
+    private static IReadOnlyList<ProfileSummary> ListProfiles() => ProfilesList.Local() is var all
+        ? all.Get(skipStatus: true).Select(p => new ProfileSummary(p.Id, p.Name, p.IsDefault, QuotaReader.Read(p, all.UsageDirs(p), DateTime.UtcNow))).ToList() : [];
 
     private static LockHolders WhoLocks(string profileId)
     {
-        var profile = Find(profileId);
+        var (all, profile) = Find(profileId);
         // newer Store builds keep Default's data (and its lockfile) beside the session root, not in the profile path
-        var file = profile.UsageDirs.Select(d => Path.Combine(d, "lockfile")).FirstOrDefault(File.Exists) ?? Path.Combine(profile.Path, "lockfile");
+        var file = all.UsageDirs(profile).Select(d => Path.Combine(d, "lockfile")).FirstOrDefault(File.Exists) ?? Path.Combine(profile.Path, "lockfile");
         return new LockHolders(file, File.Exists(file) ? RestartManager.WhoHolds(file) : []);
     }
 
     private static async Task<ChatList> ListChatsAsync(Dispatcher calls, string profileId)
     {
-        var profile = Find(profileId);
+        var (all, profile) = Find(profileId);
         // the longest pause of the UI thread while the records are read: a timer on that thread notices when it is blocked
         var clock = Stopwatch.StartNew();
         long last = 0, longestGap = 0;
         using var beat = new System.Windows.Forms.Timer { Interval = 15 };
         beat.Tick += (_, _) => { var now = clock.ElapsedMilliseconds; longestGap = Math.Max(longestGap, now - last); last = now; };
         beat.Start();
-        var chats = await Task.Run(() => ChatReader.Read(profile.SessionRoot, (done, total) => calls.Emit(new ChatsProgress(done, total))));
+        var chats = await Task.Run(() => ChatReader.Read(all.SessionRoot(profile), (done, total) => calls.Emit(new ChatsProgress(done, total))));
         longestGap = Math.Max(longestGap, clock.ElapsedMilliseconds - last);
         return new ChatList(chats, clock.ElapsedMilliseconds, longestGap);
     }

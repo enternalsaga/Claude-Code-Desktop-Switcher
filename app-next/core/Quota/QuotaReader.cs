@@ -14,8 +14,8 @@ public static class QuotaReader
     /// <summary>Forgets what was parsed.</summary>
     public static void Reset() => shared = new();
 
-    public static Quota Read(ClaudeProfile profile, DateTime nowUtc) =>
-        Flat(shared.Read("claude", new QuotaProfile(profile.Id, profile.Name, profile.UsageDirs), nowUtc));
+    public static Quota Read(ProfileListItem profile, IReadOnlyList<string> usageDirs, DateTime nowUtc) =>
+        Flat(shared.Read("claude", new QuotaProfile(profile.Id, profile.Name, usageDirs), nowUtc));
 
     public static Quota Parse(byte[] json, DateTime nowUtc)
     {

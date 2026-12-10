@@ -52,6 +52,25 @@ public sealed class ProfilesTests : IDisposable
     }
 
     [Fact]
+    public void A_store_profile_has_its_labels_session_root_and_usage_folders()
+    {
+        const string package = @"Packages\Claude_test\LocalCache";
+        foreach (var folder in new[] { package + @"\Roaming\Claude", "ClaudeProfile-Work", package + @"\Local\ClaudeProfile-Work\claude-code-sessions", @"ClaudeProfiles\Old", @"Claude-Data\Claude_test\claude-code-sessions" })
+            Folder(folder);
+        tmp.Write(@"Local\ClaudeProfiles\settings.json", "{\"Labels\":{\"work\":\"Đề án\",\"Default\":\"Main\"}}");
+        var store = new ProfilesList(new ProfilePaths(local, Path.Combine(local, package, @"Roaming\Claude"), msix: true),
+            new SettingsStore(Path.Combine(paths.ProfileRoot, "settings.json")), () => new Dictionary<string, int>());
+
+        var list = store.Get(skipStatus: true);
+
+        Assert.Equal(["Main", "Old", "Đề án"], list.Select(p => p.Name));
+        Assert.Equal(Path.Combine(local, @"Claude-Data\Claude_test\claude-code-sessions"), store.SessionRoot(list[0]));
+        Assert.Equal(Path.Combine(local, @"ClaudeProfiles\Old"), list[1].Path);
+        Assert.Equal(Path.Combine(local, package, @"Local\ClaudeProfile-Work\claude-code-sessions"), store.SessionRoot(list[2]));
+        Assert.Contains(Path.Combine(local, package, @"Local\ClaudeProfile-Work"), store.UsageDirs(list[2]));
+    }
+
+    [Fact]
     public void Golden_the_same_list_as_PowerShell_also_under_vi_VN()
     {
         var golden = Path.Combine(TempFolder.AppFolder(), @"tests\Golden\Profiles\list.json");
