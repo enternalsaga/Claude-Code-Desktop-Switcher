@@ -1,0 +1,173 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.VisualBasic.FileIO;
+using Microsoft.Win32;
+using SearchOption = System.IO.SearchOption;
+
+namespace Switcher.Core;
+
+public sealed record StorageSafety(bool Safe, string State, string Reason);
+
+/// <summary>Storage.Guard.ps1: what may be touched and what may go to the Recycle Bin.</summary>
+public static partial class StorageGuard
+{
+    private const int WalkLimit = 2000;
+
+    /// <summary>Held open by someone without sharing, or not ours to open: then we cannot tell.</summary>
+    public static bool IsLocked(string path)
+    {
+        if (!File.Exists(path)) return false;
+        try { using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); return false; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    public static string CliBlockReason(string? cwd, IReadOnlyList<string> cliCwds)
+    {
+        if (cliCwds.Contains("*")) return "A Claude CLI is running and its folder could not be read; close Claude Code terminals first.";
+        var folder = (cwd ?? "").TrimEnd('\\');
+        return folder.Length > 0 && cliCwds.Select(c => c.TrimEnd('\\')).Any(c => c.Length > 0 && (Under(c, folder) || Under(folder, c)))
+            ? "A Claude CLI is running in the folder of this session." : "";
+    }
+
+    private static bool Under(string path, string folder) =>
+        path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + '\\', StringComparison.OrdinalIgnoreCase);
+
+    // junctions and symlinks left out; a folder that cannot be read ends the walk with what was seen
+    private static IEnumerable<FileSystemInfo> Walk(string folder, int limit)
+    {
+        var todo = new Stack<string>([folder]);
+        var seen = 0;
+        while (todo.Count > 0 && seen < limit)
+        {
+            FileSystemInfo[] entries;
+            try { entries = new DirectoryInfo(todo.Pop()).GetFileSystemInfos(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { yield break; }
+            foreach (var entry in entries)
+            {
+                if (seen++ >= limit) yield break;
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (entry is DirectoryInfo) todo.Push(entry.FullName);
+                yield return entry;
+            }
+        }
+    }
+
+    private static long NewestTicks(StoragePart part)
+    {
+        if (part.Kind == "file") return File.Exists(part.Path) ? File.GetLastWriteTimeUtc(part.Path).Ticks : 0;
+        if (part.Kind != "dir" || !Directory.Exists(part.Path)) return 0;
+        return Walk(part.Path, WalkLimit).OfType<FileInfo>().Select(f => f.LastWriteTimeUtc.Ticks).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>Only an idle session is safe; <paramref name="options"/> may let a recent one through, never a live or protected one.</summary>
+    public static StorageSafety Check(StorageSession session, StorageGuardOptions options, StorageMachine machine)
+    {
+        if (session.Is.DbUnreadable) return new(false, "idle", "The database of this profile could not be read, so what belongs to this session is not known.");
+        if (session.Parts.Any(p => p.Kind == "file" && machine.Locked(p.Path))) return new(false, "live", "A file of this session is open in another program.");
+        var running = options.Running ?? new StorageRunning();
+        if (session.Harness == "claude" && CliBlockReason(session.Cwd, running.CliCwds ?? []) is { Length: > 0 } why) return new(false, "live", why);
+        if (session.Harness != "codex")
+        {
+            var open = running.Of(session.Harness);
+            var hit = session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).Select(p => p.Name).ToList();
+            if (hit.Count > 0) return new(false, "protected", $"Close {string.Join(", ", hit)} first: its app is running.");
+        }
+        // looked at again now: the scan may be hours old
+        var newest = session.Parts.Select(p => Math.Max(p.MTimeTicks, NewestTicks(p))).DefaultIfEmpty(0).Max();
+        var window = options.RecentMinutes * TimeSpan.TicksPerMinute;
+        var now = machine.Now;
+        var recent = newest > 0 && now.UtcTicks - newest < window;
+        if (!recent && session.LastActivity is > 0 and var last)
+        {
+            var ms = now.ToUnixTimeMilliseconds();
+            recent = ms - last < options.RecentMinutes * 60000L && last <= ms + 60000;
+        }
+        if (!recent) return new(true, "idle", "");
+        return options.IncludeRecent?.Contains(session.Key) == true
+            ? new(true, "recent", "Included anyway although it was used in the last minutes.")
+            : new(false, "recent", $"Used in the last {options.RecentMinutes} minutes.");
+    }
+
+    [GeneratedRegex(@"\A(?:[A-Za-z]:\\|\\\\)")]
+    private static partial Regex Absolute();
+
+    /// <summary>A full path without a .. segment that lies below one of the roots, not a root itself.</summary>
+    public static bool PathAllowed(string? path, IEnumerable<string?> roots)
+    {
+        if (string.IsNullOrEmpty(path) || path.Contains('\0') || !Absolute().IsMatch(path) || path.Split('\\', '/').Contains("..")) return false;
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException) { return false; }
+        return roots.Where(r => !string.IsNullOrEmpty(r)).Select(r => Path.GetFullPath(r!).TrimEnd('\\') + '\\')
+            .Any(b => full.Length > b.Length && full.StartsWith(b, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static int LongestPath(StoragePart part) => part.Kind != "dir" || !Directory.Exists(part.Path)
+        ? part.Path.Length
+        : Walk(part.Path, WalkLimit).Select(e => e.FullName.Length).Append(part.Path.Length).Max();
+
+    /// <summary>"" when every file of the session will really land in the Recycle Bin, else why not. Unknown counts as no.</summary>
+    public static string NotRecyclable(StorageSession session, Func<string, StorageVolume?> volume)
+    {
+        static string No(string why) => $"cannot go to the Recycle Bin, archive it instead ({why}).";
+        var byVolume = new Dictionary<string, (long Bytes, string Sample)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in session.Parts.Where(p => p.Kind != "row"))
+        {
+            if (LongestPath(part) >= 250) return No("a path is too long for the Recycle Bin, Windows could delete it for good");
+            var root = (Path.GetPathRoot(part.Path) ?? "").ToUpperInvariant();
+            byVolume[root] = byVolume.TryGetValue(root, out var seen) ? (seen.Bytes + part.Bytes, seen.Sample) : (part.Bytes, part.Path);
+        }
+        foreach (var (root, (bytes, sample)) in byVolume)
+        {
+            StorageVolume? info;
+            try { info = volume(sample); }
+            catch (Exception) { return No("the drive could not be checked"); }
+            if (info is null) return No("the drive could not be checked");
+            if (info.DriveType != DriveType.Fixed) return No($"{root} is not a fixed drive");
+            if (info.IsDriveFs) return No($"{root} is a Google Drive drive");
+            if (info.NukeOnDelete != 0) return No($"the Recycle Bin of {root} is not set to keep deleted files");
+            if (info.MaxCapacityMB is not { } megabytes) return No($"the size of the Recycle Bin of {root} is not known");
+            if (bytes >= megabytes * 1024 * 1024) return No($"the session is larger than the Recycle Bin of {root}");
+        }
+        return "";
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetVolumeNameForVolumeMountPointW(string mountPoint, StringBuilder name, uint length);
+
+    /// <summary>The real volume probe (spike S18): the drive and the bin's settings of the volume. Reads only.</summary>
+    public static StorageVolume Volume(string path, IReadOnlyList<DriveAccount> driveFs)
+    {
+        var root = Path.GetPathRoot(path) ?? "";
+        DriveType type;
+        try { type = new DriveInfo(root).DriveType; }
+        catch (Exception ex) when (ex is ArgumentException or IOException) { return new(null, false, null, null); }
+        var isDriveFs = driveFs.Any(a => a.MyDrive is { } mine && string.Equals(Path.GetPathRoot(mine), root, StringComparison.OrdinalIgnoreCase));
+        int? nuke = null;
+        long? capacity = null;
+        var name = new StringBuilder(64);
+        if (GetVolumeNameForVolumeMountPointW(root, name, 64) && Regex.Match(name.ToString(), @"\{[0-9A-Fa-f-]{36}\}") is { Success: true } id)
+        {
+            using var key = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{id.Value}");
+            nuke = key?.GetValue("NukeOnDelete") as int?;
+            capacity = key?.GetValue("MaxCapacity") is int megabytes ? (uint)megabytes : null;
+        }
+        return new(type, isDriveFs, nuke, capacity);
+    }
+
+    public static void SendToRecycleBin(string path)
+    {
+        if (Directory.Exists(path)) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        else if (File.Exists(path)) FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+    }
+
+    /// <summary>The probes of this computer.</summary>
+    public static StorageMachine ThisComputer(Func<IReadOnlyList<DriveAccount>> driveFs, Action<string, string, string>? codexRpc = null) =>
+        new(IsLocked, path => Volume(path, driveFs()), SendToRecycleBin, codexRpc);
+
+    /// <summary>Every file below a folder, junctions left out.</summary>
+    internal static IEnumerable<FileInfo> Files(string folder) => Directory.Exists(folder) ? Walk(folder, int.MaxValue).OfType<FileInfo>() : [];
+}

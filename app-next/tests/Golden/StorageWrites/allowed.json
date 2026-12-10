@@ -1,0 +1,50 @@
+[
+    {
+        "path":  "C:\\data\\projects\\a\\b.jsonl",
+        "ok":  true
+    },
+    {
+        "path":  "C:\\data\\projects",
+        "ok":  false
+    },
+    {
+        "path":  "C:\\data\\projects\\",
+        "ok":  false
+    },
+    {
+        "path":  "C:\\data\\PROJECTS\\x",
+        "ok":  true
+    },
+    {
+        "path":  "C:\\data\\projects-other\\x",
+        "ok":  false
+    },
+    {
+        "path":  "C:\\data\\projects\\..\\x",
+        "ok":  false
+    },
+    {
+        "path":  "C:\\data\\projects\\a\\..\\b",
+        "ok":  false
+    },
+    {
+        "path":  "projects\\a",
+        "ok":  false
+    },
+    {
+        "path":  "\\\\server\\share\\x",
+        "ok":  false
+    },
+    {
+        "path":  "C:\\data\\profiles\\p\\y",
+        "ok":  true
+    },
+    {
+        "path":  "",
+        "ok":  false
+    },
+    {
+        "path":  "C:/data/projects/x",
+        "ok":  false
+    }
+]

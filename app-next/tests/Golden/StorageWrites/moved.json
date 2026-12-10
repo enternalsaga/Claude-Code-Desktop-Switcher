@@ -1,0 +1,22 @@
+[
+    {
+        "path":  "D:\\Old",
+        "to":  "E:\\New"
+    },
+    {
+        "path":  "d:\\old\\a\\b",
+        "to":  "E:\\New\\a\\b"
+    },
+    {
+        "path":  "D:\\Older\\a",
+        "to":  "D:\\Older\\a"
+    },
+    {
+        "path":  "C:\\x",
+        "to":  "C:\\x"
+    },
+    {
+        "path":  "",
+        "to":  ""
+    }
+]

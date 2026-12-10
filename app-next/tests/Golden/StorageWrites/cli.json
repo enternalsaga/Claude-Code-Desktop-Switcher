@@ -1,0 +1,51 @@
+[
+    {
+        "cwd":  "D:\\p",
+        "cli":  [
+
+                ],
+        "reason":  ""
+    },
+    {
+        "cwd":  "D:\\p",
+        "cli":  [
+                    "D:\\p\\"
+                ],
+        "reason":  "A Claude CLI is running in the folder of this session."
+    },
+    {
+        "cwd":  "D:\\p",
+        "cli":  [
+                    "d:\\P\\sub"
+                ],
+        "reason":  "A Claude CLI is running in the folder of this session."
+    },
+    {
+        "cwd":  "D:\\p\\sub",
+        "cli":  [
+                    "D:\\p"
+                ],
+        "reason":  "A Claude CLI is running in the folder of this session."
+    },
+    {
+        "cwd":  "D:\\p",
+        "cli":  [
+                    "D:\\pq"
+                ],
+        "reason":  ""
+    },
+    {
+        "cwd":  "",
+        "cli":  [
+                    "D:\\p"
+                ],
+        "reason":  ""
+    },
+    {
+        "cwd":  "D:\\p",
+        "cli":  [
+                    "*"
+                ],
+        "reason":  "A Claude CLI is running and its folder could not be read; close Claude Code terminals first."
+    }
+]

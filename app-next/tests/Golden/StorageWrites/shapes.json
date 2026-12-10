@@ -1,0 +1,77 @@
+[
+    {
+        "role":  "transcript",
+        "rel":  "D--p\\11111111-2222-3333-4444-555555555555.jsonl",
+        "ok":  true
+    },
+    {
+        "role":  "transcript",
+        "rel":  "D--p\\other.jsonl",
+        "ok":  false
+    },
+    {
+        "role":  "transcript",
+        "rel":  "..\\11111111-2222-3333-4444-555555555555.jsonl",
+        "ok":  false
+    },
+    {
+        "role":  "cli-dir",
+        "rel":  "D--p\\11111111-2222-3333-4444-555555555555\\tool-results\\a.txt",
+        "ok":  true
+    },
+    {
+        "role":  "cli-dir",
+        "rel":  "D--p\\11111111-2222-3333-4444-555555555555",
+        "ok":  false
+    },
+    {
+        "role":  "profile-meta",
+        "rel":  "acc\\org\\local_1.json",
+        "ok":  true
+    },
+    {
+        "role":  "profile-meta",
+        "rel":  "acc\\local_1.json",
+        "ok":  false
+    },
+    {
+        "role":  "rollout",
+        "rel":  "sessions\\2026\\01\\02\\rollout-x.jsonl",
+        "ok":  true
+    },
+    {
+        "role":  "rollout",
+        "rel":  "archived_sessions\\rollout-x.jsonl.zst",
+        "ok":  true
+    },
+    {
+        "role":  "rollout",
+        "rel":  "config.toml",
+        "ok":  false
+    },
+    {
+        "role":  "conversation-db",
+        "rel":  "conversations\\11111111-2222-3333-4444-555555555555.db-wal",
+        "ok":  true
+    },
+    {
+        "role":  "conversation-db",
+        "rel":  "11111111-2222-3333-4444-555555555555.db",
+        "ok":  false
+    },
+    {
+        "role":  "brain",
+        "rel":  "brain\\11111111-2222-3333-4444-555555555555\\a\\b.md",
+        "ok":  true
+    },
+    {
+        "role":  "brain",
+        "rel":  "brain\\x\\a.md",
+        "ok":  false
+    },
+    {
+        "role":  "other",
+        "rel":  "a",
+        "ok":  false
+    }
+]
