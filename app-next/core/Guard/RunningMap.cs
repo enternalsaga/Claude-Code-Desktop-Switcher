@@ -53,7 +53,7 @@ public sealed class RunningMap(IProcessSource processes)
     private static bool IsChild(string commandLine) => commandLine.Contains("--type=", StringComparison.OrdinalIgnoreCase);
 
     // quoted paths may contain spaces, unquoted ones cannot
-    private static string? UserDataDir(string commandLine)
+    internal static string? UserDataDir(string commandLine)
     {
         var m = Regex.Match(commandLine, "--user-data-dir=(?:\"([^\"]+)\"|(\\S+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return m.Success ? (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).TrimEnd('\\') : null;

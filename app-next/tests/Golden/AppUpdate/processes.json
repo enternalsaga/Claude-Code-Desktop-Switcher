@@ -1,0 +1,94 @@
+{
+    "processes":  [
+                      {
+                          "id":  100,
+                          "parent":  1,
+                          "commandLine":  "\"C:\\app\\Claude.exe\" --user-data-dir=\"D:\\p\\ClaudeProfile-A\"",
+                          "path":  "C:\\app\\Claude.exe"
+                      },
+                      {
+                          "id":  101,
+                          "parent":  100,
+                          "commandLine":  "\"C:\\app\\Claude.exe\" --type=gpu-process --user-data-dir=\"D:\\p\\ClaudeProfile-A\"",
+                          "path":  "C:\\app\\Claude.exe"
+                      },
+                      {
+                          "id":  200,
+                          "parent":  1,
+                          "commandLine":  "\"C:\\app\\Claude.exe\" --USER-DATA-DIR=D:\\p\\claudeprofile-b\\",
+                          "path":  "C:\\app\\Claude.exe"
+                      },
+                      {
+                          "id":  300,
+                          "parent":  1,
+                          "commandLine":  "\"C:\\app\\Claude.exe\"",
+                          "path":  "C:\\app\\Claude.exe"
+                      },
+                      {
+                          "id":  301,
+                          "parent":  300,
+                          "commandLine":  "\"C:\\app\\Claude.exe\" --type=renderer",
+                          "path":  "C:\\app\\Claude.exe"
+                      },
+                      {
+                          "id":  400,
+                          "parent":  1,
+                          "commandLine":  "claude.exe code --user-data-dir=\"D:\\p\\ClaudeProfile-A\"",
+                          "path":  "C:\\Users\\x\\.local\\bin\\claude.exe"
+                      },
+                      {
+                          "id":  500,
+                          "parent":  1,
+                          "commandLine":  null,
+                          "path":  "C:\\app\\Claude.exe"
+                      }
+                  ],
+    "cases":  [
+                  {
+                      "path":  "D:\\p\\ClaudeProfile-A",
+                      "isDefault":  false,
+                      "asked":  [
+                                    100,
+                                    101
+                                ],
+                      "stale":  [
+                                    100
+                                ],
+                      "withWindow":  0
+                  },
+                  {
+                      "path":  "D:\\p\\ClaudeProfile-B",
+                      "isDefault":  false,
+                      "asked":  [
+                                    200
+                                ],
+                      "stale":  [
+                                    200
+                                ],
+                      "withWindow":  0
+                  },
+                  {
+                      "path":  "D:\\p\\ClaudeProfile-C",
+                      "isDefault":  false,
+                      "asked":  [
+
+                                ],
+                      "stale":  [
+
+                                ],
+                      "withWindow":  0
+                  },
+                  {
+                      "path":  "D:\\def",
+                      "isDefault":  true,
+                      "asked":  [
+                                    300,
+                                    301
+                                ],
+                      "stale":  [
+                                    300
+                                ],
+                      "withWindow":  0
+                  }
+              ]
+}

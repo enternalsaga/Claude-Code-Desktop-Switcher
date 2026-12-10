@@ -1,0 +1,281 @@
+[
+    {
+        "op":  "save",
+        "minutes":  0,
+        "version":  "1.0",
+        "list":  [
+                     "D:\\p\\A",
+                     "D:\\p\\B\\",
+                     "D:\\roam\\Claude\\"
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904000,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\A",
+                                       "D:\\p\\B"
+                                   ],
+                      "reopened":  [
+
+                                   ]
+                  }
+    },
+    {
+        "op":  "save",
+        "minutes":  0.1,
+        "version":  "1.0",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904006,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\A",
+                                       "D:\\p\\B"
+                                   ],
+                      "reopened":  [
+
+                                   ]
+                  }
+    },
+    {
+        "op":  "save",
+        "minutes":  0.2,
+        "version":  "1.0",
+        "list":  [
+                     "d:\\p\\a",
+                     "D:\\p\\C"
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904012,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\A",
+                                       "D:\\p\\B",
+                                       "D:\\p\\C"
+                                   ],
+                      "reopened":  [
+
+                                   ]
+                  }
+    },
+    {
+        "op":  "toReopen",
+        "minutes":  1,
+        "version":  "1.0",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904012,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\A",
+                                       "D:\\p\\B",
+                                       "D:\\p\\C"
+                                   ],
+                      "reopened":  [
+
+                                   ]
+                  }
+    },
+    {
+        "op":  "toReopen",
+        "minutes":  1,
+        "version":  "",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904012,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\A",
+                                       "D:\\p\\B",
+                                       "D:\\p\\C"
+                                   ],
+                      "reopened":  [
+
+                                   ]
+                  }
+    },
+    {
+        "op":  "reopen",
+        "minutes":  2,
+        "version":  "1.1",
+        "list":  [
+                     "D:\\p\\A"
+                 ],
+        "result":  [
+                       "D:\\p\\B",
+                       "D:\\p\\C"
+                   ],
+        "state":  {
+                      "savedAt":  1796904012,
+                      "version":  "1.0",
+                      "profiles":  [
+
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "reopen",
+        "minutes":  3,
+        "version":  "1.1",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904012,
+                      "version":  "1.0",
+                      "profiles":  [
+
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "save",
+        "minutes":  4,
+        "version":  "1.0",
+        "list":  [
+                     "D:\\p\\A",
+                     "D:\\p\\D"
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904240,
+                      "version":  "1.0",
+                      "profiles":  [
+                                       "D:\\p\\D"
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "save",
+        "minutes":  5,
+        "version":  "2.0",
+        "list":  [
+                     "D:\\p\\A"
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904300,
+                      "version":  "2.0",
+                      "profiles":  [
+                                       "D:\\p\\A"
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "toReopen",
+        "minutes":  40,
+        "version":  "3.0",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796904300,
+                      "version":  "2.0",
+                      "profiles":  [
+
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "save",
+        "minutes":  41,
+        "version":  "3.0",
+        "list":  [
+                     "D:\\p\\E"
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796906460,
+                      "version":  "3.0",
+                      "profiles":  [
+                                       "D:\\p\\E"
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    },
+    {
+        "op":  "toReopen",
+        "minutes":  40,
+        "version":  "4.0",
+        "list":  [
+
+                 ],
+        "result":  [
+
+                   ],
+        "state":  {
+                      "savedAt":  1796906460,
+                      "version":  "3.0",
+                      "profiles":  [
+
+                                   ],
+                      "reopened":  [
+                                       "D:\\p\\A|1.0",
+                                       "D:\\p\\B|1.0",
+                                       "D:\\p\\C|1.0"
+                                   ]
+                  }
+    }
+]

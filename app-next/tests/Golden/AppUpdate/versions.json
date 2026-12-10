@@ -1,0 +1,139 @@
+{
+    "old":  {
+                "claude":  "1.0.0",
+                "codex":  "2.0.0",
+                "agy":  [
+                            "app=3.0.0",
+                            "ide=4.0.0"
+                        ]
+            },
+    "cases":  [
+                  {
+                      "new":  {
+                                  "claude":  "1.0.0",
+                                  "codex":  "2.0.0",
+                                  "agy":  [
+                                              "app=3.0.0",
+                                              "ide=4.0.0"
+                                          ]
+                              },
+                      "changes":  [
+
+                                  ]
+                  },
+                  {
+                      "new":  {
+                                  "claude":  "1.1.0",
+                                  "codex":  "2.0.0",
+                                  "agy":  [
+                                              "app=3.0.0",
+                                              "ide=4.0.0"
+                                          ]
+                              },
+                      "changes":  [
+                                      {
+                                          "app":  "claude",
+                                          "from":  "1.0.0",
+                                          "to":  "1.1.0"
+                                      }
+                                  ]
+                  },
+                  {
+                      "new":  {
+                                  "claude":  "1.0.0",
+                                  "codex":  null,
+                                  "agy":  [
+                                              "app=3.0.0",
+                                              "ide=4.0.0"
+                                          ]
+                              },
+                      "changes":  [
+                                      {
+                                          "app":  "codex",
+                                          "from":  "2.0.0",
+                                          "to":  null
+                                      }
+                                  ]
+                  },
+                  {
+                      "new":  {
+                                  "claude":  "1.0.0",
+                                  "codex":  "2.0.0",
+                                  "agy":  [
+                                              "app=3.1.0"
+                                          ]
+                              },
+                      "changes":  [
+                                      {
+                                          "app":  "antigravity:app",
+                                          "from":  "3.0.0",
+                                          "to":  "3.1.0"
+                                      },
+                                      {
+                                          "app":  "antigravity:ide",
+                                          "from":  "4.0.0",
+                                          "to":  null
+                                      }
+                                  ]
+                  },
+                  {
+                      "new":  {
+                                  "claude":  null,
+                                  "codex":  null,
+                                  "agy":  [
+
+                                          ]
+                              },
+                      "changes":  [
+                                      {
+                                          "app":  "antigravity:app",
+                                          "from":  "3.0.0",
+                                          "to":  null
+                                      },
+                                      {
+                                          "app":  "antigravity:ide",
+                                          "from":  "4.0.0",
+                                          "to":  null
+                                      },
+                                      {
+                                          "app":  "claude",
+                                          "from":  "1.0.0",
+                                          "to":  null
+                                      },
+                                      {
+                                          "app":  "codex",
+                                          "from":  "2.0.0",
+                                          "to":  null
+                                      }
+                                  ]
+                  },
+                  {
+                      "new":  {
+                                  "claude":  "9",
+                                  "codex":  "9",
+                                  "agy":  [
+                                              "app=3.0.0",
+                                              "ide=4.0.0",
+                                              "new=1"
+                                          ]
+                              },
+                      "changes":  [
+                                      {
+                                          "app":  "antigravity:new",
+                                          "from":  null,
+                                          "to":  "1"
+                                      },
+                                      {
+                                          "app":  "claude",
+                                          "from":  "1.0.0",
+                                          "to":  "9"
+                                      },
+                                      {
+                                          "app":  "codex",
+                                          "from":  "2.0.0",
+                                          "to":  "9"
+                                      }
+                                  ]
+                  }
+              ]
+}

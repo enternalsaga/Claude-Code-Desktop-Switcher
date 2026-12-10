@@ -1,0 +1,42 @@
+[
+    {
+        "config":  "{\"locale\":\"en\"}",
+        "marked":  false,
+        "from":  null
+    },
+    {
+        "config":  "{\"updaterReopenTask\":{\"name\":\"x\",\"from\":\"1.0\"}}",
+        "marked":  true,
+        "from":  "1.0"
+    },
+    {
+        "config":  "{\"updaterReopenTask\":{\"name\":\"x\"}}",
+        "marked":  true,
+        "from":  null
+    },
+    {
+        "config":  "{\"updaterReopenTask\":{\"from\":\"\"}}",
+        "marked":  true,
+        "from":  null
+    },
+    {
+        "config":  "{\"updaterReopenTask\":null}",
+        "marked":  true,
+        "from":  null
+    },
+    {
+        "config":  "{\"updaterReopenTask\":",
+        "marked":  true,
+        "from":  null
+    },
+    {
+        "config":  "{\"UpdaterReopenTask\":{\"from\":\"1\"}}",
+        "marked":  false,
+        "from":  null
+    },
+    {
+        "config":  "{\"updaterReopenTask\":{\"FROM\":\"7\"}}",
+        "marked":  true,
+        "from":  "7"
+    }
+]
