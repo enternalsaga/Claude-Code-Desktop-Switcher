@@ -19,6 +19,10 @@ const reasons: Record<string, string> = {
   'did-not-quit': 'The profile did not quit',
   'profile-running': 'The profile is running',
   'not-in-plan': 'Changed since the preview',
+  'close-first': 'The target app is open: close it first',
+  'needs-root': 'The folder of this chat is not known on this computer',
+  'kind-mismatch': 'Antigravity and Antigravity IDE chats do not go into each other',
+  'no-native': 'This chat has no file to copy',
 };
 
 export const reasonText = (reason: string) => reasons[reason] ?? reason;

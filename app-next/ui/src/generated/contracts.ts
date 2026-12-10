@@ -163,6 +163,13 @@ export interface FileHolder {
   name: string;
 }
 
+export interface HarnessHandoffRequest {
+  harness: string;
+  profileId: string;
+  prompt: string;
+  url: string | null;
+}
+
 export interface HarnessProfile {
   id: string;
   name: string;
@@ -784,6 +791,7 @@ export interface Methods {
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
   'dialog.pickFolder': { params: PickFolderRequest; result: PickedFolder };
+  'harness.handoff': { params: HarnessHandoffRequest; result: ProfileRunResult };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'mcp.apply': { params: McpApplyRequest; result: JobStarted; job: McpRows };

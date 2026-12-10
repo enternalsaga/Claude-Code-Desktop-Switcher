@@ -6,12 +6,81 @@ namespace Switcher;
 [Bridge("chats.pipeline.plan")] public sealed record ChatsPlanRequest(IReadOnlyList<ChatStep> Steps) : IJobRequest<BatchPlan>;
 [Bridge("chats.pipeline.apply", Write = true)] public sealed record ChatsApplyRequest(BatchPlan Plan) : IJobRequest<BatchResult>;
 
+/// <summary>The next step of a handoff: the prompt onto the clipboard and the target profile opened (Start-HarnessHandoff).</summary>
+[Bridge("harness.handoff", Write = true)]
+public sealed record HarnessHandoffRequest(string Harness, string ProfileId, string Prompt, string? Url) : IRequest<ProfileRunResult>;
+
+/// <summary>What a handoff touches. Tests give doubles, so no test uses the clipboard or starts an app.</summary>
+public sealed record HandoffServices(Action<string> Copy, Action<string> Open, Func<string, string, Task<ProfileRunResult>> Launch)
+{
+    public static HandoffServices Windows(Func<string, Task<LaunchResult>> claude) => new(
+        text =>
+        {
+            // the clipboard needs a thread of its own kind (STA), which a pool thread is not
+            Exception? failure = null;
+            var thread = new Thread(() =>
+            {
+                try { System.Windows.Forms.Clipboard.SetText(text); }
+                catch (Exception ex) { failure = ex; }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (failure is not null) throw new BridgeException(BridgeError.Internal, $"The prompt could not be copied: {failure.Message}");
+        },
+        link => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link) { UseShellExecute = true })?.Dispose(),
+        async (harness, id) =>
+        {
+            bool Same(string other) => other.Equals(id, StringComparison.OrdinalIgnoreCase);
+            if (harness == "claude")
+            {
+                var result = await claude(id);
+                return new ProfileRunResult(result.Status);
+            }
+            if (harness == "codex")
+            {
+                var codex = CodexServices.Windows();
+                var profile = codex.Profiles.Get().FirstOrDefault(p => Same(p.Id))
+                    ?? throw new BridgeException(BridgeError.Invalid, $"no Codex profile '{id}'");
+                return new ProfileRunResult(codex.App.Start(profile));
+            }
+            var agy = AgyServices.Windows();
+            var app = agy.Profiles.Get().FirstOrDefault(p => Same(p.Id))
+                ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
+            return new ProfileRunResult(agy.Profiles.Launch(app, agy.ShowWindow, agy.Start));
+        });
+}
+
 /// <summary>The chat writes: staged steps are planned (reads only), shown, then applied. Core does the work.</summary>
 public static class ChatOpsEndpoints
 {
     private static readonly Lazy<ProfileRunServices> Run = ProfileRunServices.Shared;
 
-    public static void Register(Dispatcher calls) => Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)));
+    public static void Register(Dispatcher calls)
+    {
+        Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)));
+        RegisterHandoff(calls, () => HandoffServices.Windows(id => Reopen(Run.Value).LaunchAsync(id)));
+    }
+
+    public static void RegisterHandoff(Dispatcher calls, Func<HandoffServices> services) =>
+        calls.Handle<HarnessHandoffRequest, ProfileRunResult>(r => Task.Run(() => Handoff(services(), r)));
+
+    // the page names the target; the only link it may open is the one Core makes for Codex
+    private static async Task<ProfileRunResult> Handoff(HandoffServices s, HarnessHandoffRequest r)
+    {
+        if (r.Harness is not ("claude" or "codex" or "antigravity")) throw new BridgeException(BridgeError.Invalid, $"unknown harness '{r.Harness}'");
+        var link = r.Url is { Length: > 0 } url ? url : null;
+        if (link is not null && (r.Harness != "codex" || !link.StartsWith("codex://threads/new?", StringComparison.Ordinal)))
+            throw new BridgeException(BridgeError.Invalid, "That link cannot be opened.");
+        s.Copy(r.Prompt);
+        try
+        {
+            if (link is null) return await s.Launch(r.Harness, r.ProfileId);
+            s.Open(link);
+            return new("started");
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new("failed", ex.Message); }
+    }
 
     /// <summary>The record repair of this computer, with the same profiles and running check as the pipeline.</summary>
     public static ChatRepair Repair() => Machine.Here().Repair();

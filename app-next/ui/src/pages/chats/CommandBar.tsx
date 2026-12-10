@@ -7,32 +7,32 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
 import { parentFor } from './actions/ParentDialog';
-import { stageArchive, stageMove, stageParent, type MergeMode } from './actions/staging';
+import { stageArchive, stageParent, stageTo, type MergeMode } from './actions/staging';
+import { hintOf, movable, profileName, whyNot } from './actions/targets';
 import { chatsId, update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
 
-/** The profile after this one, of the same harness: where Move to points until another is chosen (R1). */
+/** Until another is chosen, the profile after this one of the same harness (R1), else the first of another. */
 export function targetOf(profile: ShellProfile, chosen: string | undefined): ShellProfile | undefined {
   const same = profiles.value.filter((p) => p.harness === profile.harness);
-  const picked = same.find((p) => p.id === chosen && p.id !== profile.id);
-  const next = same[(same.findIndex((p) => p.id === profile.id) + 1) % same.length];
-  return picked ?? (next?.id === profile.id ? undefined : next);
+  const picked = profiles.value.find((p) => p.key === chosen && p.key !== profile.key);
+  const next = same[(same.findIndex((p) => p.key === profile.key) + 1) % same.length];
+  return picked ?? (next && next.key !== profile.key ? next : profiles.value.find((p) => p.harness !== profile.harness));
 }
 
 // grouped by harness, the current one first
 export function targetEntries(profile: ShellProfile, target: ShellProfile | undefined): MenuEntry[] {
   const order = [...harnesses].sort((a, b) => Number(b.id === profile.harness) - Number(a.id === profile.harness));
   return order.flatMap((h, i) => {
-    // moving across harnesses comes with the transfer: Claude targets only for now
-    const list = h.id === 'claude' ? profiles.value.filter((p) => p.harness === h.id && p.key !== profile.key) : [];
+    const list = profiles.value.filter((p) => p.harness === h.id && p.key !== profile.key);
     if (!list.length) return [];
     const items = list.map((p) => ({
       label: p.name,
       dot: p.running,
       keys: p.running ? 'running' : undefined,
       checked: p.key === target?.key,
-      onSelect: () => update(profile.id, { target: p.id }),
+      onSelect: () => update(chatsId(profile), { target: p.key }),
     }));
     return [...(i ? ['separator' as const] : []), { head: h.label }, ...items];
   });
@@ -56,12 +56,13 @@ function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why
 export function CommandBar({ profile, state, transfer }: { profile: ShellProfile; state: ProfileChats; transfer: boolean }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
-  const harness = harnesses.find((h) => h.id === profile.harness)!.label;
   const claude = profile.harness === 'claude';
   const rows = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id));
   const refs = rows.map((c) => ({ id: c.id, title: c.title }));
   const clear = () => update(chatsId(profile), { ticked: new Set() });
-  const canMove = claude && n > 0 && !!target && target.harness === 'claude' && !busy();
+  const from = movable(profile.harness);
+  const why = !from ? later : !n ? 'Tick a chat first' : target ? whyNot(profile, target, n) : 'Add another profile first';
+  const canMove = !why && !busy();
 
   // Drive sync takes Claude chats for now; the preview writes nothing
   const drive = !claude ? later : n ? undefined : 'Tick a chat first';
@@ -69,7 +70,7 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
 
   const move = () => {
     if (!canMove) return;
-    stageMove(profile.id, target.id, refs);
+    stageTo(chatsId(profile), target!, refs);
     clear();
   };
   const archive = () => {
@@ -100,9 +101,9 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
       {n > 0 && <span class="cnt">{n} ticked</span>}
       {!transfer && (
         <span class="split">
-          <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : claude ? 'Tick a chat first' : later} onClick={move}>
+          <button type="button" class="btn" aria-disabled={!canMove} title={why ?? `Stage it; Apply writes it. ${hintOf(profile, target!)}`} onClick={move}>
             <Icon name="arrowRight" />
-            Move {n > 0 && `${n} `}to <b>{claude && target ? `${harness} · ${target.name}` : '…'}</b>
+            Move {n > 0 && `${n} `}to <b>{from && target ? profileName(target.key) : '…'}</b>
           </button>
           <MenuButton label="Choose target" class="btn dd" up left entries={targetEntries(profile, target)}>
             <Icon name="chevD" />

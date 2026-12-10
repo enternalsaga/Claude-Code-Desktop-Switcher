@@ -7,17 +7,22 @@ import { chats } from '../store';
 import { apply, dismiss, phase } from './apply';
 import { reasonText } from './reasons';
 import { profileName, staged } from './staging';
+import { modeWord, uiName, type Mode } from './targets';
 
 function titleOf(row: BatchRow): string {
   const s = staged.value;
-  const own = [...s.moves, ...s.parents, ...s.merges.flatMap((m) => m.chats), ...s.archives].find((c) => c.id === row.chatId);
+  const own = [...s.moves, ...s.parents, ...s.merges.flatMap((m) => m.chats), ...s.archives, ...s.transfers].find((c) => c.id === row.chatId);
   if (own) return own.title;
   // a child that follows a merge is not staged itself
   return Object.values(chats.value).flatMap((p) => p.data?.chats ?? []).find((c) => c.id === row.chatId)?.title ?? row.chatId;
 }
 
-function changeOf(row: BatchRow, newer: boolean): string {
+function changeOf(row: BatchRow, newer: boolean, targetHarness?: string | null): string {
   const s = staged.value;
+  if (row.kind === 'transfer') {
+    const harness = uiName(targetHarness!);
+    return `Move to ${profileName(harness === 'claude' ? row.profileId : `${harness}|${row.profileId}`)}`;
+  }
   if (row.kind === 'move') return `Copy to ${profileName(row.profileId)}`;
   if (row.kind === 'merge' && newer && row.result) return row.chatId === row.result ? 'Keep: the newest of the merge' : 'Merge into the newer: archive';
   if (row.kind === 'merge') return `Merge in ${profileName(row.profileId)}`;
@@ -34,6 +39,9 @@ export function PreviewDialog() {
   if (now.kind !== 'preview') return null;
   const { rows, willRestart } = now.plan;
   const n = rows.filter(ready).length;
+  const stepOf = (row: BatchRow) => now.plan.steps.find((x) => x.stepId === row.stepId);
+  // a transfer says which way it goes
+  const willDo = (row: BatchRow) => (!ready(row) ? reasonText(row.reason) : row.kind === 'transfer' ? modeWord[row.result as Mode] : 'Ready');
   return (
     <Dialog
       title="Apply the staged changes"
@@ -57,7 +65,7 @@ export function PreviewDialog() {
           <Row
             key={`${row.stepId}|${row.kind}|${row.chatId}`}
             class={ready(row) ? undefined : 'mu'}
-            cells={[titleOf(row), changeOf(row, now.plan.steps.some((x) => x.stepId === row.stepId && x.mode === 'newer')), <span title={reasonText(row.reason)}>{ready(row) ? 'Ready' : reasonText(row.reason)}</span>]}
+            cells={[titleOf(row), changeOf(row, stepOf(row)?.mode === 'newer', stepOf(row)?.targetHarness), <span title={willDo(row)}>{willDo(row)}</span>]}
           />
         ))}
       </ListView>
@@ -65,6 +73,12 @@ export function PreviewDialog() {
         <div class="msg inf">
           <Icon name="warn" />
           <span class="tx">{reasonText('needs-archive-target')}.</span>
+        </div>
+      )}
+      {rows.some((r) => r.reason === 'close-first') && (
+        <div class="msg inf">
+          <Icon name="warn" />
+          <span class="tx">{reasonText('close-first')}. What is not moved stays staged.</span>
         </div>
       )}
       {willRestart.map((id) => (

@@ -5,7 +5,9 @@ import { statusText } from '../../../shell/statusText';
 import { refresh } from '../../../shell/store';
 import { refreshChats } from '../store';
 import { reasonText } from './reasons';
-import { copied, keepOnly, profileName, staged, stepsOf, type Staged } from './staging';
+import { handoffsOf, notesOf, showHandoffs } from './handoffs';
+import { idsOf, profileName, uiName } from './targets';
+import { copied, keepOnly, staged, stepsOf, type Staged } from './staging';
 
 export type Phase =
   | { kind: 'idle' }
@@ -14,7 +16,7 @@ export type Phase =
   | { kind: 'applying'; done: number; total: number; text: string }
   /** The profile did not quit: nothing was written and everything stays staged. */
   | { kind: 'refused'; names: string }
-  | { kind: 'result'; ok: boolean; text: string };
+  | { kind: 'result'; ok: boolean; text: string; retry?: boolean };
 
 export const phase = signal<Phase>({ kind: 'idle' });
 export const busy = () => phase.value.kind === 'planning' || phase.value.kind === 'applying';
@@ -43,7 +45,7 @@ export async function plan() {
 }
 
 // a row that did not run keeps its chat staged
-const waits = (r: BatchRow) => r.status === 'failed' || r.status === 'not-run' || r.reason === 'did-not-quit' || r.reason === 'profile-running';
+const waits = (r: BatchRow) => r.status === 'failed' || r.status === 'not-run' || r.reason === 'did-not-quit' || r.reason === 'profile-running' || r.reason === 'close-first';
 
 function remaining(s: Staged, approved: BatchPlan, rows: BatchRow[]): Staged {
   const left = rows.filter(waits).map((r) => ({ id: r.chatId, step: approved.steps.find((x) => x.stepId === r.stepId)! }));
@@ -54,36 +56,50 @@ function remaining(s: Staged, approved: BatchPlan, rows: BatchRow[]): Staged {
     parents: s.parents.filter((p) => !planned.parents.includes(p) || has('reparent', p.id, p.profileId)),
     merges: s.merges.filter((m) => !planned.merges.includes(m) || m.chats.some((c) => has('merge', c.id, m.profileId))),
     archives: s.archives.filter((a) => !planned.archives.includes(a) || has('archive', a.id, a.profileId)),
+    transfers: s.transfers.filter((t) => !planned.transfers.includes(t) || has('transfer', t.id, idsOf(t.from).id)),
   };
 }
 
-const verbs: Record<string, string> = { move: 'copied', reparent: 're-parented', merge: 'merged', archive: 'archived' };
+const verbs: Record<string, string> = { move: 'copied', reparent: 're-parented', merge: 'merged', archive: 'archived', transfer: 'moved' };
 
-function summary(result: BatchResult): { ok: boolean; text: string } {
+function summary(result: BatchResult, closeFirst: string[]): { ok: boolean; text: string; retry: boolean } {
   const own = result.rows.filter((r) => r.kind in verbs);
   const done = Object.entries(verbs)
-    .map(([kind, verb]) => [own.filter((r) => r.kind === kind && r.status === 'done').length, verb] as const)
+    .map(([kind, verb]) => [own.filter((r) => r.kind === kind && r.status === 'done' && r.transfer?.mode !== 'handoff').length, verb] as const)
     .filter(([n]) => n)
     .map(([n, verb]) => `${n} ${verb}`);
+  const handed = own.filter((r) => r.status === 'done' && r.transfer?.mode === 'handoff').length;
+  if (handed) done.push(`${handed} handed off`);
   const rest = result.rows.filter((r) => r.status !== 'done' && r.status !== 'superseded');
   const why = [...new Set([...rest, ...result.rows.filter((r) => r.status === 'done' && r.reason)].map((r) => reasonText(r.reason)).filter(Boolean))];
   const parts = [done.length ? done.join(', ') : 'Nothing was changed'];
   if (rest.length) parts.push(`${rest.length} not applied: ${why.join('; ')}`);
   else if (why.length) parts.push(why.join('; '));
+  parts.push(...new Set(notesOf(result.rows)));
+  if (closeFirst.length) parts.push(`close ${closeFirst.join(', ')}, then Retry`);
   if (result.notReopened.length) parts.push(`could not reopen ${result.notReopened.map(profileName).join(', ')}`);
-  if (done.length) parts.push('replaced files were backed up first');
-  return { ok: !rest.length && !result.notReopened.length, text: `${parts.join('. ')}.` };
+  // a handoff only writes new files
+  if (done.length > (handed ? 1 : 0)) parts.push('replaced files were backed up first');
+  return { ok: !rest.length && !result.notReopened.length, text: `${parts.join('. ')}.`, retry: closeFirst.length > 0 };
 }
+
+// the list a row wrote to: a transfer names its target's app in the step
+const listOf = (approved: BatchPlan, row: BatchRow) => {
+  const harness = uiName(approved.steps.find((s) => s.stepId === row.stepId)?.targetHarness ?? 'claude');
+  return harness === 'claude' ? row.profileId : `${harness}|${row.profileId}`;
+};
 
 function finish(approved: BatchPlan, result: BatchResult) {
   const stuck = [...new Set(result.rows.filter((r) => r.reason === 'did-not-quit').map((r) => r.profileId))];
+  showHandoffs(handoffsOf(approved, result.rows, planned.transfers));
   keepOnly(remaining(staged.value, approved, result.rows));
+  const closeFirst = [...new Set(result.rows.filter((r) => r.reason === 'close-first').map((r) => profileName(listOf(approved, r))))];
   copied.value = Object.fromEntries(
     result.rows
       .filter((r) => r.kind === 'move' && r.status === 'done')
       .map((r) => [`${approved.steps.find((s) => s.stepId === r.stepId)!.profileId}|${r.chatId}`, r.profileId]),
   );
-  phase.value = stuck.length ? { kind: 'refused', names: stuck.map(profileName).join(', ') } : { kind: 'result', ...summary(result) };
+  phase.value = stuck.length ? { kind: 'refused', names: stuck.map(profileName).join(', ') } : { kind: 'result', ...summary(result, closeFirst) };
 }
 
 export async function apply(approved: BatchPlan) {
@@ -94,7 +110,7 @@ export async function apply(approved: BatchPlan) {
     const result = await runJob('chats.pipeline.apply', { plan: approved }, (p) => show(p.done, p.total, p.text)).result;
     finish(approved, result);
     // the lists of every profile that was written to are read again
-    for (const id of new Set(result.rows.filter((r) => r.status === 'done').map((r) => r.profileId))) void refreshChats(id);
+    for (const id of new Set(result.rows.filter((r) => r.status === 'done').map((r) => listOf(approved, r)))) void refreshChats(id);
     void refresh();
   } catch (error) {
     failed(error);

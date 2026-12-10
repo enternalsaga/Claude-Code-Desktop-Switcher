@@ -6,6 +6,7 @@ import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../
 import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
+import { movable } from './actions/targets';
 import { shown } from './actions/staging';
 import { Strip } from './actions/Strip';
 import { ChatList } from './ChatList';
@@ -29,7 +30,8 @@ function status(state: ProfileChats, view: View | undefined) {
 }
 
 const toCount = (profile: ShellProfile, state: ProfileChats) => {
-  const total = stateOf(targetOf(profile, state.target)?.id ?? '').data?.chats.length;
+  const target = targetOf(profile, state.target);
+  const total = stateOf(target ? chatsId(target) : '').data?.chats.length;
   return total === undefined ? '' : ` · To ${total} chats`;
 };
 
@@ -64,11 +66,12 @@ export function ChatsPage() {
   const state = read.data ? { ...read, data: shown(id, read.data) } : read;
   const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(id));
   const claude = profile.harness === 'claude';
-  const transfer = claude && transferView.value;
+  const moves = movable(profile.harness);
+  const transfer = moves && transferView.value;
   return (
     <>
       <ProfileHeader profile={profile} />
-      <Toolbar profileId={id} state={state} claude={claude} />
+      <Toolbar profileId={id} state={state} claude={claude} moves={moves} />
       <Strip />
       {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
       <CommandBar profile={profile} state={state} transfer={transfer} />

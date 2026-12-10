@@ -6,7 +6,8 @@ import { startDrag } from '../../../components/treeDrag/treeDrag';
 import { mergeFor } from '../../../dialogs/merge/MergeDialog';
 import { stateOf, update } from '../store';
 import { busy } from './apply';
-import { profileName, stageMove, stageParent, unstageParent } from './staging';
+import { profileName, stageMove, stageParent, stageTo, unstageParent } from './staging';
+import { idsOf, profileOf, whyNot } from './targets';
 
 /** Dragging a ticked chat takes all ticked ones. `data` is the tree as it is drawn, with the staged re-parents. */
 export function dragChat(e: MouseEvent, profileId: string, chatId: string, data: ChatsListResult, to?: { profile: string; data: ChatsListResult }) {
@@ -18,6 +19,14 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
 
   // into the To pane: a copy, under the chat it was dropped on; Alt copies and then merges there
   const copy = (drop: Drop, pane: NonNullable<typeof to>) => {
+    // into another app a chat only moves: no parent and no merge there
+    if (idsOf(pane.profile).harness !== 'claude') {
+      const [from, target] = [profileOf(profileId), profileOf(pane.profile)];
+      if (!from || !target || whyNot(from, target, ids.length)) return;
+      stageTo(profileId, target, refs(ids));
+      update(profileId, { ticked: new Set() });
+      return;
+    }
     if (drop.mode === 'merge') {
       const there = new Set(pane.data.chats.map((c) => c.id));
       const chosen = new Set([...ids, drop.over]);

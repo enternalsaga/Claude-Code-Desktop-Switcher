@@ -2,7 +2,10 @@
 import { signal } from '@preact/signals';
 import type { ChatsListResult, ChatStep } from '../../../bridge';
 import { arrange } from '../../../components/treeDrag/tree';
-import { harnesses, profiles } from '../../../shell/store';
+import type { ShellProfile } from '../../../shell/store';
+import { coreName, idsOf, profileName } from './targets';
+
+export { profileName };
 
 export interface ChatRef {
   id: string;
@@ -13,6 +16,11 @@ export interface Move extends ChatRef {
   to: string;
   /** The chat of the target it goes under (a drop onto a chat in the Transfer view). */
   under?: ChatRef;
+}
+/** A move into or out of another app: from a list (chats id) to a profile (shell key). */
+export interface Transfer extends ChatRef {
+  from: string;
+  to: string;
 }
 export interface Reparent extends ChatRef {
   profileId: string;
@@ -36,20 +44,16 @@ export interface Staged {
   parents: Reparent[];
   merges: Merge[];
   archives: Archive[];
+  transfers: Transfer[];
 }
 
-const none: Staged = { moves: [], parents: [], merges: [], archives: [] };
+const none: Staged = { moves: [], parents: [], merges: [], archives: [], transfers: [] };
 
 export const staged = signal<Staged>(none);
 /** Chats a finished Apply copied, until the next stage or Discard: "profile|chat" -> target profile. */
 export const copied = signal<Record<string, string>>({});
 
-export const profileName = (id: string) => {
-  const p = profiles.value.find((x) => x.harness === 'claude' && x.id === id);
-  return `${harnesses[0].label} · ${p?.name ?? id}`;
-};
-
-export const count = (s: Staged) => s.moves.length + s.parents.length + s.merges.length + s.archives.length;
+export const count = (s: Staged) => s.moves.length + s.parents.length + s.merges.length + s.archives.length + s.transfers.length;
 
 function set(next: Staged) {
   staged.value = next;
@@ -59,11 +63,29 @@ function set(next: Staged) {
 export const discard = () => set(none);
 export const keepOnly = (next: Staged) => (staged.value = next);
 
+// a chat goes to one place: the target chosen last replaces the one staged before, of either kind
+function elsewhere(from: string, chats: ChatRef[]): Staged {
+  const ids = new Set(chats.map((c) => c.id));
+  const stays = (m: Move | Transfer) => m.from !== from || !ids.has(m.id);
+  return { ...staged.value, moves: staged.value.moves.filter(stays), transfers: staged.value.transfers.filter(stays) };
+}
+
 export function stageMove(from: string, to: string, chats: ChatRef[], under?: ChatRef) {
   if (from === to || !chats.length) return;
-  const ids = new Set(chats.map((c) => c.id));
-  const kept = staged.value.moves.filter((m) => m.from !== from || !ids.has(m.id));
-  set({ ...staged.value, moves: [...kept, ...chats.map((c) => ({ ...c, from, to, under }))] });
+  const rest = elsewhere(from, chats);
+  set({ ...rest, moves: [...rest.moves, ...chats.map((c) => ({ ...c, from, to, under }))] });
+}
+
+function stageTransfer(from: string, to: string, chats: ChatRef[]) {
+  const rest = elsewhere(from, chats);
+  set({ ...rest, transfers: [...rest.transfers, ...chats.map(({ id, title }) => ({ id, title, from, to }))] });
+}
+
+/** Claude to Claude is always a move (it restarts a running profile as before); every other pair is a transfer. */
+export function stageTo(from: string, to: ShellProfile, chats: ChatRef[], under?: ChatRef) {
+  if (!chats.length || from === (to.harness === 'claude' ? to.id : to.key)) return;
+  if (to.harness === 'claude' && idsOf(from).harness === 'claude') stageMove(from, to.id, chats, under);
+  else stageTransfer(from, to.key, chats);
 }
 
 export function unstageParent(profileId: string, ids: string[]) {
@@ -111,7 +133,7 @@ function parentsFirst(moves: Move[]): Move[] {
   return [...moves].sort((a, b) => depth(a) - depth(b));
 }
 
-/** Moves first, then re-parents, merges and archives: the pipeline runs the steps in this order. */
+/** Moves first, then re-parents, merges, archives and the transfers: the pipeline runs the steps in this order. */
 export function stepsOf(s: Staged): ChatStep[] {
   const moves = grouped(parentsFirst(s.moves), (m) => `${m.from}|${m.to}|${m.under?.id ?? ''}`).map((g, i) =>
     step(`move-${i}`, 'move', g.map((m) => m.id), { profileId: g[0].from, targetProfileId: g[0].to, targetParentId: g[0].under?.id ?? null }));
@@ -121,7 +143,12 @@ export function stepsOf(s: Staged): ChatStep[] {
     step(`merge-${i}`, 'merge', m.chats.map((c) => c.id), { profileId: m.profileId, mode: m.mode, title: m.title || null }));
   const archives = grouped(s.archives, (a) => a.profileId).map((g, i) =>
     step(`archive-${i}`, 'archive', g.map((a) => a.id), { profileId: g[0].profileId }));
-  return [...moves, ...parents, ...merges, ...archives];
+  // one step per chat: a handoff takes one, and each row answers for itself
+  const transfers = s.transfers.map((t, i) => {
+    const [from, to] = [idsOf(t.from), idsOf(t.to)];
+    return step(`transfer-${i}`, 'transfer', [t.id], { profileId: from.id, targetProfileId: to.id, sourceHarness: coreName(from.harness), targetHarness: coreName(to.harness) });
+  });
+  return [...moves, ...parents, ...merges, ...archives, ...transfers];
 }
 
 /** The tree of a profile as it is drawn: a staged re-parent shows at its new place. */
@@ -142,6 +169,8 @@ export function markOf(s: Staged, done: Record<string, string>, profileId: strin
   const merge = s.merges.find((m) => m.profileId === profileId && m.chats.some((c) => c.id === chatId));
   if (merge) marks.push(merge.mode === 'newer' ? '⊕ merge into the newer' : '⊕ merge content · append');
   if (s.archives.some((a) => a.profileId === profileId && a.id === chatId)) marks.push('⤓ archive');
+  const transfer = s.transfers.find((t) => t.from === profileId && t.id === chatId);
+  if (transfer) marks.push(`→ ${profileName(transfer.to)}`);
   const to = done[`${profileId}|${chatId}`];
   return marks.join(' · ') || (to ? `✓ ${short ? '' : 'copied to '}${nameOf(to)}` : '');
 }
@@ -149,13 +178,14 @@ export function markOf(s: Staged, done: Record<string, string>, profileId: strin
 const plural = (n: number, word: string) => (n ? `${n} ${word}${n > 1 ? 's' : ''}` : '');
 
 export function summaryOf(s: Staged): string {
-  const runs = ([[s.moves, 'moves'], [s.parents, 're-parents'], [s.merges, 'merges'], [s.archives, 'archives']] as const)
+  const runs = ([[s.moves, 'moves'], [s.parents, 're-parents'], [s.merges, 'merges'], [s.archives, 'archives'], [s.transfers, 'moves to another app']] as const)
     .filter(([list]) => list.length)
     .map(([, name]) => name);
   const kinds = runs.length;
-  const targets = new Set(s.moves.map((m) => m.to));
-  const text = [plural(s.moves.length, 'move'), plural(s.parents.length, 're-parent'), plural(s.merges.length, 'merge'), plural(s.archives.length, 'archive')].filter(Boolean).join(' · ');
-  const to = kinds === 1 && s.moves.length && targets.size === 1 ? ` to ${profileName(s.moves[0].to)}` : '';
-  const order = kinds > 1 ? `Apply runs ${runs.join(', then ')}. ` : s.parents.length ? 'Children stay sorted by last activity. ' : '';
+  const going = [...s.moves, ...s.transfers];
+  const targets = new Set(going.map((m) => m.to));
+  const text = [plural(going.length, 'move'), plural(s.parents.length, 're-parent'), plural(s.merges.length, 'merge'), plural(s.archives.length, 'archive')].filter(Boolean).join(' · ');
+  const to = going.length === count(s) && targets.size === 1 ? ` to ${profileName(going[0].to)}` : '';
+  const order = kinds > 1 && going.length !== count(s) ? `Apply runs ${runs.join(', then ')}. ` : s.parents.length ? 'Children stay sorted by last activity. ' : '';
   return `${text} staged${to}. ${order}Nothing is written until Apply.`;
 }

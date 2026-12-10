@@ -73,8 +73,8 @@ function Loaded({ at }: { at?: string | null }) {
   );
 }
 
-export function Toolbar({ profileId, state, claude }: { profileId: string; state: ProfileChats; claude: boolean }) {
-  const transfer = claude && transferView.value;
+export function Toolbar({ profileId, state, claude, moves }: { profileId: string; state: ProfileChats; claude: boolean; moves: boolean }) {
+  const transfer = moves && transferView.value;
   const read = claude && !!marksOf(profileId);
   return (
     <div class="tool">
@@ -82,7 +82,7 @@ export function Toolbar({ profileId, state, claude }: { profileId: string; state
         <button type="button" aria-pressed={!transfer} onClick={() => (transferView.value = false)}>
           List
         </button>
-        <button type="button" aria-pressed={transfer} aria-disabled={!claude} title={claude ? undefined : 'Available in a later version'} onClick={() => claude && (transferView.value = true)}>
+        <button type="button" aria-pressed={transfer} aria-disabled={!moves} title={moves ? undefined : 'Available in a later version'} onClick={() => moves && (transferView.value = true)}>
           Transfer
         </button>
       </div>

@@ -3,6 +3,7 @@
 import type { ChatProject, ChatRow, ChatsListResult } from '../../../bridge';
 import { arrange } from '../../../components/treeDrag/tree';
 import { copied, staged } from '../actions/staging';
+import { profileOf } from '../actions/targets';
 import { stateOf } from '../store';
 
 export interface ToPane {
@@ -17,6 +18,7 @@ export const sameProject = (projects: ChatProject[], like: ChatProject) =>
 export function toPane(profile: string, data: ChatsListResult): ToPane {
   const coming = [
     ...staged.value.moves.filter((m) => m.to === profile).map((m) => ({ id: m.id, from: m.from })),
+    ...staged.value.transfers.filter((t) => profileOf(profile)?.key === t.to).map((t) => ({ id: t.id, from: t.from })),
     ...Object.entries(copied.value)
       .filter(([, to]) => to === profile)
       .map(([key]) => ({ from: key.split('|')[0], id: key.split('|')[1] })),
