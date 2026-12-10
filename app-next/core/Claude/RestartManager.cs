@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Switcher;
+namespace Switcher.Core;
 
 public sealed record FileHolder(int Pid, string Name);
 

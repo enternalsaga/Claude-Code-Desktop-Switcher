@@ -1,4 +1,5 @@
 using System.Text;
+using Switcher.Core;
 
 namespace Switcher.Tests;
 

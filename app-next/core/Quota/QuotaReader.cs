@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Switcher;
+namespace Switcher.Core;
 
 public sealed record Quota(double? FiveHour, double? SevenDay, DateTime? CapturedAt, bool Stale, string Note);
 

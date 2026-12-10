@@ -12,8 +12,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\core\Switcher.Core.csproj" />
     <ProjectReference Include="..\host\Switcher.Host.csproj" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the Pester fixtures, so both test suites read the same files -->
+    <None Include="..\..\tests\fixtures\**" Link="RepoFixtures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

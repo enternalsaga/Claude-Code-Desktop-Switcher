@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Switcher;
+namespace Switcher.Core;
 
 public sealed record ClaudeProfile(string Id, string Name, bool IsDefault, string Path, string SessionRoot, string[] UsageDirs);
 

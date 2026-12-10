@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 
-namespace Switcher;
+namespace Switcher.Core;
 
 public sealed record ChatInfo(string Id, string Title, string Folder, double Activity, string? Parent, string? SpawnedFrom, string Account, string Org);
 
@@ -15,6 +15,9 @@ public static class ChatReader
     private static readonly string[] TitleKeys = ["title", "name", "summary", "customTitle", "displayName"];
     private static readonly string[] FolderKeys = ["cwd", "workingDirectory", "projectPath", "folder", "path"];
     private static readonly ConcurrentDictionary<string, (long Length, long Ticks, ChatInfo Chat)> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Forgets the records read so far (hot reload, tests).</summary>
+    public static void Reset() => Cache.Clear();
 
     public static List<ChatInfo> Read(string root, Action<int, int>? progress = null)
     {
