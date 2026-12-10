@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using Switcher.Core;
 
 namespace Switcher;
 
@@ -15,6 +16,8 @@ public sealed class MainForm : Form
     private Dispatcher? calls;
     private bool startHidden, starting, pageShown, addAccount;
     private readonly TrayHost tray;
+    private readonly SettingsStore settings = new(Path.Combine(InstallFolders.Current().LocalAppData, "ClaudeProfiles", "settings.json"));
+    private bool dark;
 
     public MainForm(HostOptions options, Stopwatch started)
     {
@@ -35,6 +38,9 @@ public sealed class MainForm : Form
         Controls.Add(web);
         ActiveControl = web; // otherwise the form tabs into the page on show, which rings its first button
         ResumeLayout(false);
+        ApplyTheme();
+        HostTheme.Changed += ThemeWritten;
+        Disposed += (_, _) => HostTheme.Changed -= ThemeWritten;
         tray = TrayHost.Attach(this, () => calls);
         Load += (_, _) => FitToScreen();
         Shown += async (_, _) =>
@@ -43,6 +49,25 @@ public sealed class MainForm : Form
             Console.WriteLine($"host: window shown after {started.ElapsedMilliseconds} ms, {DeviceDpi} DPI, client {ClientSize.Width}x{ClientSize.Height}");
             await StartAsync();
         };
+    }
+
+    // the settings are written off the UI thread
+    private void ThemeWritten()
+    {
+        if (IsHandleCreated) BeginInvoke(ApplyTheme);
+    }
+
+    /// <summary>The title bar, what shows before the page paints, and the color scheme the page's "system" follows.</summary>
+    private void ApplyTheme()
+    {
+        var choice = HostTheme.Choice(settings);
+        dark = HostTheme.IsDark(choice, HostTheme.WindowsDark);
+        BackColor = web.DefaultBackgroundColor = dark ? HostTheme.DarkBack : HostTheme.LightBack;
+        splash.Dark = dark;
+        if (IsHandleCreated) HostTheme.TitleBar(Handle, dark);
+        if (web.CoreWebView2 is { } core)
+            core.Profile.PreferredColorScheme = choice == "system" ? CoreWebView2PreferredColorScheme.Auto
+                : dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light;
     }
 
     /// <summary>Adds a Claude account as the tray does, once the page's bridge is there.</summary>
@@ -81,6 +106,7 @@ public sealed class MainForm : Form
     {
         base.OnHandleCreated(e);
         Win32.SetWindowAppId(Handle, Program.AppUserModelId);
+        HostTheme.TitleBar(Handle, dark);
     }
 
     /// <summary>
@@ -93,6 +119,8 @@ public sealed class MainForm : Form
     protected override void WndProc(ref Message m)
     {
         if (!IsBareMenuKey(m)) base.WndProc(ref m);
+        // WM_SETTINGCHANGE: Windows switched between its light and dark app mode
+        if (m.Msg == 0x001A && System.Runtime.InteropServices.Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet") ApplyTheme();
     }
 
     private async Task StartAsync()
@@ -106,6 +134,7 @@ public sealed class MainForm : Form
                 new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = options.CdpPort > 0 ? $"--remote-debugging-port={options.CdpPort}" : "" });
             await web.EnsureCoreWebView2Async(env);
             var core = web.CoreWebView2;
+            ApplyTheme();
 
             string url;
             if (options.DevUrl is not null) url = options.DevUrl;

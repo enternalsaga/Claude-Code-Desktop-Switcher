@@ -228,6 +228,7 @@ export interface ListSort {
   from: string | null;
   to: string | null;
   storage: string | null;
+  drive: string | null;
 }
 
 export interface LockHolders {
@@ -496,6 +497,7 @@ export interface SettingsSetRequest {
   keepInTray?: boolean | null;
   startWithWindows?: boolean | null;
   listSort?: ListSort | null;
+  theme?: string | null;
 }
 
 export interface SettingsSwitches {
@@ -510,6 +512,7 @@ export interface SettingsView {
   drive: string | null;
   folderRoots: PathRoot[];
   sorts: ListSort;
+  theme: string;
 }
 
 export interface StorageActionItem {

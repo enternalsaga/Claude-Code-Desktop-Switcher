@@ -1,13 +1,30 @@
-/* Copied from docs/reports/ui-redesign/option-a/option-a.tpl.html (option A, round 4). */
+/* Copied from docs/reports/ui-redesign/option-a/option-a.tpl.html (option A, round 4); the dark values are UI-17's.
+   Every colour of the page is here, as light-dark(light, dark). With no data-theme the page follows Windows. */
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 :root{
-  /* from Get-MainUiStyle of the PowerShell app */
-  --bg:#FAF9F5; --panel:#FFFFFF; --ink:#262624; --accent:#CB7B5D; --line:#DCD9D2;
   --fs:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --fm:Consolas,"Cascadia Mono",ui-monospace,monospace;
+  /* from Get-MainUiStyle of the PowerShell app */
+  --bg:light-dark(#FAF9F5,#1F1E1C); --panel:light-dark(#FFFFFF,#262523); --ink:light-dark(#262624,#ECEAE4);
+  --accent:light-dark(#CB7B5D,#D98E70); --line:light-dark(#DCD9D2,#45433E);
   /* approved by the owner, 2026-12-10 */
-  --accent-fill:#A9573A; /* fill of primary buttons and badges: white text reaches 5:1 */
+  --accent-fill:light-dark(#A9573A,#A9573A); /* fill of primary buttons and badges: white text reaches 5:1 */
+  --accent-hover:light-dark(#97492F,#97492F); --on-accent:light-dark(#FFFFFF,#FFFFFF);
   /* additions of the mockup */
-  --muted:#6B6963;       /* muted text at 4.5:1 */
-  --run:#2E7D4A; --sel:#F3EEE9; --staged:#EEF3FA; --staged-ink:#1F4E79; --notice:#FBF3E4; --notice-line:#E9D5AE; 
-  --warn:#A85F00; --err:#B3261E; --info:#2563A8; /* status text at 4.5:1 or more */
-  --hover:#F2F0EB; --track:#E6E3DC; --bar:#8C877F; --chrome:#F3F1EC; --ctl:#C9C5BD;
+  --muted:light-dark(#6B6963,#A8A59D);       /* muted text at 4.5:1 */
+  --faint:light-dark(#706B64,#9D9991); --icon-faint:light-dark(#7A756D,#98948B);
+  --run:light-dark(#2E7D4A,#5CBF82); --sel:light-dark(#F3EEE9,#34302B);
+  --staged:light-dark(#EEF3FA,#1E2A38); --staged-ink:light-dark(#1F4E79,#A9CBEE); --staged-line:light-dark(#C5D6EA,#3C5472);
+  --notice:light-dark(#FBF3E4,#332B1B); --notice-line:light-dark(#E9D5AE,#6B5730);
+  --warn:light-dark(#A85F00,#E0A050); --err:light-dark(#B3261E,#F28B82); --info:light-dark(#2563A8,#7CB0EE); /* status text at 4.5:1 or more */
+  --err-bg:light-dark(#FBEDEB,#3B2422); --err-line:light-dark(#E9C2BC,#6E3B36); --err-ink:light-dark(#7A1F17,#F5B8B1);
+  --done-bg:light-dark(#EAF4ED,#1E3326); --ok-line:light-dark(#BFDCC8,#35593F); --ok-ink:light-dark(#1F5A33,#9FD6B0);
+  --hover:light-dark(#F2F0EB,#31302C); --track:light-dark(#E6E3DC,#3C3A36); --bar:light-dark(#8C877F,#8F8A80);
+  --chrome:light-dark(#F3F1EC,#2A2926); --ctl:light-dark(#C9C5BD,#5A574F); --dlg-line:light-dark(#A9A59D,#66635A);
+  --quota:light-dark(#E9C3B3,#5A3B2F); --quota-hi:light-dark(#DD9A7F,#8A4A33); /* fill of a quota bar, and from 80% */
+  --band:light-dark(#F4F2EE,#2D2C29); --row-line:light-dark(#F1EFEA,#33322E); --row-hover:light-dark(#F8F6F2,#2C2B28);
+  --merge-bg:light-dark(#F8ECE6,#3A2A23); --disabled-ink:light-dark(#8F8A82,#77736B);
+  --backdrop:light-dark(rgba(0,0,0,.18),rgba(0,0,0,.55));
+  --shade:light-dark(rgba(0,0,0,.17),rgba(0,0,0,.5)); --shade-big:light-dark(rgba(0,0,0,.28),rgba(0,0,0,.6));
 }

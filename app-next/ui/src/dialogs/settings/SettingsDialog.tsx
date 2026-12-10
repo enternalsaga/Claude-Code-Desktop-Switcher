@@ -5,6 +5,7 @@ import { Dialog } from '../../components/Dialog';
 import { McpBridge } from '../../pages/chats/harness/McpBridge';
 import { Refusal } from '../profile/ProfileDialogs';
 import { PickHint, RoutingQuestion } from '../profile/routing';
+import { applyTheme } from '../../shell/theme';
 import { failureText } from '../profile/store';
 import { CutoverAction, CutoverDialog } from './Cutover';
 import { settingsOpen } from './store';
@@ -31,6 +32,7 @@ interface Changes {
   tray: (on: boolean) => void;
   startup: (on: boolean) => void;
   signIns: (on: boolean) => void;
+  theme: (choice: string) => void;
   move: () => void;
 }
 
@@ -41,6 +43,18 @@ function Body({ s, change }: { s: SettingsView; change: Changes }) {
       <Switch label="Start with Windows" on={s.on.startWithWindows} change={change.startup} />
       <Switch label="Send sign-ins to the right account" on={s.on.signInRouting} change={change.signIns} />
       <dl class="set">
+        <dt>Theme</dt>
+        <dd>
+          <select class="cmb" aria-label="Theme" value={s.theme} onChange={(e) => {
+            const to = e.currentTarget.value;
+            e.currentTarget.value = s.theme; // it shows what was written, not the click
+            change.theme(to);
+          }}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </dd>
         <dt>MCP bridge</dt>
         <dd>
           <McpBridge />
@@ -81,11 +95,15 @@ function Open() {
       setFailed({ text: failureText(e), retry: () => void attempt(write) });
     }
   };
-  const read = async () => setView(await call('settings.read'));
+  const show = (next: SettingsView) => {
+    applyTheme(next.theme);
+    setView(next);
+  };
+  const read = async () => show(await call('settings.read'));
   useEffect(() => void attempt(read), []);
 
-  const set = (change: { keepInTray?: boolean; startWithWindows?: boolean }) =>
-    void attempt(async () => setView(await call('settings.set', { keepInTray: null, startWithWindows: null, listSort: null, ...change })));
+  const set = (change: { keepInTray?: boolean; startWithWindows?: boolean; theme?: string }) =>
+    void attempt(async () => show(await call('settings.set', { keepInTray: null, startWithWindows: null, listSort: null, theme: null, ...change })));
   const route = (on: boolean) =>
     void attempt(async () => {
       const r = await call('routing.set', { on });
@@ -122,7 +140,7 @@ function Open() {
       {failed && <Refusal text={failed.text} retry={failed.retry} />}
       {note && <p role="status">{note}</p>}
       {view ? (
-        <Body s={view} change={{ tray: (on) => set({ keepInTray: on }), startup: (on) => set({ startWithWindows: on }), signIns: (on) => (on ? setRouting('ask') : route(false)), move: () => setMoving(true) }} />
+        <Body s={view} change={{ tray: (on) => set({ keepInTray: on }), startup: (on) => set({ startWithWindows: on }), signIns: (on) => (on ? setRouting('ask') : route(false)), move: () => setMoving(true), theme: (theme) => set({ theme }) }} />
       ) : (
         !failed && <p class="mut">Reading settings…</p>
       )}

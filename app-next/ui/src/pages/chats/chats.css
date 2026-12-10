@@ -22,4 +22,4 @@
 .gut{display:flex;align-items:center;justify-content:center}
 #to .lr{cursor:default}
 #to .lr.gs{font-style:italic}
-#to .lr.cp{background:#EAF4ED}
+#to .lr.cp{background:var(--done-bg)}

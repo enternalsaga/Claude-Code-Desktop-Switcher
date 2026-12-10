@@ -103,6 +103,7 @@ public sealed class TrayHost : IDisposable
         var now = menu;
         TrayMenu.Fill(notify.ContextMenuStrip!.Items, TrayMenu.Items(now.Profiles, now.StartWithWindows, now.SignInRouting, now.Harnesses),
             p => now.Pictures.GetValueOrDefault(p.Id), Run);
+        TrayTheme.Apply(notify.ContextMenuStrip, HostTheme.IsDark(HostTheme.Choice(settings), HostTheme.WindowsDark));
     }
 
     // one pass at a time, and a moving mouse asks many times a second

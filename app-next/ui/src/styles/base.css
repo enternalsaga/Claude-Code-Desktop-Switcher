@@ -1,6 +1,5 @@
 /* The mockup draws a window inside a page; here the page is the window's content. */
 *{box-sizing:border-box}
-:root{color-scheme:light}
 body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.4 var(--fs);height:100vh;overflow:hidden;user-select:none}
 #root{height:100%}
 button,input,select{font:inherit;color:inherit}
@@ -15,16 +14,15 @@ button[aria-disabled="true"],button:disabled{cursor:default}
 .body.rail{grid-template-columns:44px minmax(0,1fr)}
 .side{overflow-y:auto}
 .side .none{display:block;padding:0 12px 6px 32px;color:var(--muted)}
-.add[aria-disabled="true"]{color:#8F8A82}
-.add[aria-disabled="true"]:hover{color:#8F8A82}
-.btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover{color:#8F8A82;background:#F4F2EE}
-.pr.stale .q{opacity:.6}
+.add[aria-disabled="true"]{color:var(--disabled-ink)}
+.add[aria-disabled="true"]:hover{color:var(--disabled-ink)}
+.btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover{color:var(--disabled-ink);background:var(--band)}
 .main>.lv{margin-bottom:8px}
 
 /* the dialog component is a native modal <dialog> */
 dialog.dlg{position:fixed;inset:0;margin:auto;transform:none;height:fit-content;padding:0;color:var(--ink);max-width:calc(100vw - 24px)}
 dialog.dlg:not([open]){display:none}
-dialog.dlg::backdrop{background:rgba(0,0,0,.18)}
+dialog.dlg::backdrop{background:var(--backdrop)}
 dialog.dlg .dt{justify-content:space-between}
 
 /* off-screen rows are not laid out or painted, so a long list needs no virtualisation code */

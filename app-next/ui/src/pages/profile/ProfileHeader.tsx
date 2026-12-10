@@ -6,14 +6,14 @@ import { openMissing } from '../../dialogs/missing/store';
 import { addAccount, addShortcuts, deleteProfile, renameProfile } from '../../dialogs/profile/store';
 import { startUpdatePoll, stopStuck, stuck } from '../../shell/notices/profileNotices';
 import { harnesses, type ShellProfile } from '../../shell/store';
-import { addCodexShortcuts, codexAdding, CodexAddDialog } from '../chats/harness/CodexAccount';
+import { addCodexShortcuts, codexAdding } from '../chats/harness/CodexAccount';
 import { launchHarness } from '../chats/harness/profiles';
 import { busy, launch, openFolder, quit, restart } from './actions';
 
 const missing = (p: ShellProfile): MenuEntry => ({ label: 'Why is a chat missing?', icon: 'search', onSelect: () => openMissing(p) });
 
 // only what the harness has: Antigravity has nothing here but Launch
-function profileMenu(p: ShellProfile): MenuEntry[] {
+export function profileMenu(p: ShellProfile): MenuEntry[] {
   if (p.harness === 'codex')
     return [
       { label: 'Add account', icon: 'plus', onSelect: () => (codexAdding.value = true) },
@@ -68,7 +68,6 @@ export function ProfileHeader({ profile }: { profile: ShellProfile }) {
           <Icon name="dots" />
         </MenuButton>
       )}
-      {codexAdding.value && <CodexAddDialog />}
     </div>
   );
 }

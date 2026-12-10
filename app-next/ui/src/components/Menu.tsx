@@ -1,4 +1,4 @@
-// A button that opens a menu (the ContextMenuStrip of the mockup). Arrows, Home and End move; Esc and a click outside close.
+// A menu (the ContextMenuStrip of the mockup), under a button or at the pointer. Arrows, Home and End move; Esc and a click outside close.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from './Icon';
@@ -37,6 +37,27 @@ interface Props {
 
 const matches = (entry: MenuEntry, query: string) =>
   !query || (typeof entry === 'object' && 'label' in entry && `${entry.label} ${entry.sub ?? ''}`.toLowerCase().includes(query.toLowerCase()));
+
+const Item = ({ entry, onChoose }: { entry: MenuItem; onChoose: (entry: MenuItem) => void }) => (
+  <button
+    type="button"
+    class={`mi${entry.dot === undefined ? ' np' : ''}`}
+    role={entry.checked === undefined ? 'menuitem' : entry.stay ? 'menuitemcheckbox' : 'menuitemradio'}
+    aria-checked={entry.checked}
+    aria-disabled={entry.disabled ? true : undefined}
+    title={entry.disabled ?? entry.sub}
+    tabIndex={-1}
+    onClick={() => !entry.disabled && onChoose(entry)}
+  >
+    <span>{entry.checked ? <Icon name="check" /> : entry.icon && <Icon name={entry.icon} />}</span>
+    {entry.dot !== undefined && <span class={`dot${entry.dot ? ' run' : ''}`} aria-hidden="true" />}
+    <span class="ml-text">
+      {entry.label}
+      {entry.sub && <small>{entry.sub}</small>}
+    </span>
+    <span class="k">{entry.keys}</span>
+  </button>
+);
 
 export function MenuButton({ label, class: className = 'ib bd', up, left, search, entries, children }: Props) {
   const [open, setOpen] = useState(false);
@@ -77,30 +98,10 @@ export function MenuButton({ label, class: className = 'ib bd', up, left, search
     e.stopPropagation();
   };
 
-  const item = (entry: MenuItem) => (
-    <button
-      type="button"
-      class={`mi${entry.dot === undefined ? ' np' : ''}`}
-      role={entry.checked === undefined ? 'menuitem' : entry.stay ? 'menuitemcheckbox' : 'menuitemradio'}
-      aria-checked={entry.checked}
-      aria-disabled={entry.disabled ? true : undefined}
-      title={entry.disabled ?? entry.sub}
-      tabIndex={-1}
-      onClick={() => {
-        if (entry.disabled) return;
-        if (!entry.stay) close(true);
-        entry.onSelect?.();
-      }}
-    >
-      <span>{entry.checked ? <Icon name="check" /> : entry.icon && <Icon name={entry.icon} />}</span>
-      {entry.dot !== undefined && <span class={`dot${entry.dot ? ' run' : ''}`} aria-hidden="true" />}
-      <span class="ml-text">
-        {entry.label}
-        {entry.sub && <small>{entry.sub}</small>}
-      </span>
-      <span class="k">{entry.keys}</span>
-    </button>
-  );
+  const choose = (entry: MenuItem) => {
+    if (!entry.stay) close(true);
+    entry.onSelect?.();
+  };
 
   return (
     <span class="anc" ref={root} onKeyDown={onKeyDown}>
@@ -118,10 +119,58 @@ export function MenuButton({ label, class: className = 'ib bd', up, left, search
           {entries.filter((e) => matches(e, query)).map((entry) => {
             if (entry === 'separator') return <div class="ms" role="separator" />;
             if ('head' in entry) return <div class="mh">{entry.head}</div>;
-            return item(entry);
+            return <Item entry={entry} onChoose={choose} />;
           })}
         </div>
       )}
     </span>
+  );
+}
+
+/** A menu at a point of the window; it closes on any choice and gives the focus back to where it was. */
+export function PointerMenu({ x, y, label, entries, onClose }: { x: number; y: number; label: string; entries: MenuEntry[]; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const items = () => [...box.current!.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    items()[0]?.focus();
+    const outside = (e: PointerEvent) => !box.current!.contains(e.target as Node) && onClose();
+    addEventListener('pointerdown', outside);
+    return () => {
+      removeEventListener('pointerdown', outside);
+      from?.focus();
+    };
+  }, [x, y]);
+  // kept inside the window
+  useEffect(() => {
+    const el = box.current!;
+    el.style.left = `${Math.max(4, Math.min(x, innerWidth - el.offsetWidth - 4))}px`;
+    el.style.top = `${Math.max(4, Math.min(y, innerHeight - el.offsetHeight - 4))}px`;
+  });
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const all = items();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined) all[(to + all.length) % all.length]?.focus();
+    else if (e.key === 'Escape' || e.key === 'Tab') onClose();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const choose = (entry: MenuItem) => {
+    onClose();
+    entry.onSelect?.();
+  };
+
+  return (
+    <div class="menu ptr" role="menu" aria-label={label} ref={box} onKeyDown={onKeyDown}>
+      {entries.map((entry) => {
+        if (entry === 'separator') return <div class="ms" role="separator" />;
+        if ('head' in entry) return <div class="mh">{entry.head}</div>;
+        return <Item entry={entry} onChoose={choose} />;
+      })}
+    </div>
   );
 }

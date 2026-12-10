@@ -228,6 +228,24 @@ public sealed class ProfileWriteEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheThemeIsKeptAndSystemIsTheDefault()
+    {
+        Assert.Equal("system", (await Result("settings.set", new() { ["keepInTray"] = true })).GetProperty("theme").GetString());
+        var changed = 0;
+        void Count() => changed++;
+        HostTheme.Changed += Count;
+        try
+        {
+            Assert.Equal("dark", (await Result("settings.set", new() { ["theme"] = "dark" })).GetProperty("theme").GetString());
+            Assert.Equal("dark", (await Result("settings.set", new() { ["keepInTray"] = false })).GetProperty("theme").GetString());
+            var refused = await Call("settings.set", new() { ["theme"] = "neon" });
+            Assert.False(refused.GetProperty("ok").GetBoolean());
+            Assert.Equal(1, changed);
+        }
+        finally { HostTheme.Changed -= Count; }
+    }
+
+    [Fact]
     public async Task TheSortOfEachChatTableIsKeptAndOtherSwitchesStay()
     {
         var saved = await Result("settings.set", new() { ["listSort"] = new JsonObject { ["chats"] = "title:asc", ["storage"] = "active:desc" } });
@@ -244,5 +262,8 @@ public sealed class ProfileWriteEndpointsTests : IDisposable
         Assert.Equal(JsonValueKind.Null, cleared.GetProperty("sorts").GetProperty("chats").ValueKind);
         Assert.Equal("title:desc", cleared.GetProperty("sorts").GetProperty("from").GetString());
         Assert.False(cleared.GetProperty("on").GetProperty("keepInTray").GetBoolean());
+
+        var drive = await Result("settings.set", new() { ["listSort"] = new JsonObject { ["drive"] = "drive:desc" } });
+        Assert.Equal("drive:desc", drive.GetProperty("sorts").GetProperty("drive").GetString());
     }
 }

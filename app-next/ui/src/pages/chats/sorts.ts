@@ -21,7 +21,7 @@ export const loadSorts = () =>
 export function toggleSort(kind: TableKind, key: string) {
   clicked = true;
   sorts.value = { ...sorts.value, [kind]: cycle(sorts.value[kind], key) ?? null };
-  const listSort = { chats: null, from: null, to: null, storage: null, ...sorts.value };
+  const listSort = { chats: null, from: null, to: null, storage: null, drive: null, ...sorts.value };
   // refused while the old switcher runs: the choice then lasts until this window closes, and its banner says why
-  void call('settings.set', { keepInTray: null, startWithWindows: null, listSort }).catch(() => {});
+  void call('settings.set', { keepInTray: null, startWithWindows: null, listSort, theme: null }).catch(() => {});
 }

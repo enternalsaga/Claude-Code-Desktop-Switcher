@@ -8,8 +8,9 @@ import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { openSetup, openSync } from '../../dialogs/sync/store';
 import { loadedAt, profiles } from '../../shell/store';
 import { clock } from '../../shell/time';
-import { cycle, sortGroups, type Values } from '../chats/sort';
-import { closed, drive, loadStatus, needsAction, picked, problem, reading, refreshDrive, sort, status } from './store';
+import { sortGroups, type Values } from '../chats/sort';
+import { loadSorts, sorts, toggleSort } from '../chats/sorts';
+import { closed, drive, loadStatus, needsAction, picked, problem, reading, refreshDrive, status } from './store';
 import { driveGroups, type TreeRowOf } from './tree';
 import './drive.css';
 
@@ -79,6 +80,7 @@ export function DrivePage() {
   const [harness, setHarness] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => void loadStatus(), []);
+  useEffect(() => void loadSorts(), []);
   // F5 reads Drive again, not the first showing of the page: nothing is read until it is asked for
   const at = loadedAt.value;
   const seen = useRef(at);
@@ -95,7 +97,7 @@ export function DrivePage() {
   const q = search.trim().toLowerCase();
   const keep = (r: DriveRow) => (!onlyNeeded || needsAction(r)) && (!harness || r.harness === harness) && (!q || r.title.toLowerCase().includes(q));
   const rows = all.filter(keep);
-  const groups = sortGroups(driveGroups(all, keep), sort.value, values);
+  const groups = sortGroups(driveGroups(all, keep), sorts.value.drive, values);
   // a filter opens every group, so that no match stays out of sight
   const narrowed = onlyNeeded || !!harness || !!q;
   const setUp = now && now.state === 'none';
@@ -143,7 +145,7 @@ export function DrivePage() {
         </div>
       )}
       <ListView id="drive" label="Chats on Drive" cols="minmax(0,1.4fr) 80px minmax(0,1fr) 96px 196px" head={['Title', 'Harness', 'From', 'Last active', 'On this machine']}
-        sort={{ keys: sortKeys, choice: sort.value, onSort: (key) => (sort.value = cycle(sort.value, key)) }}>
+        sort={{ keys: sortKeys, choice: sorts.value.drive, onSort: (key) => toggleSort('drive', key) }}>
         {setUp && (
           <div class="emp">
             <p>Chats are encrypted on this computer and kept in a folder on your Google Drive. Computers with the same passphrase can pull them.</p>

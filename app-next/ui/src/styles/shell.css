@@ -12,20 +12,24 @@
 .pr.on .nm{font-weight:600}
 .nm{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .rs{font:11px var(--fm);color:var(--muted);font-weight:400}
-.dot{width:9px;height:9px;border-radius:50%;border:1.5px solid #8C877F;flex:none;display:inline-block}
+.dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--bar);flex:none;display:inline-block}
 .dot.run{background:var(--run);border-color:var(--run)}
-.q{grid-column:2;font:11px/1.3 var(--fm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qb{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 0 1px}
-.qb span{height:4px;background:var(--track);border-radius:1px;position:relative;overflow:hidden}
-.qb i{position:absolute;left:0;top:0;bottom:0;background:var(--bar)}
+.qb span{height:16px;background:var(--track);border-radius:2px;position:relative;overflow:hidden}
+.qb i{position:absolute;left:0;top:0;bottom:0;background:var(--quota)}
+.qb .hi i{background:var(--quota-hi)}
+.qb b{position:relative;display:block;padding:0 4px;font:400 11px/16px var(--fm);color:var(--ink);white-space:nowrap}
 .qb span.unk{background:repeating-linear-gradient(90deg,var(--track) 0 3px,transparent 3px 5px)}
+/* a stale reading: an outline for the track and a faded fill; the label keeps its contrast */
+.pr.stale .qb span:not(.unk){background:transparent;box-shadow:inset 0 0 0 1px var(--track)}
+.pr.stale .qb i{opacity:.55}
 .add{display:flex;align-items:center;gap:6px;padding:2px 12px 6px 32px;color:var(--muted)}
 .add:hover{color:var(--ink)}
 .hr{height:1px;background:var(--line);margin:4px 12px;flex:none}
 .nv{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 11px;border-left:3px solid transparent;width:100%}
 .nv:hover{background:var(--hover)}
 .nv.on{background:var(--sel);border-left-color:var(--accent);font-weight:600}
-.badge{min-width:18px;height:16px;padding:0 5px;border-radius:3px;background:var(--accent-fill);color:#fff;font-size:11px;font-weight:600;display:inline-grid;place-items:center}
+.badge{min-width:18px;height:16px;padding:0 5px;border-radius:3px;background:var(--accent-fill);color:var(--on-accent);font-size:11px;font-weight:600;display:inline-grid;place-items:center}
 .grow{flex:1}
 .rl{align-items:center;gap:4px;padding-top:6px}
 .rsep{width:24px;height:1px;background:var(--line);margin:3px 0}

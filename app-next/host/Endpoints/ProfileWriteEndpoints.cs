@@ -7,7 +7,7 @@ namespace Switcher;
 [Bridge("profile.rename", Write = true)] public sealed record ProfileRenameRequest(string ProfileId, string Name) : IRequest<ProfileWriteResult>;
 [Bridge("profile.delete", Write = true)] public sealed record ProfileDeleteRequest(string ProfileId) : IRequest<ProfileWriteResult>;
 [Bridge("profile.shortcuts", Write = true)] public sealed record ProfileShortcutsRequest(string ProfileId) : IRequest<ProfileWriteResult>;
-[Bridge("settings.set", Write = true)] public sealed record SettingsSetRequest(bool? KeepInTray = null, bool? StartWithWindows = null, ListSort? ListSort = null) : IRequest<SettingsView>;
+[Bridge("settings.set", Write = true)] public sealed record SettingsSetRequest(bool? KeepInTray = null, bool? StartWithWindows = null, ListSort? ListSort = null, string? Theme = null) : IRequest<SettingsView>;
 [Bridge("routing.set", Write = true)] public sealed record RoutingSetRequest(bool On) : IRequest<RoutingResult>;
 [Bridge("routing.openDefaultApps")] public sealed record RoutingOpenDefaultAppsRequest : IRequest<RoutingOpened>;
 
@@ -156,10 +156,16 @@ public static class ProfileWriteEndpoints
 
     private static SettingsView Set(ProfileWriteServices s, SettingsSetRequest r)
     {
+        if (r.Theme is not (null or "system" or "light" or "dark")) throw new BridgeException(BridgeError.Invalid, $"unknown theme '{r.Theme}'");
         if (r.KeepInTray is { } tray) s.Run.Settings.Set("KeepInTray", tray);
+        if (r.Theme is { } theme)
+        {
+            s.Run.Settings.Set("Theme", theme);
+            HostTheme.RaiseChanged();
+        }
         if (r.StartWithWindows is { } start) s.StartWithWindows(start);
         if (r.ListSort is { } sort)
-            s.Run.Settings.Set("ListSort", new System.Text.Json.Nodes.JsonObject { ["Chats"] = sort.Chats, ["From"] = sort.From, ["To"] = sort.To, ["Storage"] = sort.Storage });
+            s.Run.Settings.Set("ListSort", new System.Text.Json.Nodes.JsonObject { ["Chats"] = sort.Chats, ["From"] = sort.From, ["To"] = sort.To, ["Storage"] = sort.Storage, ["Drive"] = sort.Drive });
         return SettingsView.Read(s.Run.Settings, s.StartupShortcut);
     }
 

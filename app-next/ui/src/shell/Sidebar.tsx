@@ -1,15 +1,22 @@
-// Profiles of every harness with run dot and quota, then the pages. Collapses to a 44 px rail.
+// Profiles of every harness with run dot and quota, then the pages. Collapses to a 44 px rail. A right click on a
+// profile opens its menu, with Launch / Switch to first: the one place outside the header that has it (D12).
+import { signal } from '@preact/signals';
 import type { ProfileQuota, QuotaWindow } from '../bridge';
+import { PointerMenu, type MenuEntry } from '../components/Menu';
 import { addAccount } from '../dialogs/profile/store';
 import { Icon, type IconName } from '../components/Icon';
+import { CodexAddDialog, codexAdding } from '../pages/chats/harness/CodexAccount';
+import { launchHarness } from '../pages/chats/harness/profiles';
 import { drive, needsAction } from '../pages/drive/store';
+import { busy, launch } from '../pages/profile/actions';
+import { profileMenu } from '../pages/profile/ProfileHeader';
 import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
+import { barLabel, barLevel, percent } from './quota';
 import { clock } from './time';
 
 const icons: Record<ShellProfile['harness'], IconName> = { claude: 'claude', codex: 'codex', agy: 'layers' };
 
 const used = (w: QuotaWindow | null) => w?.usedPercent ?? null;
-const percent = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`);
 const quotaLine = (q: ProfileQuota) => `5h ${percent(used(q.fiveHour))} · wk ${percent(used(q.sevenDay))}`;
 // a stale reading says its age beside the name, where it fits in 220 px
 const asOf = (q: ProfileQuota | null) => (q?.stale && q.capturedAt ? `as of ${clock(new Date(q.capturedAt))}` : '');
@@ -28,13 +35,41 @@ function choose(p: ShellProfile) {
   page.value = 'chats';
 }
 
-function Bar({ value }: { value: number | null }) {
-  return value === null ? <span class="unk" /> : <span><i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></span>;
+const menuAt = signal<{ key: string; x: number; y: number } | null>(null);
+
+// the context-menu key and Shift+F10 come as the same event, some without a pointer: then at the row
+function openMenu(e: MouseEvent, p: ShellProfile) {
+  e.preventDefault();
+  const row = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  menuAt.value = e.clientX || e.clientY ? { key: p.key, x: e.clientX, y: e.clientY } : { key: p.key, x: row.left + 24, y: row.bottom };
+}
+
+function ProfileMenu() {
+  const at = menuAt.value;
+  const p = at && profiles.value.find((x) => x.key === at.key);
+  if (!at || !p) return null;
+  const start: MenuEntry = {
+    label: p.running ? 'Switch to' : 'Launch',
+    icon: p.running ? 'swap' : 'play',
+    disabled: busy.value[p.key],
+    onSelect: () => void (p.harness === 'claude' ? launch(p) : launchHarness(p)),
+  };
+  const more = profileMenu(p);
+  return <PointerMenu key={p.key} x={at.x} y={at.y} label={`Actions of ${p.name}`} entries={more.length ? [start, 'separator', ...more] : [start]} onClose={() => (menuAt.value = null)} />;
+}
+
+function Bar({ window, value }: { window: '5h' | 'wk'; value: number | null }) {
+  return (
+    <span class={barLevel(value)}>
+      {value !== null && <i style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />}
+      <b>{barLabel(window, value)}</b>
+    </span>
+  );
 }
 
 function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
   return (
-    <button type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}`} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)}>
+    <button type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}`} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
       <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
       <span class="nm">
         <span>
@@ -44,13 +79,10 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
         {(asOf(p.quota) || resets(p.quota)) && <span class="rs">{asOf(p.quota) || resets(p.quota)}</span>}
       </span>
       {p.quota && (
-        <>
-          <span class="q">{quotaLine(p.quota)}</span>
-          <span class="qb" aria-hidden="true">
-            <Bar value={used(p.quota.fiveHour)} />
-            <Bar value={used(p.quota.sevenDay)} />
-          </span>
-        </>
+        <span class="qb">
+          <Bar window="5h" value={used(p.quota.fiveHour)} />
+          <Bar window="wk" value={used(p.quota.sevenDay)} />
+        </span>
       )}
     </button>
   );
@@ -111,7 +143,7 @@ function Rail() {
         <>
           <span class="rsep" aria-hidden="true" />
           {profiles.value.filter((p) => p.harness === h.id).map((p) => (
-            <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)}>
+            <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
               {initials(p.name)}
               <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
             </button>
@@ -126,8 +158,18 @@ function Rail() {
   );
 }
 
+// the Codex sign-in dialog is here because its menu entry works from any page
 export function Sidebar() {
-  if (rail.value) return <Rail />;
+  return (
+    <>
+      {rail.value ? <Rail /> : <Full />}
+      <ProfileMenu />
+      {codexAdding.value && <CodexAddDialog />}
+    </>
+  );
+}
+
+function Full() {
   return (
     <nav class="side" aria-label="Profiles and pages">
       <div class="side-top">

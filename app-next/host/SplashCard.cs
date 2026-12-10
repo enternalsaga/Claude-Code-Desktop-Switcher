@@ -5,16 +5,29 @@ namespace Switcher;
 
 /// <summary>
 /// The first paint: shown from the moment the window appears until the page has loaded, because WebView2 alone can take
-/// seconds. Drawn natively after the apxn launch card (@apxn/splash: 600x300, square corners) in the light colours of the UI, so it is
+/// seconds. Drawn natively after the apxn launch card (@apxn/splash: 600x300, square corners) in the colours of the UI (light or dark), so it is
 /// sharp at every DPI.
 /// </summary>
 internal sealed class SplashCard : Control
 {
-    private static readonly Color Win = Color.FromArgb(0xfa, 0xf9, 0xf5);
-    private static readonly Color Hair = Color.FromArgb(0xdc, 0xd9, 0xd2);
-    private static readonly Color Ink = Color.FromArgb(0x26, 0x26, 0x24);
-    private static readonly Color Muted = Color.FromArgb(0x6b, 0x69, 0x63);
-    private static readonly Color App = Color.FromArgb(0xa9, 0x57, 0x3a);
+    private bool dark;
+    private Color Win => dark ? HostTheme.DarkBack : HostTheme.LightBack;
+    private Color Hair => dark ? Color.FromArgb(0x45, 0x43, 0x3e) : Color.FromArgb(0xdc, 0xd9, 0xd2);
+    private Color Ink => dark ? Color.FromArgb(0xec, 0xea, 0xe4) : Color.FromArgb(0x26, 0x26, 0x24);
+    private Color Muted => dark ? Color.FromArgb(0xa8, 0xa5, 0x9d) : Color.FromArgb(0x6b, 0x69, 0x63);
+    private Color App => dark ? Color.FromArgb(0xcb, 0x7b, 0x5d) : Color.FromArgb(0xa9, 0x57, 0x3a);
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool Dark
+    {
+        get => dark;
+        set
+        {
+            dark = value;
+            BackColor = Win;
+            Invalidate();
+        }
+    }
 
     public SplashCard()
     {

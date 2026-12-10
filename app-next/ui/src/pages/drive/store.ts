@@ -11,7 +11,6 @@ export const problem = signal('');
 export const picked = signal<Set<string>>(new Set());
 /** Project keys of the closed groups, and the column the rows are sorted by: both for as long as the window is open. */
 export const closed = signal<Set<string>>(new Set());
-export const sort = signal<string | undefined>(undefined);
 
 const known: Record<string, string> = {
   'wrong-passphrase': 'That passphrase does not open this sync folder.',
