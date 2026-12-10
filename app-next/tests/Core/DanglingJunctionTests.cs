@@ -32,7 +32,10 @@ public sealed class DanglingJunctionTests : IDisposable
         Dangling(@"home\projects\broken");
         var root = At(@"store\claude-code-sessions");
 
-        Assert.Equal([Listed], MissingChats.ListedIndex([root]).Keys);
+        // a whole record folder that is one, as a profile's shared folder can be
+        Dangling(@"other\claude-code-sessions");
+
+        Assert.Equal([Listed], MissingChats.ListedIndex([At(@"other\claude-code-sessions"), root]).Keys);
 
         var log = new List<string>();
         var missing = MissingChats.FindClaude("Default", root, [root], At("home"), log: log.Add);
