@@ -1,0 +1,62 @@
+[
+    {
+        "json":  "{}",
+        "parent":  "",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{}"
+    },
+    {
+        "json":  "{}",
+        "parent":  "local_p",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"spawnedFrom\":{\"sessionId\":\"local_p\",\"sideSession\":true,\"title\":\"Đề \\u003cp\\u003e\"}}"
+    },
+    {
+        "json":  "{\"a\":1}",
+        "parent":  "",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"a\":1}"
+    },
+    {
+        "json":  "{\"a\":1}",
+        "parent":  "local_p",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"a\":1,\"spawnedFrom\":{\"sessionId\":\"local_p\",\"sideSession\":true,\"title\":\"Đề \\u003cp\\u003e\"}}"
+    },
+    {
+        "json":  "{\"spawnedFrom\":{\"sessionId\":\"local_old\",\"sideSession\":true,\"userFork\":true,\"title\":\"Old\"},\"a\":1}",
+        "parent":  "",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"a\":1}"
+    },
+    {
+        "json":  "{\"spawnedFrom\":{\"sessionId\":\"local_old\",\"sideSession\":true,\"userFork\":true,\"title\":\"Old\"},\"a\":1}",
+        "parent":  "local_p",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"spawnedFrom\":{\"sessionId\":\"local_p\",\"sideSession\":true,\"title\":\"Đề \\u003cp\\u003e\"},\"a\":1}"
+    },
+    {
+        "json":  "{\"forkedFromSessionId\":\"local_f\",\"a\":1}",
+        "parent":  "",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"a\":1}"
+    },
+    {
+        "json":  "{\"forkedFromSessionId\":\"local_f\",\"a\":1}",
+        "parent":  "local_p",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"forkedFromSessionId\":\"local_f\",\"a\":1,\"spawnedFrom\":{\"sessionId\":\"local_p\",\"sideSession\":true,\"title\":\"Đề \\u003cp\\u003e\"}}"
+    },
+    {
+        "json":  "{\"spawnedFrom\":null,\"a\":1}",
+        "parent":  "",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"a\":1}"
+    },
+    {
+        "json":  "{\"spawnedFrom\":null,\"a\":1}",
+        "parent":  "local_p",
+        "title":  "Đề \u003cp\u003e",
+        "text":  "{\"spawnedFrom\":{\"sessionId\":\"local_p\",\"sideSession\":true,\"title\":\"Đề \\u003cp\\u003e\"},\"a\":1}"
+    }
+]

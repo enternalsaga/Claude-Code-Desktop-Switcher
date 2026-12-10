@@ -1,0 +1,30 @@
+{
+    "session":  "44444444-4444-4444-4444-444444444444",
+    "inputs":  [
+                   [
+                       "{\"parentUuid\":null,\"uuid\":\"a\",\"type\":\"user\",\"sessionId\":\"22222222-2222-2222-2222-222222222222\",\"message\":{\"role\":\"user\",\"content\":\"gone\"}}",
+                       "{\"parentUuid\":\"a\",\"uuid\":\"cut\",\"type\":\"system\",\"subtype\":\"compact_boundary\",\"sessionId\":\"x\"}",
+                       "{\"parentUuid\":\"cut\",\"uuid\":\"b\",\"type\":\"user\",\"sessionId\":\"22222222-2222-2222-2222-222222222222\",\"message\":{\"role\":\"user\",\"content\":\"Đề\"}}",
+                       "{\"parentUuid\":\"b\",\"uuid\":\"c\",\"type\":\"user\",\"sessionId\":\"22222222-2222-2222-2222-222222222222\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t1\"}]}}",
+                       "{\"parentUuid\":\"c\",\"uuid\":\"d\",\"type\":\"user\",\"sessionId\":\"22222222-2222-2222-2222-222222222222\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\"}]}}",
+                       "{\"parentUuid\":\"d\",\"uuid\":\"e\",\"type\":\"user\",\"sessionId\":\"22222222-2222-2222-2222-222222222222\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_use\",\"id\":\"unanswered\"}]}}",
+                       "{\"type\":\"summary\"}",
+                       "not json"
+                   ],
+                   [
+                       "{\"parentUuid\":null,\"uuid\":\"b\",\"type\":\"user\",\"sessionId\":\"33333333-3333-3333-3333-333333333333\",\"message\":{\"role\":\"user\",\"content\":\"shared\"}}",
+                       "{\"parentUuid\":\"missing\",\"uuid\":\"f\",\"type\":\"user\",\"sessionId\":\"33333333-3333-3333-3333-333333333333\",\"message\":{\"role\":\"user\",\"content\":\"x\"}}",
+                       "{\"parentUuid\":\"f\",\"uuid\":\"g\",\"type\":\"user\",\"sessionId\":\"33333333-3333-3333-3333-333333333333\",\"message\":{\"role\":\"user\",\"content\":\"y\"}}"
+                   ]
+               ],
+    "lines":  [
+                  "{\"parentUuid\":null,\"uuid\":\"b\",\"type\":\"user\",\"sessionId\":\"44444444-4444-4444-4444-444444444444\",\"message\":{\"role\":\"user\",\"content\":\"Đề\"}}",
+                  "{\"parentUuid\":\"b\",\"uuid\":\"c\",\"type\":\"user\",\"sessionId\":\"44444444-4444-4444-4444-444444444444\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t1\"}]}}",
+                  "{\"parentUuid\":\"c\",\"uuid\":\"d\",\"type\":\"user\",\"sessionId\":\"44444444-4444-4444-4444-444444444444\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\"}]}}",
+                  "{\"parentUuid\":\"d\",\"uuid\":\"f\",\"type\":\"user\",\"sessionId\":\"44444444-4444-4444-4444-444444444444\",\"message\":{\"role\":\"user\",\"content\":\"x\"}}",
+                  "{\"parentUuid\":\"f\",\"uuid\":\"g\",\"type\":\"user\",\"sessionId\":\"44444444-4444-4444-4444-444444444444\",\"message\":{\"role\":\"user\",\"content\":\"y\"}}"
+              ],
+    "problems":  [
+
+                 ]
+}

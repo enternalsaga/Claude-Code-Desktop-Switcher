@@ -1,0 +1,26 @@
+[
+    {
+        "case":  "new",
+        "before":  null,
+        "result":  "copied",
+        "after":  "{\"sessionId\":\"local_one\",\"cliSessionId\":\"11111111-1111-1111-1111-111111111111\",\"title\":\"Đề an \u003c1\u003e\",\"cwd\":\"D:\\\\p\\\\aaaaaaaa-0000-0000-0000-000000000001\",\"accountId\":\"aaaaaaaa-0000-0000-0000-000000000002\",\"orgId\":\"bbbbbbbb-0000-0000-0000-000000000002\",\"mcp\":{\"title\":\"nested\",\"list\":[1,\"a\"]},\"lastActivityAt\":1000,\"previousTitles\":[\"old\"]}"
+    },
+    {
+        "case":  "older",
+        "before":  "{\"title\":\"x\",\"lastActivityAt\":1}",
+        "result":  "updated",
+        "after":  "{\"sessionId\":\"local_one\",\"cliSessionId\":\"11111111-1111-1111-1111-111111111111\",\"title\":\"Đề an \u003c1\u003e\",\"cwd\":\"D:\\\\p\\\\aaaaaaaa-0000-0000-0000-000000000001\",\"accountId\":\"aaaaaaaa-0000-0000-0000-000000000002\",\"orgId\":\"bbbbbbbb-0000-0000-0000-000000000002\",\"mcp\":{\"title\":\"nested\",\"list\":[1,\"a\"]},\"lastActivityAt\":1000,\"previousTitles\":[\"old\"]}"
+    },
+    {
+        "case":  "renamed",
+        "before":  "{\"title\":\"theirs\",\"lastActivityAt\":2000}",
+        "result":  "renamed",
+        "after":  "{\"title\":\"Đề an \\u003c1\\u003e\",\"lastActivityAt\":2000}"
+    },
+    {
+        "case":  "kept",
+        "before":  "{\"title\":\"mine\",\"lastActivityAt\":2000,\"previousTitles\":[\"Đề an \u003c1\u003e\"]}",
+        "result":  "exists",
+        "after":  "{\"title\":\"mine\",\"lastActivityAt\":2000,\"previousTitles\":[\"Đề an \u003c1\u003e\"]}"
+    }
+]
