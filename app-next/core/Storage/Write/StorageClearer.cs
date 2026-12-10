@@ -6,10 +6,11 @@ namespace Switcher.Core;
 /// <summary>
 /// Storage "Clear" (S18): the chat stays in its app's list and its history is gone, as after /clear. For Claude the history
 /// goes to the Recycle Bin and the transcript becomes one placeholder line, because an empty file cannot be resumed (S18-0);
-/// the profile records are never touched. A Codex chat is reset by Codex itself (thread/revert before its first turn),
-/// which keeps the old files, so it frees no space. Antigravity cannot be cleared.
+/// the profile records are never touched. A Codex chat has its rollout and its cached history emptied; in a format this does
+/// not know, Codex is asked to revert it (thread/revert before its first turn), which keeps the old files and frees no space.
+/// An Antigravity conversation has its turns deleted from its own database.
 /// </summary>
-public sealed class StorageClearer(StorageRoots roots, StorageMachine machine, ICodexReset? codex = null)
+public sealed partial class StorageClearer(StorageRoots roots, StorageMachine machine, ICodexReset? codex = null)
 {
     private readonly StorageRemover remover = new(roots, machine);
 
@@ -17,15 +18,22 @@ public sealed class StorageClearer(StorageRoots roots, StorageMachine machine, I
         IProgress<CoreProgress>? progress = null, CancellationToken cancel = default) =>
         StorageArchiver.Each(sessions, "Clearing", progress, cancel, session =>
         {
-            if (session.Harness == "antigravity") return StorageArchiver.Skip(session, "clear-not-available: Antigravity is not supported");
-            if (session.Harness is not ("claude" or "codex")) return StorageArchiver.Fail(session, $"{session.Harness} sessions cannot be cleared.");
+            if (session.Harness is not ("claude" or "codex" or "antigravity")) return StorageArchiver.Fail(session, $"{session.Harness} sessions cannot be cleared.");
             var safe = StorageGuard.Check(session, options, machine);
             if (!safe.Safe) return StorageArchiver.Skip(session, safe.Reason);
             // the guard leaves a running Codex alone: its app shares one home for every chat
             var open = (options.Running ?? new StorageRunning()).Of("codex");
             if (session.Harness == "codex" && session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } busy)
                 return StorageArchiver.Skip(session, $"Close {string.Join(", ", busy.Select(p => p.Name))} first: its app is running.");
-            try { return session.Harness == "codex" ? ClearCodex(session, cancel) : ClearClaude(session); }
+            try
+            {
+                return session.Harness switch
+                {
+                    "codex" => ClearCodex(session, cancel),
+                    "antigravity" => ClearAntigravity(session),
+                    _ => ClearClaude(session),
+                };
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
             {
                 return StorageArchiver.Fail(session, ex.Message);
@@ -35,11 +43,12 @@ public sealed class StorageClearer(StorageRoots roots, StorageMachine machine, I
     private StorageResult ClearCodex(StorageSession session, CancellationToken cancel)
     {
         const string unsupported = "clear-not-available: this Codex version cannot reset a chat";
-        if (codex is null) return StorageArchiver.Skip(session, unsupported);
         var profile = session.Profiles.Count > 0 ? session.Profiles[0].Id : "";
         var home = roots.CodexHomes.FirstOrDefault(h => h.Id.Equals(profile, StringComparison.OrdinalIgnoreCase))?.Home
             ?? throw new StorageException($"codex-home-unknown: no CODEX_HOME is known for profile '{profile}'.");
 
+        if (ClearCodexFiles(session, home, cancel) is { } result) return result;
+        if (codex is null) return StorageArchiver.Skip(session, unsupported);
         using (var server = codex.Open(home))
         {
             // asked before anything changes, the migration included
@@ -143,6 +152,9 @@ public sealed class StorageClearer(StorageRoots roots, StorageMachine machine, I
         }
         return null;
     }
+
+    // a database is held by whoever holds it or one of its sidecars
+    private bool Busy(string database) => new[] { database, database + "-wal", database + "-shm" }.Any(machine.Locked);
 
     private static string? Text(JsonObject? o, string name) =>
         o?[name] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0 ? s : null;

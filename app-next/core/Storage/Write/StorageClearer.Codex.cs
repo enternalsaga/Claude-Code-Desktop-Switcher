@@ -1,0 +1,160 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Switcher.Core;
+
+public sealed partial class StorageClearer
+{
+    private const string Cleared = "(cleared)";
+
+    // thread_history_1.sqlite of codex 0.174, the cache every thread shares: anything else there could hold history
+    private static readonly Dictionary<string, string> HistoryTables = new()
+    {
+        ["_sqlx_migrations"] = "version description installed_on success checksum execution_time",
+        ["thread_history_projection_state"] = "thread_id next_rollout_byte_offset next_rollout_ordinal",
+        ["thread_items"] = "thread_id turn_id item_id rollout_ordinal created_at_ms item_json item_type updated_at_ordinal started_at_ms completed_at_ms",
+        ["thread_realtime_items"] = "thread_id item_id rollout_ordinal created_at_ms item_type item_json",
+        ["thread_turns"] = "thread_id turn_id rollout_ordinal status error_json started_at completed_at duration_ms first_user_item_id " +
+            "final_agent_item_id rollout_byte_offset rollout_end_ordinal rollout_end_byte_offset root_turn_id",
+    };
+
+    // state_5.sqlite has much more; only what is read or written here is asked for, and its migrations pin the rest
+    private static readonly Dictionary<string, string> StateTables = new() { ["threads"] = "id rollout_path title first_user_message history_mode" };
+
+    // the _sqlx_migrations versions of codex 0.174, 1 to this number
+    private const int StateMigrations = 64, HistoryMigrations = 9;
+
+    private static readonly string[] CachedTables = ["thread_items", "thread_turns", "thread_realtime_items", "thread_history_projection_state"];
+
+    /// <summary>
+    /// The chat's rollout becomes its session_meta and one placeholder message, its rows leave the history cache and its title
+    /// is replaced. Null when the files are not the ones this was built for: then Codex is asked to revert the chat.
+    /// Both databases are shared by every chat and can be gigabytes, so each is edited where it is, in one transaction, and
+    /// only the rollout is copied. Only the active rollout is replaced: an older one left by a revert keeps its text.
+    /// </summary>
+    private StorageResult? ClearCodexFiles(StorageSession session, string home, CancellationToken cancel)
+    {
+        var state = Path.Combine(home, "state_5.sqlite");
+        if (!File.Exists(state)) return null;
+        var history = Path.Combine(home, "thread_history_1.sqlite");
+        if (Busy(state) || Busy(history)) return StorageArchiver.Skip(session, "The Codex database is open in another program.");
+
+        // every gate is read-only
+        string rollout, mode;
+        using (var look = new SqliteWriter(state, readOnly: true))
+        {
+            if (!ClearSwap.Schema(look, StateTables, exact: false) || !Migrated(look, StateMigrations)) return null;
+            if (look.Query("select rollout_path from threads where id = ?", session.Id) is not [var path]) return null;
+            mode = look.Query("select history_mode from threads where id = ?", session.Id)[0];
+            if (mode is not ("paginated" or "legacy")) return null;
+            // a compressed rollout is Codex's to open
+            rollout = CodexChats.ResolveRollout(path) ?? "";
+        }
+        if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return null;
+        var cached = File.Exists(history);
+        if (cached)
+        {
+            using var look = new SqliteWriter(history, readOnly: true);
+            if (!ClearSwap.Schema(look, HistoryTables, exact: true) || !Migrated(look, HistoryMigrations)) return null;
+        }
+        if (machine.Locked(rollout)) return StorageArchiver.Skip(session, "The chat is open in another program.");
+        if (Emptied(rollout, mode, session.Id) is not var (lines, already)) return null;
+        if (already) return StorageArchiver.Skip(session, "already-empty");
+
+        var temp = $"{rollout}.{Guid.NewGuid():N}.clearing";
+        try
+        {
+            File.WriteAllText(temp, lines, new UTF8Encoding(false));
+            cancel.ThrowIfCancellationRequested();
+            // until the rollout is replaced Codex can rebuild these rows from it
+            if (cached) Forget(history, session.Id);
+            ClearSwap.Run([rollout], () =>
+            {
+                Recycle(session, [rollout]);
+                File.Move(temp, rollout);
+            });
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+
+        // last: if it fails, the chat is already empty and only its old title is left
+        List<string> warnings = [];
+        try
+        {
+            using var edit = new SqliteWriter(state);
+            edit.Transaction(() => edit.Query("update threads set title = ?, first_user_message = ? where id = ?", Cleared, Cleared, session.Id));
+            edit.Checkpoint();
+        }
+        catch (IOException ex) { warnings.Add($"The chat is cleared, but its title could not be updated: {ex.Message}"); }
+        return new StorageResult(session.Key, true, false, "the preview in Codex's list still shows the first message", warnings);
+    }
+
+    // only this thread's rows, in one transaction; no VACUUM, the freed pages are used again
+    private static void Forget(string history, string thread)
+    {
+        using var edit = new SqliteWriter(history);
+        edit.Transaction(() =>
+        {
+            foreach (var table in CachedTables) edit.Query($"delete from {table} where thread_id = ?", thread);
+        });
+        edit.Check();
+        edit.Checkpoint();
+    }
+
+    private static bool Migrated(SqliteWriter database, int count) =>
+        database.Query("select version from _sqlx_migrations order by version").SequenceEqual(Enumerable.Range(1, count).Select(n => n.ToString()));
+
+    /// <summary>
+    /// The new rollout: the session_meta line as it is and the first user message reading "(cleared)". Null when the file is
+    /// not of that thread or has no such message; <c>Already</c> when there is nothing more than that in it.
+    /// </summary>
+    private static (string Lines, bool Already)? Emptied(string rollout, string mode, string thread)
+    {
+        string? meta = null;
+        var count = 0;
+        JsonObject? message = null;
+        var already = false;
+        foreach (var line in File.ReadLines(rollout))
+        {
+            if (line.Length == 0) continue;
+            count++;
+            if (message is not null) return (meta + "\n" + message.ToJsonString() + "\n", false);
+            JsonObject? source;
+            try { source = JsonNode.Parse(line) as JsonObject; }
+            catch (JsonException) { source = null; }
+            if (meta is null)
+            {
+                if (source is null || Text(source, "type") != "session_meta" || Text(source["payload"] as JsonObject, "id") != thread) return null;
+                meta = line;
+                continue;
+            }
+            if (source is null || Text(source, "type") != "event_msg" || source["payload"] is not JsonObject payload) continue;
+            if (Blank(payload, mode) is not { } wasCleared) continue;
+            message = source;
+            already = wasCleared && count == 2;
+        }
+        return message is null ? null : (meta + "\n" + message.ToJsonString() + "\n", already);
+    }
+
+    // replaces the text of a user message in place; null for any other event, true when it already read "(cleared)"
+    private static bool? Blank(JsonObject payload, string mode)
+    {
+        if (mode == "legacy")
+        {
+            if (Text(payload, "type") != "user_message") return null;
+            var before = Text(payload, "message");
+            payload["message"] = Cleared;
+            foreach (var name in new[] { "images", "local_images", "text_elements" })
+                if (payload[name] is JsonArray) payload[name] = new JsonArray();
+            return before == Cleared;
+        }
+        if (Text(payload, "type") != "item_completed" || payload["item"] is not JsonObject item || Text(item, "type") != "UserMessage") return null;
+        var was = item["content"] is JsonArray { Count: 1 } content && Text(content[0] as JsonObject, "text") == Cleared;
+        item["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = Cleared, ["text_elements"] = new JsonArray() });
+        return was;
+    }
+}

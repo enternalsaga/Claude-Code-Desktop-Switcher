@@ -1,0 +1,234 @@
+using System.Text.Json.Nodes;
+using Switcher.Core;
+
+namespace Switcher.Tests.Core;
+
+/// <summary>Clear of a Codex chat by editing its files, over a temp CODEX_HOME built after the codex 0.174 schema.</summary>
+public sealed class StorageClearerCodexFilesTests : IDisposable
+{
+    private const string A = "01a260aa-5382-7840-a5e7-a949e56ae8dd", B = "01a260aa-a689-7dd3-b47c-81f98d1e7447";
+    private static string Migrations(int count) =>
+        "create table _sqlx_migrations (version bigint primary key, description text, installed_on timestamp, success boolean, checksum blob, execution_time bigint);" +
+        string.Concat(Enumerable.Range(1, count).Select(n => $"insert into _sqlx_migrations (version) values ({n});"));
+    private static readonly string State = Migrations(64) +
+        "create table threads (id text primary key, rollout_path text, title text, first_user_message text, preview text, history_mode text)";
+    private static readonly string History = Migrations(9) +
+        "create table thread_history_projection_state (thread_id text primary key, next_rollout_byte_offset integer, next_rollout_ordinal integer);" +
+        "create table thread_items (thread_id text, turn_id text, item_id text, rollout_ordinal integer, created_at_ms integer, item_json text, " +
+        "item_type text, updated_at_ordinal integer, started_at_ms integer, completed_at_ms integer);" +
+        "create table thread_realtime_items (thread_id text, item_id text, rollout_ordinal integer, created_at_ms integer, item_type text, item_json text);" +
+        "create table thread_turns (thread_id text, turn_id text, rollout_ordinal integer, status text, error_json text, started_at integer, " +
+        "completed_at integer, duration_ms integer, first_user_item_id text, final_agent_item_id text, rollout_byte_offset integer, " +
+        "rollout_end_ordinal integer, rollout_end_byte_offset integer, root_turn_id text)";
+
+    private readonly StorageFixture f = new();
+
+    public void Dispose() => f.Dispose();
+
+    private string Home => f.In("codex");
+    private string StateFile => Path.Combine(Home, "state_5.sqlite");
+    private string HistoryFile => Path.Combine(Home, "thread_history_1.sqlite");
+    private string Rollout(string id) => Path.Combine(Home, "sessions", "2026", $"rollout-{id}.jsonl");
+
+    private void Seed(string mode, string? state = null, string? history = null)
+    {
+        CodexFixture.Execute(Directory.CreateDirectory(Home).FullName + @"\state_5.sqlite", state ?? State);
+        CodexFixture.Execute(HistoryFile, history ?? History);
+        foreach (var id in new[] { A, B })
+        {
+            f.Temp.Write($@"codex\sessions\2026\rollout-{id}.jsonl", string.Concat(Lines(id, mode).Select(l => l + "\n")));
+            CodexFixture.Execute(StateFile,
+                $"insert into threads values ('{id}', '{Rollout(id).Replace("'", "''")}', 'MANGO {id}', 'MANGO', 'MANGO', '{mode}')");
+            CodexFixture.Execute(HistoryFile,
+                $"insert into thread_items (thread_id, item_json) values ('{id}', 'MANGO'); insert into thread_turns (thread_id) values ('{id}');" +
+                $"insert into thread_realtime_items (thread_id) values ('{id}'); insert into thread_history_projection_state values ('{id}', 9, 9)");
+        }
+    }
+
+    private static string[] Lines(string id, string mode)
+    {
+        var user = mode == "legacy"
+            ? """{"timestamp":"t","type":"event_msg","payload":{"type":"user_message","message":"Remember MANGO","images":["x"],"text_elements":[]}}"""
+            : """{"timestamp":"t","type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","id":"i1","content":[{"type":"text","text":"Remember MANGO"},{"type":"image","url":"MANGO"}]}}}""";
+        return
+        [
+            $$$"""{"timestamp":"t","type":"session_meta","payload":{"id":"{{{id}}}","cwd":"D:\\p"}}""",
+            """{"timestamp":"t","type":"event_msg","payload":{"type":"task_started"}}""",
+            user,
+            """{"timestamp":"t","type":"response_item","payload":{"text":"MANGO is the word"}}""",
+        ];
+    }
+
+    private static StorageSession Session(string id = A) => new("codex:" + id, "codex", id, "A chat", @"D:\p", null, 100, [], [new("Default", "Default")]);
+
+    private StorageMachine Probes(Action<string>? recycle = null) => f.Probes with
+    {
+        Recycle = recycle ?? (path => { f.Recycled.Add(path); File.Delete(path); }),
+    };
+
+    private StorageResult Clear(StorageMachine? machine = null, ICodexReset? codex = null) =>
+        Assert.Single(new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", Home)] }, machine ?? Probes(), codex)
+            .Clear([Session()], new()));
+
+    private static List<string> Query(string database, string sql)
+    {
+        using var reader = new SqliteReader(database);
+        return reader.Query(sql).Select(r => r.Values.First()?.ToString() ?? "").ToList();
+    }
+
+    private static List<string> Cached(string database, string id) => Query(database,
+        $"select (select count(*) from thread_items where thread_id='{id}') || (select count(*) from thread_turns where thread_id='{id}') || " +
+        $"(select count(*) from thread_realtime_items where thread_id='{id}') || (select count(*) from thread_history_projection_state where thread_id='{id}')");
+
+    private IEnumerable<string> Leftovers() => Directory.EnumerateFiles(Home, "*.clearing*", SearchOption.AllDirectories);
+
+    [Theory]
+    [InlineData("paginated")]
+    [InlineData("legacy")]
+    public void OnlyThatChatIsEmptied(string mode)
+    {
+        Seed(mode);
+        var other = File.ReadAllBytes(Rollout(B));
+        var meta = File.ReadLines(Rollout(A)).First();
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.False(result.FreesNoSpace);
+        Assert.Equal("the preview in Codex's list still shows the first message", result.Reason);
+        var lines = File.ReadAllLines(Rollout(A));
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(meta, lines[0]);
+        Assert.DoesNotContain("MANGO", lines[1]);
+        var payload = JsonNode.Parse(lines[1])!["payload"]!;
+        Assert.Equal("(cleared)", mode == "legacy" ? (string?)payload["message"] : (string?)payload["item"]!["content"]![0]!["text"]);
+        Assert.Equal(other, File.ReadAllBytes(Rollout(B)));
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
+        Assert.Equal(["1111"], Cached(HistoryFile, B));
+        Assert.Equal(["(cleared)|(cleared)|MANGO"], Query(StateFile, $"select title || '|' || first_user_message || '|' || preview from threads where id='{A}'"));
+        Assert.Equal([$"MANGO {B}"], Query(StateFile, $"select title from threads where id='{B}'"));
+        Assert.Equal([Rollout(A)], f.Recycled);
+        Assert.Empty(result.Warnings);
+        Assert.Empty(Leftovers());
+
+        Assert.Equal("already-empty", Clear().Reason);
+    }
+
+    [Theory]
+    [InlineData("alter table thread_items add column more text", null)]
+    [InlineData("create table thread_notes (thread_id text)", null)]
+    [InlineData(null, "alter table threads drop column first_user_message")]
+    [InlineData("insert into _sqlx_migrations (version) values (10)", null)]
+    [InlineData(null, "insert into _sqlx_migrations (version) values (65)")]
+    public void AnUnknownSchemaIsLeftToCodex(string? history, string? state)
+    {
+        Seed("paginated", history: history is null ? null : History + "; " + history);
+        if (state is not null) CodexFixture.Execute(StateFile, state);
+        var before = (File.ReadAllBytes(Rollout(A)), File.ReadAllBytes(StateFile), File.ReadAllBytes(HistoryFile));
+
+        // no app-server here: reaching the revert path is what the reason says
+        var result = Clear();
+
+        Assert.Equal((false, true, "clear-not-available: this Codex version cannot reset a chat"), (result.Ok, result.Skipped, result.Reason));
+        Assert.Equal(before.Item1, File.ReadAllBytes(Rollout(A)));
+        Assert.Equal(before.Item2, File.ReadAllBytes(StateFile));
+        Assert.Equal(before.Item3, File.ReadAllBytes(HistoryFile));
+        Assert.Empty(f.Recycled);
+        Assert.Empty(Leftovers());
+    }
+
+    [Fact]
+    public void ARolloutWithoutAUserMessageIsLeftToCodex()
+    {
+        Seed("paginated");
+        File.WriteAllText(Rollout(A), Lines(A, "paginated")[0] + "\n");
+
+        Assert.Equal("clear-not-available: this Codex version cannot reset a chat", Clear().Reason);
+        Assert.Empty(f.Recycled);
+    }
+
+    [Fact]
+    public void TheSharedDatabasesAreEditedWhereTheyAreAndNeverCopied()
+    {
+        Seed("paginated");
+        var shared = new[] { StateFile, HistoryFile };
+        var before = shared.Select(File.ReadAllBytes).ToList();
+        var rollout = File.ReadAllBytes(Rollout(A));
+        List<byte[]> backups = [];
+        // a handle that does not share delete: a file swapped in for either database would fail the clear
+        using var held = new FileStream(StateFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var heldToo = new FileStream(HistoryFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+        var result = Clear(Probes(path =>
+        {
+            foreach (var folder in Directory.GetDirectories(Path.GetTempPath(), "switcher-clear-*"))
+                foreach (var file in Directory.GetFiles(folder))
+                    try { backups.Add(File.ReadAllBytes(file)); }
+                    catch (IOException) { } // another test's, already gone
+            f.Recycled.Add(path);
+            File.Delete(path);
+        }));
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.Equal([Rollout(A)], f.Recycled);
+        Assert.Contains(backups, b => b.SequenceEqual(rollout));
+        Assert.DoesNotContain(backups, b => before.Any(b.SequenceEqual));
+    }
+
+    [Fact]
+    public void ARolloutThatCannotBeSwappedStaysAsItWas()
+    {
+        Seed("paginated");
+        var rollout = File.ReadAllBytes(Rollout(A));
+        var state = File.ReadAllBytes(StateFile);
+
+        var result = Clear(Probes(_ => throw new IOException("in use")));
+
+        Assert.Equal((false, false, "in use"), (result.Ok, result.Skipped, result.Reason));
+        Assert.Equal(rollout, File.ReadAllBytes(Rollout(A)));
+        Assert.Equal(state, File.ReadAllBytes(StateFile));
+        // the cache was already committed; Codex rebuilds it from the rollout
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
+        Assert.Equal(["1111"], Cached(HistoryFile, B));
+        Assert.Empty(Leftovers());
+    }
+
+    [Fact]
+    public void ATitleThatCannotBeUpdatedIsOnlyAWarning()
+    {
+        Seed("paginated");
+        CodexFixture.Execute(StateFile, "create trigger no before update on threads begin select raise(abort, 'no'); end");
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.StartsWith("The chat is cleared, but its title could not be updated", Assert.Single(result.Warnings));
+        Assert.Equal(2, File.ReadAllLines(Rollout(A)).Length);
+        Assert.Equal([$"MANGO {A}"], Query(StateFile, $"select title from threads where id='{A}'"));
+    }
+
+    [Fact]
+    public void ACompressedRolloutIsLeftToCodex()
+    {
+        Seed("paginated");
+        File.Move(Rollout(A), Rollout(A) + ".zst");
+
+        Assert.Equal("clear-not-available: this Codex version cannot reset a chat", Clear().Reason);
+        Assert.Empty(f.Recycled);
+        Assert.Equal(["1111"], Cached(HistoryFile, A));
+    }
+
+    // Opt-in, not part of the check: SWITCHER_CODEX_CLEAR = "<throwaway CODEX_HOME below %TEMP%>|<thread id>,..."
+    [Fact]
+    public void TheFilesOfARealCodexHomeAreCleared()
+    {
+        if (Environment.GetEnvironmentVariable("SWITCHER_CODEX_CLEAR")?.Split('|') is not [var home, var threads]) return;
+        Assert.StartsWith(Path.GetTempPath(), Path.GetFullPath(home), StringComparison.OrdinalIgnoreCase);
+        var machine = StorageGuard.ThisComputer(() => []) with { Clock = () => DateTimeOffset.UtcNow.AddDays(1) };
+        var clearer = new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", home)] }, machine);
+        var sessions = threads.Split(',').Select(id => Session(id)).ToList();
+
+        Assert.All(clearer.Clear(sessions, new()), r => Assert.True(r.Ok, r.Reason));
+        Assert.All(clearer.Clear(sessions, new()), r => Assert.Equal("already-empty", r.Reason));
+    }
+}

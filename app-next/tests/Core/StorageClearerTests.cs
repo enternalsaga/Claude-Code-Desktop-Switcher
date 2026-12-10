@@ -93,33 +93,6 @@ public sealed class StorageClearerTests : IDisposable
         Assert.Equal([f.Transcript], Directory.GetFiles(Path.GetDirectoryName(f.Transcript)!));
     }
 
-    [Fact]
-    public void ATranscriptThatIsOnlyInTheCloudIsNotRead()
-    {
-        var session = Session();
-        var before = f.Files();
-        // Offline: the placeholder attribute a local file system lets a test set
-        File.SetAttributes(f.Transcript, File.GetAttributes(f.Transcript) | FileAttributes.Offline);
-
-        var result = Assert.Single(Clear(Probes(), session));
-
-        Assert.True(result.Skipped);
-        Assert.StartsWith("cloud-placeholder: ", result.Reason);
-        Assert.Equal(before, f.Files());
-        Assert.Empty(f.Recycled);
-    }
-
-    [Fact]
-    public void AntigravityIsRefused()
-    {
-        var session = Session();
-
-        var result = Assert.Single(Clear(Probes(), session with { Harness = "antigravity" }));
-
-        Assert.Equal("clear-not-available: Antigravity is not supported", result.Reason);
-        Assert.Empty(f.Recycled);
-    }
-
     [Theory]
     [InlineData("cli-dir")]
     [InlineData("transcript")]
