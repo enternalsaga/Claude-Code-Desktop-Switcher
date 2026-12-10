@@ -7,12 +7,12 @@ namespace Switcher.Tests.Core;
 public sealed class StorageClearerCodexFilesTests : IDisposable
 {
     private const string A = "01a260aa-5382-7840-a5e7-a949e56ae8dd", B = "01a260aa-a689-7dd3-b47c-81f98d1e7447";
-    private static string Migrations(int count) =>
+    internal static string Migrations(int count) =>
         "create table _sqlx_migrations (version bigint primary key, description text, installed_on timestamp, success boolean, checksum blob, execution_time bigint);" +
         string.Concat(Enumerable.Range(1, count).Select(n => $"insert into _sqlx_migrations (version) values ({n});"));
-    private static readonly string State = Migrations(64) +
+    internal static readonly string State = Migrations(64) +
         "create table threads (id text primary key, rollout_path text, title text, first_user_message text, preview text, history_mode text)";
-    private static readonly string History = Migrations(9) +
+    internal static readonly string History = Migrations(9) +
         "create table thread_history_projection_state (thread_id text primary key, next_rollout_byte_offset integer, next_rollout_ordinal integer);" +
         "create table thread_items (thread_id text, turn_id text, item_id text, rollout_ordinal integer, created_at_ms integer, item_json text, " +
         "item_type text, updated_at_ordinal integer, started_at_ms integer, completed_at_ms integer);" +

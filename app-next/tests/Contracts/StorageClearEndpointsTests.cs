@@ -53,6 +53,19 @@ public sealed class StorageClearEndpointsTests : IDisposable
     private string CodexChat() => Old($@"codex\sessions\2026\12\01\rollout-2026-12-01T00-00-00-{Id}.jsonl",
         $$$"""{"type":"session_meta","payload":{"id":"{{{Id}}}","cwd":"D:\\work\\proj"}}""" + "\n");
 
+    // the files Clear edits itself: the databases as codex 0.174 makes them, plus what the scan reads from them
+    private void CodexChatClearEditsItself()
+    {
+        var rollout = Old($@"codex\sessions\2026\12\01\rollout-2026-12-01T00-00-00-{Id}.jsonl",
+            $$$"""{"type":"session_meta","payload":{"id":"{{{Id}}}","cwd":"D:\\work\\proj"}}""" + "\n" +
+            """{"type":"event_msg","payload":{"type":"user_message","message":"hello"}}""" + "\n");
+        var home = Path.Combine(temp.Path, "codex");
+        CodexFixture.Execute(Path.Combine(home, "state_5.sqlite"), StorageClearerCodexFilesTests.State + ";" +
+            string.Concat("cwd,name,archived,created_at,updated_at,updated_at_ms,source".Split(',').Select(c => $"alter table threads add column {c};")) +
+            $"insert into threads (id, rollout_path, title, history_mode) values ('{Id}', '{rollout}', 'hello', 'legacy')");
+        CodexFixture.Execute(Path.Combine(home, "thread_history_1.sqlite"), StorageClearerCodexFilesTests.History);
+    }
+
     private async Task<JsonElement> Job(string method, object parameters)
     {
         var reply = JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(new { id = 1, method, @params = parameters })))!).RootElement;
@@ -108,11 +121,36 @@ public sealed class StorageClearEndpointsTests : IDisposable
         var codex = CodexChat();
         var both = Text(await Plan(Claude, Codex), "text");
 
-        Assert.Contains("No archive is made", claude);
+        Assert.Contains("No archive is made: it cannot be undone from the Archived view, only from the Recycle Bin.", claude);
         Assert.Contains("Close any Claude Code terminal", claude);
         Assert.DoesNotContain("Codex", claude);
-        Assert.Contains("Codex's databases are edited in place", both);
+        // Codex reverts this one and keeps its cache
+        Assert.DoesNotContain("cached copy", both);
         Assert.True(File.Exists(codex));
+    }
+
+    [Fact]
+    public async Task TheConfirmationSaysCodexCachedHistoryIsDeletedForGood()
+    {
+        CodexChatClearEditsItself();
+
+        var plan = await Plan(Codex);
+
+        Assert.Equal(1, plan.GetProperty("rows").GetArrayLength());
+        Assert.NotEqual("frees no space", Text(plan.GetProperty("rows")[0], "note"));
+        Assert.Contains("Codex's cached copy of their history is deleted for good.", Text(plan, "text"));
+    }
+
+    [Fact]
+    public async Task AChatWhoseDatabaseCannotBeReadIsRefusedInThePlan()
+    {
+        CodexChat();
+        temp.Write(@"codex\state_5.sqlite", "not a database");
+
+        var plan = await Plan(Codex);
+
+        Assert.Equal(0, plan.GetProperty("rows").GetArrayLength());
+        Assert.Contains("could not be read", Text(plan.GetProperty("blocked")[0], "reason"));
     }
 
     [Fact]
