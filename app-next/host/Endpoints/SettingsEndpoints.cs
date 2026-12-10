@@ -7,8 +7,11 @@ namespace Switcher;
 
 public sealed record SettingsSwitches(bool KeepInTray, bool StartWithWindows, bool SignInRouting);
 
+/// <summary>The column each kind of chat table is sorted by, "title:asc" and the like; none is the table's own order.</summary>
+public sealed record ListSort(string? Chats = null, string? From = null, string? To = null, string? Storage = null);
+
 /// <summary><see cref="DriveKind"/> is none, custom (<see cref="Drive"/> is the path) or google (the folder name).</summary>
-public sealed record SettingsView(SettingsSwitches On, string DriveKind, string? Drive, IReadOnlyList<PathRoot> FolderRoots)
+public sealed record SettingsView(SettingsSwitches On, string DriveKind, string? Drive, IReadOnlyList<PathRoot> FolderRoots, ListSort Sorts)
 {
     /// <summary>"Start with Windows" is the old switcher's shortcut until this app has its own.</summary>
     public static string StartupShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Claude Profile Switcher.lnk");
@@ -31,7 +34,10 @@ public sealed record SettingsView(SettingsSwitches On, string DriveKind, string?
             .Select(p => new PathRoot(p.Key, p.Value!))
             .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new(Switches(settings, startupShortcut), kind, drive, roots);
+        var saved = settings.Get("ListSort") as JsonObject ?? [];
+        string? Sort(string table) => saved[table] is JsonValue v && v.TryGetValue<string>(out var choice) ? choice : null;
+        var sorts = new ListSort(Sort("Chats"), Sort("From"), Sort("To"), Sort("Storage"));
+        return new(Switches(settings, startupShortcut), kind, drive, roots, sorts);
     }
 
     private static string Folder(SettingsStore settings) =>

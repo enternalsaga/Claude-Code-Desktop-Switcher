@@ -1,5 +1,14 @@
 // The ListView of the mockup: a sticky header and rows on one column template.
 import type { ComponentChildren, JSX } from 'preact';
+import { Icon } from './Icon';
+
+/** Which columns sort and how they are sorted now ("key:asc" | "key:desc" | none). */
+export interface Sorting {
+  /** One per column; undefined for a column that does not sort. */
+  keys: (string | undefined)[];
+  choice: string | null | undefined;
+  onSort: (key: string) => void;
+}
 
 interface Props {
   label: string;
@@ -9,13 +18,27 @@ interface Props {
   head: ComponentChildren[];
   children: ComponentChildren;
   id?: string;
+  sort?: Sorting;
 }
 
-export function ListView({ label, cols, head, children, id }: Props) {
+function Head({ cell, name, sort }: { cell: ComponentChildren; name?: string; sort?: Sorting }) {
+  if (!name) return <span role="columnheader">{cell}</span>;
+  const way = sort!.choice === `${name}:asc` ? 'ascending' : sort!.choice === `${name}:desc` ? 'descending' : undefined;
+  return (
+    <span role="columnheader" aria-sort={way}>
+      <button type="button" class="sh" onClick={() => sort!.onSort(name)}>
+        {cell}
+        {way && <span class={way === 'ascending' ? 'sa up' : 'sa'} aria-hidden="true"><Icon name="chevD" small /></span>}
+      </button>
+    </span>
+  );
+}
+
+export function ListView({ label, cols, head, children, id, sort }: Props) {
   return (
     <div class="lv" id={id} role="table" aria-label={label} style={{ '--cols': cols }}>
       <div class="lh" role="row">
-        {head.map((cell) => <span role="columnheader">{cell}</span>)}
+        {head.map((cell, i) => <Head cell={cell} name={sort?.keys[i]} sort={sort} />)}
       </div>
       {children}
     </div>

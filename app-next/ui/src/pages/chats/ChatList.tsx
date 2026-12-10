@@ -1,4 +1,5 @@
 // The tree of the profile's chats: project groups, chats under the chat that started them, a tick per row.
+import { useEffect } from 'preact/hooks';
 import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
@@ -6,9 +7,11 @@ import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
-import { driveWords, marksOf, type Mark } from './driveStatus';
+import { driveWords, marksOf, type Mark, type Tone } from './driveStatus';
 import { RowMenu } from './mirror/RowMenu';
 import { mirrorMarks, openRowMenu, useMirrorPins } from './mirror/store';
+import { sortGroups, type Values } from './sort';
+import { loadSorts, sorts, toggleSort } from './sorts';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
@@ -20,6 +23,9 @@ const mirrorHead = ['', 'Title', 'Last active', 'Drive', 'Mirror', 'Move to'];
 // the From pane of the Transfer view
 const fromCols = '30px minmax(0,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
+
+// Drive order: what needs action comes first when descending
+const driveRank: Record<Tone, number> = { off: 0, ok: 1, push: 2, pull: 3, both: 4 };
 
 function DriveCell({ mark }: { mark?: Mark }) {
   if (!mark) return null;
@@ -77,11 +83,24 @@ function ProjectGroup({ profileId, group, state, narrowed, to }: { profileId: st
 export function ChatList({ profileId, name, state, view, to }: { profileId: string; name: string; state: ProfileChats; view?: View; to?: ToPane }) {
   const empty = !view ? 'Reading chats…' : !view.total ? 'This profile has no chats.' : !view.shown ? 'No chat matches.' : '';
   useMirrorPins();
-  const mirrored = !to && !!state.data && !!mirrorMarks(profileId, state.data.chats);
+  useEffect(() => void loadSorts(), []);
+  const mirror = to || !state.data ? null : mirrorMarks(profileId, state.data.chats);
+  const mirrored = !!mirror;
+  const marks = to ? undefined : marksOf(profileId);
+  const kind = to ? 'from' : 'chats';
+  const keys = [undefined, 'title', 'active', ...(to ? [] : [marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
+  const values: Values<ChatRow> = {
+    title: (c) => c.title,
+    active: (c) => c.activity ?? 0,
+    drive: marks && ((c) => driveRank[marks(c.id)!.tone]),
+    mirror: mirror ? (c) => mirror.get(c.id) ?? '' : undefined,
+  };
+  const groups = view && sortGroups(view.groups, sorts.value[kind], values, state.data!.chats);
   return (
     <>
-    <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : mirrored ? mirrorCols : cols} head={to ? fromHead : mirrored ? mirrorHead : head}>
-      {view?.groups.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marksOf(profileId))} to={to} />)}
+    <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : mirrored ? mirrorCols : cols} head={to ? fromHead : mirrored ? mirrorHead : head}
+      sort={{ keys, choice: sorts.value[kind], onSort: (key) => toggleSort(kind, key) }}>
+      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marksOf(profileId))} to={to} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
     {!to && <RowMenu />}

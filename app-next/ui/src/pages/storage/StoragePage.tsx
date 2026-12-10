@@ -4,6 +4,8 @@ import type { StorageProfileRow, StorageRow } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { clock } from '../../shell/time';
+import { sortBy } from '../chats/sort';
+import { loadSorts, sorts, toggleSort } from '../chats/sorts';
 import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
   startScan, target, tickable, ticked, toggle, toggleInclude,
@@ -103,12 +105,15 @@ const harnesses: [string, string][] = [['', 'All'], ...Object.entries(harnessNam
 function Live({ filter }: { filter: Filter }) {
   const view = scan.value;
   const all = view?.sessions ?? [];
-  const rows = all.filter((r) => matches(r, filter));
+  // with no choice the order is the host's: biggest first
+  const choice = sorts.value.storage;
+  const rows = sortBy(all.filter((r) => matches(r, filter)), choice, { title: (r) => r.title, active: (r) => r.lastActivity ?? 0 });
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 120px 70px 80px minmax(0,176px) 76px"
-      head={['', 'Title', 'Harness', 'Profiles', <span class="num">Size ▼</span>, 'Last active', 'Folder', 'State']}>
+      head={['', 'Title', 'Harness', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
+      sort={{ keys: [undefined, 'title', undefined, undefined, undefined, 'active'], choice, onSort: (key) => toggleSort('storage', key) }}>
       {rows.map((row) => <Session key={row.key} row={row} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
@@ -120,11 +125,14 @@ function Archived({ filter }: { filter: Filter }) {
   const live = new Set(scan.value?.sessions.map((r) => r.key));
   const q = filter.search.trim().toLowerCase();
   const all = view?.rows ?? [];
-  const rows = all.filter((r) => (!filter.harness || r.harness === filter.harness) && (!q || r.title.toLowerCase().includes(q)));
+  const found = all.filter((r) => (!filter.harness || r.harness === filter.harness) && (!q || r.title.toLowerCase().includes(q)));
+  // the choice of the Storage table: here only the title is a column of it
+  const rows = sortBy(found, sorts.value.storage, { title: (r) => r.title });
   const empty = readingArchived.value && !view ? 'Reading the archives…' : !all.length ? 'Nothing has been archived.' : !rows.length ? 'Nothing matches the filter.' : '';
   return (
     <ListView id="storage-archived" label="Archived sessions" cols="minmax(0,1fr) 84px 70px 70px 130px 170px 70px"
-      head={['Title', 'Harness', <span class="num">Size</span>, <span class="num">Saved</span>, 'Archived', 'Where', 'Status']}>
+      head={['Title', 'Harness', <span class="num">Size</span>, <span class="num">Saved</span>, 'Archived', 'Where', 'Status']}
+      sort={{ keys: ['title'], choice: sorts.value.storage, onSort: (key) => toggleSort('storage', key) }}>
       {rows.map((r) => (
         <Row
           key={rowId(r)}
@@ -155,6 +163,7 @@ export function StoragePage() {
   const [filter, setFilter] = useState<Filter>({ harness: '', minMb: 0, idleDays: 0, state: '', search: '' });
   const set = (part: Partial<Filter>) => setFilter((f) => ({ ...f, ...part }));
   useEffect(() => void loadTarget(), []);
+  useEffect(() => void loadSorts(), []);
 
   const view = scan.value;
   const old = showArchived.value;

@@ -221,6 +221,13 @@ export interface JobStarted {
   jobId: string;
 }
 
+export interface ListSort {
+  chats: string | null;
+  from: string | null;
+  to: string | null;
+  storage: string | null;
+}
+
 export interface LockHolders {
   file: string;
   holders: FileHolder[];
@@ -486,6 +493,7 @@ export interface RoutingSetRequest {
 export interface SettingsSetRequest {
   keepInTray?: boolean | null;
   startWithWindows?: boolean | null;
+  listSort?: ListSort | null;
 }
 
 export interface SettingsSwitches {
@@ -499,6 +507,7 @@ export interface SettingsView {
   driveKind: string;
   drive: string | null;
   folderRoots: PathRoot[];
+  sorts: ListSort;
 }
 
 export interface StorageActionItem {

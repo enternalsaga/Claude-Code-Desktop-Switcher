@@ -226,4 +226,23 @@ public sealed class ProfileWriteEndpointsTests : IDisposable
         Assert.NotEmpty(off.GetProperty("done").EnumerateArray());
         Assert.False(services.Router.IsOn());
     }
+
+    [Fact]
+    public async Task TheSortOfEachChatTableIsKeptAndOtherSwitchesStay()
+    {
+        var saved = await Result("settings.set", new() { ["listSort"] = new JsonObject { ["chats"] = "title:asc", ["storage"] = "active:desc" } });
+        var sorts = saved.GetProperty("sorts");
+        Assert.Equal("title:asc", sorts.GetProperty("chats").GetString());
+        Assert.Equal("active:desc", sorts.GetProperty("storage").GetString());
+        Assert.Equal(JsonValueKind.Null, sorts.GetProperty("from").ValueKind);
+        Assert.Empty(startup);
+
+        // a call about another switch leaves the sorts; a new set of sorts replaces them
+        var other = await Result("settings.set", new() { ["keepInTray"] = false });
+        Assert.Equal("title:asc", other.GetProperty("sorts").GetProperty("chats").GetString());
+        var cleared = await Result("settings.set", new() { ["listSort"] = new JsonObject { ["from"] = "title:desc" } });
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("sorts").GetProperty("chats").ValueKind);
+        Assert.Equal("title:desc", cleared.GetProperty("sorts").GetProperty("from").GetString());
+        Assert.False(cleared.GetProperty("on").GetProperty("keepInTray").GetBoolean());
+    }
 }

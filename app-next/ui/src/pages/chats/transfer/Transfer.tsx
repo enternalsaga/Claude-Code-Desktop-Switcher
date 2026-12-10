@@ -2,6 +2,7 @@
 // Move → stages a copy; the strip above applies it.
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import type { ChatRow } from '../../../bridge';
 import { Icon } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import { MenuButton } from '../../../components/Menu';
@@ -12,6 +13,8 @@ import { copied, markOf, staged, stageTo } from '../actions/staging';
 import { hintOf, profileOf, whyNot } from '../actions/targets';
 import { ChatList } from '../ChatList';
 import { targetEntries, targetOf } from '../CommandBar';
+import { sortGroups } from '../sort';
+import { loadSorts, sorts, toggleSort } from '../sorts';
 import { chatsId, openChats, stateOf, toggle, update, type ProfileChats } from '../store';
 import { ProjectFilter } from '../Toolbar';
 import { viewOf, type View } from '../view';
@@ -48,9 +51,12 @@ function ToLine({ profileId, chat }: { profileId: string; chat: ToPane['data']['
 function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: string[] }) {
   const state = pane && stateOf(pane.profile);
   const view = pane && viewOf(pane.data, chosen, '', new Set());
+  useEffect(() => void loadSorts(), []);
+  const groups = view && sortGroups(view.groups, sorts.value.to, { title: (c: ChatRow) => c.title, active: (c: ChatRow) => c.activity ?? 0 }, pane.data.chats);
   return (
-    <ListView id="to" label={`To ${name}`} cols="minmax(0,1fr) 78px 76px" head={['Title', 'Last active', 'State']}>
-      {view?.groups.map(({ project, rows }) => (
+    <ListView id="to" label={`To ${name}`} cols="minmax(0,1fr) 78px 76px" head={['Title', 'Last active', 'State']}
+      sort={{ keys: ['title', 'active', undefined], choice: sorts.value.to, onSort: (key) => toggleSort('to', key) }}>
+      {groups?.map(({ project, rows }) => (
         <TreeGroup
           key={project.key}
           name={project.name}

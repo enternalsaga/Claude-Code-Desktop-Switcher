@@ -85,7 +85,7 @@ function Open() {
   useEffect(() => void attempt(read), []);
 
   const set = (change: { keepInTray?: boolean; startWithWindows?: boolean }) =>
-    void attempt(async () => setView(await call('settings.set', { keepInTray: null, startWithWindows: null, ...change })));
+    void attempt(async () => setView(await call('settings.set', { keepInTray: null, startWithWindows: null, listSort: null, ...change })));
   const route = (on: boolean) =>
     void attempt(async () => {
       const r = await call('routing.set', { on });
