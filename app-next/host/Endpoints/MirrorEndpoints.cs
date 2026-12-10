@@ -13,7 +13,8 @@ namespace Switcher;
 [Bridge("mirror.codexSync", Write = true)] public sealed record MirrorCodexSyncRequest(string ChatId, string? CodexProfileId) : IRequest<MirrorResult>;
 [Bridge("mirror.reflect", Write = true)]
 public sealed record MirrorReflectRequest(string Harness, string ChatId, string TargetHarness, string TargetProfileId) : IRequest<MirrorReflectResult>;
-[Bridge("mirror.open", Write = true)] public sealed record MirrorOpenRequest(string Harness, string ChatId) : IRequest<MirrorResult>;
+// a read: it only opens the file, so it works while the old switcher runs
+[Bridge("mirror.open")] public sealed record MirrorOpenRequest(string Harness, string ChatId) : IRequest<MirrorResult>;
 
 /// <summary>One pinned chat as the Mirror column shows it. <paramref name="Harness"/> is the page's name of it.</summary>
 public sealed record MirrorPinned(string Harness, string ChatId, string Text);
@@ -47,6 +48,16 @@ public sealed record MirrorServices(
             TimeSpan.FromMilliseconds(500));
     }
 
+    /// <summary>One thread by its id: the menu of a row asks this, so the whole list is not read for it.</summary>
+    public static MirrorChat? CodexChat(CodexProfile profile, string chatId)
+    {
+        if (CodexChats.ThreadRow(profile, chatId) is not { } row) return null;
+        string Text(string column) => row.GetValueOrDefault(column)?.ToString() ?? "";
+        var title = Text("name") is { Length: > 0 } name ? name : Text("title") is { Length: > 0 } first ? first : chatId;
+        var rollout = CodexChats.ResolveRollout(Text("rollout_path")) ?? CodexChats.FromCodexPath(Text("rollout_path"));
+        return new MirrorChat("codex", chatId, title, CodexChats.FromCodexPath(Text("cwd")), profile.Id, RolloutPath: rollout);
+    }
+
     private static MirrorChat? FindChat(string claudeHome, string harness, string profileId, string chatId)
     {
         bool Same(string id) => id.Equals(chatId, StringComparison.OrdinalIgnoreCase);
@@ -65,8 +76,7 @@ public sealed record MirrorServices(
                     head.FirstValue("cwd", "originCwd", "workingDirectory") ?? "", profile.Id, head.FirstValue("cliSessionId") ?? "", claudeHome);
             case "codex":
                 var codex = CodexServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
-                if (codex is null || CodexChats.List(codex).FirstOrDefault(c => Same(c.ChatId)) is not { } thread) return null;
-                return new MirrorChat("codex", thread.ChatId, thread.Title, thread.Cwd, codex.Id, RolloutPath: thread.RolloutPath);
+                return codex is null ? null : CodexChat(codex, chatId);
             case "agy":
                 var app = AgyServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
                 if (app is null || AgyChats.List(app).FirstOrDefault(c => Same(c.ChatId)) is not { } talk) return null;

@@ -87,6 +87,25 @@ public sealed class MirrorEndpointsTests : IDisposable
     }
 
     [Fact]
+    public void ACodexChatIsFoundByItsIdInTheThreadsTable()
+    {
+        var home = At("codex");
+        Directory.CreateDirectory(home);
+        var rollout = At("rollout.jsonl");
+        File.WriteAllText(rollout, "{}\n");
+        Switcher.Tests.Core.CodexFixture.Execute(Path.Combine(home, "state_5.sqlite"),
+            "create table threads (id text primary key, name text, title text, cwd text, rollout_path text); " +
+            $@"insert into threads values('t1', '', 'First words', '\\?\C:\work', '{rollout}')");
+        var profile = new CodexProfile("Default", "Default", true, home, null, null);
+
+        var chat = MirrorServices.CodexChat(profile, "t1")!;
+
+        Assert.Equal(("codex", "First words", @"C:\work", rollout), (chat.Harness, chat.Title, chat.Cwd, chat.RolloutPath));
+        Assert.Equal(rollout, MirrorPins.Source(chat));
+        Assert.Null(MirrorServices.CodexChat(profile, "t2"));
+    }
+
+    [Fact]
     public async Task WhileTheOldSwitcherRunsNothingIsWritten()
     {
         await Pin("c1");
@@ -99,5 +118,8 @@ public sealed class MirrorEndpointsTests : IDisposable
         Assert.Equal("Live", Assert.Single(await Pins()).GetProperty("text").GetString());
         Assert.Equal(before, File.ReadAllText(file));
         Assert.Empty(opened);
+        // opening the file writes nothing, so it is not refused
+        Assert.Equal("done", (await Result("mirror.open", new { harness = "agy", chatId = "c1" })).GetProperty("status").GetString());
+        Assert.Single(opened);
     }
 }
