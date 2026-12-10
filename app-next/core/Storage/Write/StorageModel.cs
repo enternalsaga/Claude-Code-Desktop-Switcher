@@ -3,21 +3,6 @@ namespace Switcher.Core;
 /// <summary>A refused or failed storage write; the message starts with the code the PowerShell app uses.</summary>
 public sealed class StorageException(string message) : IOException(message);
 
-/// <summary>One piece of a session on disk. Kind: file, dir or row (a database row, never touched here).</summary>
-public sealed record StoragePart(string Role, string Path, string Kind, long Bytes = 0, long MTimeTicks = 0, string ProfileId = "");
-
-public sealed record StorageProfile(string Id, string Name);
-
-public sealed record StorageFlags(bool DbUnreadable = false, bool NoRow = false, bool CodexArchived = false, bool Trimmable = false,
-    bool HasZst = false, bool Subagent = false);
-
-/// <summary>A session as the inventory (S5) gives it: only what the writes need. Times are Unix milliseconds.</summary>
-public sealed record StorageSession(string Key, string Harness, string Id, string Title, string? Cwd, long? LastActivity, long Bytes,
-    IReadOnlyList<StoragePart> Parts, IReadOnlyList<StorageProfile> Profiles, StorageFlags? Flags = null, long? Created = null)
-{
-    public StorageFlags Is => Flags ?? new StorageFlags();
-}
-
 public sealed record StorageClaudeRoot(string Id, string Name, string SessionRoot, bool IsDefault);
 
 public sealed record StorageHome(string Id, string Name, string Home);
