@@ -25,6 +25,17 @@ const paths = {
   swap: 'M3 5.5h9.5L10 3M13 10.5H3.5L6 13',
   shortcut: 'M6 3H3v10h10v-3M9 2.5h4.5V7M13.5 2.5L7 9',
   pencil: 'M10.5 2.5l3 3-8 8H2.5v-3z',
+  arrowRight: 'M2.5 8h11M9.5 4l4 4-4 4',
+  push: 'M8 11V3M5 6l3-3 3 3M3 13.5h10',
+  pull: 'M8 3v8M5 8l3 3 3-3M3 13.5h10',
+  archive: 'M2 3h12v3H2zM3 6v7h10V6M6.5 9h3',
+  tree: 'M3 3h4M5 3v9h4M5 7.5h4M11 7.5h2M11 12h2',
+  merge: 'M4 2v3.5c0 2.5 4 2.5 4 5.5v3M12 2v3.5c0 2.5-4 2.5-4 5.5',
+  top: 'M8 13V4M4 8l4-4 4 4M3 2.5h10',
+  ticks: 'M2 5l2 2 3.5-3.5M2 11l2 2 3.5-3.5M9.5 5.5h4.5M9.5 11.5h4.5',
+  move: 'M2 8h8M7 5l3 3-3 3M12 3v10',
+  term: 'M2 3h12v10H2zM4.5 6.5L6.5 8l-2 1.5M8 10h3',
+  fork: 'M4.5 2.5v4c0 2 3.5 2 3.5 4v3M11.5 2.5v4c0 2-3.5 2-3.5 4M4.5 2.5v0M11.5 2.5v0',
 };
 
 export type IconName = keyof typeof paths;

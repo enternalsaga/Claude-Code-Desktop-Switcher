@@ -1,6 +1,6 @@
 // The state of the shell. Pages draw from these signals at once; reads from the host refresh them behind.
 import { signal } from '@preact/signals';
-import { BridgeFailure, call, type Quota } from '../bridge';
+import { BridgeFailure, call, type ProfileQuota } from '../bridge';
 import { statusText } from './statusText';
 
 export type Harness = 'claude' | 'codex' | 'agy';
@@ -9,11 +9,13 @@ export type Page = 'chats' | 'drive' | 'storage' | 'settings';
 /** What the shell needs of a profile. The binding to the host is only in refresh() below. */
 export interface ShellProfile {
   key: string;
+  /** The profile id of its harness. */
+  id: string;
   harness: Harness;
   name: string;
   isOriginal: boolean;
   running: boolean;
-  quota: Quota | null;
+  quota: ProfileQuota | null;
 }
 
 export interface Notice {
@@ -77,9 +79,10 @@ export async function refresh() {
   try {
     const start = performance.now();
     const known = new Map(profiles.value.map((p) => [p.key, p.running]));
-    const list = (await call('profiles.list')).map((p) => {
+    const [found, { quotas }] = await Promise.all([call('profiles.list'), call('quota.all')]);
+    const list = found.map((p) => {
       const key = `claude|${p.id}`;
-      return { id: p.id, key, harness: 'claude' as const, name: p.name, isOriginal: p.isDefault, running: known.get(key) ?? false, quota: p.quota };
+      return { id: p.id, key, harness: 'claude' as const, name: p.name, isOriginal: p.isDefault, running: known.get(key) ?? false, quota: quotas.find((q) => q.profileId === p.id) ?? null };
     });
     if (run !== latest) return;
     profiles.value = list;

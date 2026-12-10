@@ -33,17 +33,19 @@ interface GroupProps {
   /** Shown in brackets, e.g. "212" or "3 of 212". */
   count: string | number;
   note?: string;
+  /** Without the folder icon: the group of the chats that have no folder. */
+  plain?: boolean;
   open: boolean;
   onToggle: () => void;
   children: ComponentChildren;
 }
 
-export function TreeGroup({ name, count, note, open, onToggle, children }: GroupProps) {
+export function TreeGroup({ name, count, note, plain, open, onToggle, children }: GroupProps) {
   return (
     <>
       <button type="button" class="lg" aria-expanded={open} onClick={onToggle}>
         <Icon name={open ? 'chevD' : 'chevR'} />
-        <Icon name="folder" />
+        {!plain && <Icon name="folder" />}
         <span>{name}</span>
         <span class="ct">({count})</span>
         {note && <span class="nf">{note}</span>}

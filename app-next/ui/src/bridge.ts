@@ -1,9 +1,8 @@
 // The bridge to the C# host: request/response by id, events the host pushes, and long jobs. The shapes are generated from the
 // C# records (generated/contracts.ts).
-import type { BridgeError, ChatInfo, Events, Methods, ProfileSummary } from './generated/contracts';
+import type { BridgeError, Events, Methods, ProfileSummary } from './generated/contracts';
 
 export type * from './generated/contracts';
-export type Chat = ChatInfo;
 export type Profile = ProfileSummary;
 
 type Message =

@@ -11,31 +11,35 @@ export interface BridgeError {
   message: string;
 }
 
-export interface ChatInfo {
-  id: string;
-  title: string;
-  folder: string;
-  activity: number;
-  parent: string | null;
-  spawnedFrom: string | null;
-  account: string;
-  org: string;
-  projectKey: string;
+export interface ChatProject {
+  key: string;
+  name: string;
+  count: number;
+  missing: boolean;
 }
 
-export interface ChatList {
-  chats: ChatInfo[];
-  readMs: number;
-  uiThreadLongestGapMs: number;
+export interface ChatRow {
+  id: string;
+  title: string;
+  when: string;
+  depth: number;
+  hasChildren: boolean;
+  project: string;
 }
 
 export interface ChatsListRequest {
   profileId: string;
 }
 
-export interface ChatsProgress {
-  done: number;
-  total: number;
+export interface ChatsListResult {
+  chats: ChatRow[];
+  projects: ChatProject[];
+  loadedAt: string | null;
+  fromCache: boolean;
+}
+
+export interface ChatsRefreshRequest {
+  profileId: string;
 }
 
 export interface FileHolder {
@@ -101,19 +105,30 @@ export interface PingResult {
   reply: string;
 }
 
+export interface ProfileQuota {
+  harness: string;
+  profileId: string;
+  source: string;
+  capturedAt: string | null;
+  fiveHour: QuotaWindow | null;
+  sevenDay: QuotaWindow | null;
+  stale: boolean;
+  note: string;
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
   isDefault: boolean;
-  quota: Quota;
 }
 
-export interface Quota {
-  fiveHour: number | null;
-  sevenDay: number | null;
-  capturedAt: string | null;
-  stale: boolean;
-  note: string;
+export interface QuotaAllResult {
+  quotas: ProfileQuota[];
+}
+
+export interface QuotaWindow {
+  usedPercent: number;
+  resetsAt: string | null;
 }
 
 export interface UiRendered {
@@ -127,17 +142,18 @@ export interface UiRenderedRequest {
 
 export interface Methods {
   'app.info': { params: undefined; result: AppInfo };
-  'chats.list': { params: ChatsListRequest; result: ChatList };
+  'chats.list': { params: ChatsListRequest; result: ChatsListResult };
+  'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
   'ping': { params: undefined; result: PingResult };
   'profiles.list': { params: undefined; result: ProfileSummary[] };
+  'quota.all': { params: undefined; result: QuotaAllResult };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
 }
 
 export interface Events {
-  'chats.progress': ChatsProgress;
   'job.done': JobDoneEvent;
   'job.progress': JobProgressEvent;
 }

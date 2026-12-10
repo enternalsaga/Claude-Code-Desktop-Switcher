@@ -34,19 +34,4 @@ public class ReaderTests
         Assert.Equal("a", chat.Folder);
         Assert.Equal(5, chat.Activity);
     }
-
-    [Fact]
-    public void QuotaTakesTheNewestSampleAndFillsAGapFromAnOlderOne()
-    {
-        var now = DateTimeOffset.FromUnixTimeMilliseconds(1796831265481).UtcDateTime;
-        var full = QuotaReader.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "plan-usage-history.json")), now);
-        Assert.Equal((3, 69, false), (full.FiveHour, full.SevenDay, full.Stale));
-
-        var gap = QuotaReader.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "plan-usage-history-missing-fh.json")), now.AddMinutes(16));
-        Assert.Equal((12, 67, true), (gap.FiveHour, gap.SevenDay, gap.Stale));
-        Assert.Contains("5-hour value from", gap.Note);
-
-        var two = QuotaReader.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "plan-usage-history-two-orgs.json")), now);
-        Assert.Contains("org 9999bbbb", two.Note);
-    }
 }

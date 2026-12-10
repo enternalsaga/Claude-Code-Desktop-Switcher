@@ -1,0 +1,71 @@
+using System.Collections.Concurrent;
+using Switcher.Core;
+
+namespace Switcher;
+
+[Bridge("chats.list")] public sealed record ChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
+[Bridge("chats.refresh")] public sealed record ChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+
+/// <summary>A row of the tree, in the order to draw it. <paramref name="Project"/> is the key of the group it is drawn in.</summary>
+public sealed record ChatRow(string Id, string Title, string When, int Depth, bool HasChildren, string Project);
+/// <summary>A group of the tree and an entry of the project menu. The key is the working folder, "" for none.</summary>
+public sealed record ChatProject(string Key, string Name, int Count, bool Missing);
+/// <summary><paramref name="LoadedAt"/> is null while the profile has not been read yet.</summary>
+public sealed record ChatsListResult(IReadOnlyList<ChatRow> Chats, IReadOnlyList<ChatProject> Projects, DateTime? LoadedAt, bool FromCache);
+
+/// <summary>What one read of a profile found; the times are put into words when it is asked for.</summary>
+public sealed class ChatSnapshot
+{
+    private readonly IReadOnlyList<ChatTreeRow> rows;
+    private readonly IReadOnlyList<ChatProject> projects;
+    private readonly DateTime loadedAt;
+
+    private ChatSnapshot(IReadOnlyList<ChatTreeRow> rows, IReadOnlyList<ChatProject> projects, DateTime loadedAt) =>
+        (this.rows, this.projects, this.loadedAt) = (rows, projects, loadedAt);
+
+    /// <summary>Asks the disk whether each folder is still there, so it belongs in the background.</summary>
+    public static ChatSnapshot Of(IReadOnlyList<ListedChat> chats, DateTime loadedAtUtc)
+    {
+        var rows = ChatTree.Rows(chats.OrderByDescending(c => c.Activity).ToList());
+        var missing = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var projects = rows.GroupBy(r => r.Group, StringComparer.OrdinalIgnoreCase).Select(g =>
+        {
+            var key = g.First().Group;
+            // a top chat of the group is one whose own folder is the key
+            var own = g.First(r => ChatTree.ProjectFolder(r.Chat).Equals(key, StringComparison.OrdinalIgnoreCase)).Chat;
+            var gone = key.Length > 0 && ChatStatuses.Of(own, "claude", null, null, missing).CwdMissing;
+            return new ChatProject(key, key.Length == 0 ? "No folder" : Path.GetFileName(key), g.Count(), gone);
+        }).ToList();
+        return new ChatSnapshot(rows, projects, loadedAtUtc);
+    }
+
+    public ChatsListResult Result(DateTime now, bool fromCache)
+    {
+        var keys = projects.ToDictionary(p => p.Key, p => p.Key, StringComparer.OrdinalIgnoreCase);
+        var chats = rows.Select(r => new ChatRow(
+            r.Chat.ChatId, r.Chat.Title, ChatStatuses.FormatWhen(r.Chat.Activity, now), r.Depth, r.HasChildren, keys[r.Group])).ToList();
+        return new ChatsListResult(chats, projects, loadedAt, fromCache);
+    }
+}
+
+/// <summary>The Claude chats of a profile: what was read last at once, and a job that reads again.</summary>
+public static class ChatsEndpoints
+{
+    private static readonly ConcurrentDictionary<string, ChatSnapshot> Read = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void Register(Dispatcher calls)
+    {
+        calls.Handle<ChatsListRequest, ChatsListResult>(r => Task.FromResult(
+            Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
+        calls.HandleJob<ChatsRefreshRequest, ChatsListResult>((r, progress, cancel) => Task.FromResult(Refresh(r.ProfileId, progress, cancel)));
+    }
+
+    private static ChatsListResult Refresh(string profileId, IProgress<CoreProgress> progress, CancellationToken cancel)
+    {
+        var (all, profile) = AppEndpoints.Find(profileId);
+        var chats = ClaudeChats.List(all.SessionRoot(profile), profile.Id, (done, total) => progress.Report(new CoreProgress(done, total, "")), cancel);
+        var snapshot = ChatSnapshot.Of(chats, DateTime.UtcNow);
+        Read[profile.Id] = snapshot;
+        return snapshot.Result(DateTime.Now, fromCache: false);
+    }
+}

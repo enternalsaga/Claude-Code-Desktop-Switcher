@@ -1,5 +1,5 @@
 // Profiles of every harness with run dot and quota, then the pages. Collapses to a 44 px rail.
-import type { Quota } from '../bridge';
+import type { ProfileQuota, QuotaWindow } from '../bridge';
 import { Icon, type IconName } from '../components/Icon';
 import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
 import { clock } from './time';
@@ -7,10 +7,11 @@ import { clock } from './time';
 const later = 'Available in a later version';
 const icons: Record<ShellProfile['harness'], IconName> = { claude: 'claude', codex: 'codex', agy: 'layers' };
 
+const used = (w: QuotaWindow | null) => w?.usedPercent ?? null;
 const percent = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`);
-const quotaLine = (q: Quota) => `5h ${percent(q.fiveHour)} · wk ${percent(q.sevenDay)}`;
+const quotaLine = (q: ProfileQuota) => `5h ${percent(used(q.fiveHour))} · wk ${percent(used(q.sevenDay))}`;
 // a stale reading says its age beside the name, where it fits in 220 px
-const asOf = (q: Quota | null) => (q?.stale && q.capturedAt ? `as of ${clock(new Date(q.capturedAt))}` : '');
+const asOf = (q: ProfileQuota | null) => (q?.stale && q.capturedAt ? `as of ${clock(new Date(q.capturedAt))}` : '');
 // "Default" -> D, "Account 2" -> A2
 const initials = (name: string) => name.split(/\s+/).map((w) => (/^\d+$/.test(w) ? w : w[0]?.toUpperCase())).join('').slice(0, 3);
 
@@ -43,8 +44,8 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
         <>
           <span class="q">{quotaLine(p.quota)}</span>
           <span class="qb" aria-hidden="true">
-            <Bar value={p.quota.fiveHour} />
-            <Bar value={p.quota.sevenDay} />
+            <Bar value={used(p.quota.fiveHour)} />
+            <Bar value={used(p.quota.sevenDay)} />
           </span>
         </>
       )}

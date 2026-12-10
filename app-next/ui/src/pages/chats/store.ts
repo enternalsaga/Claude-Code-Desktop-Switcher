@@ -1,0 +1,80 @@
+// The chats page's state, per profile, kept for as long as the window is open. What was read is drawn at once; a job reads again.
+import { signal } from '@preact/signals';
+import { BridgeFailure, call, runJob, type ChatsListResult } from '../../bridge';
+import { statusText } from '../../shell/statusText';
+import { hideNotice, showNotice } from '../../shell/store';
+
+export interface Refresh {
+  done: number;
+  total: number;
+  cancel: () => void;
+}
+
+export interface ProfileChats {
+  data?: ChatsListResult;
+  refresh?: Refresh;
+  ticked: Set<string>;
+  collapsed: Set<string>;
+  /** Project keys the list is narrowed to; none for all. */
+  projects: string[];
+  search: string;
+  /** The profile id chosen in the Move-to menu; the next profile until one is chosen. */
+  target?: string;
+}
+
+const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], search: '' };
+
+export const chats = signal<Record<string, ProfileChats>>({});
+
+export const stateOf = (profileId: string) => chats.value[profileId] ?? fresh;
+
+export function update(profileId: string, change: Partial<ProfileChats>) {
+  chats.value = { ...chats.value, [profileId]: { ...stateOf(profileId), ...change } };
+}
+
+export function toggle(set: Set<string>, value: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(value)) next.add(value);
+  return next;
+}
+
+// a chat or project that is gone is no longer ticked or filtered by
+function show(profileId: string, data: ChatsListResult) {
+  const ids = new Set(data.chats.map((c) => c.id));
+  const keys = new Set(data.projects.map((p) => p.key));
+  const { ticked, projects } = stateOf(profileId);
+  update(profileId, { data, ticked: new Set([...ticked].filter((id) => ids.has(id))), projects: projects.filter((key) => keys.has(key)) });
+}
+
+function report(error: unknown) {
+  if (error instanceof BridgeFailure && error.code === 'cancelled') return;
+  const text = error instanceof BridgeFailure ? statusText(error.code, { message: error.message }).text : String(error);
+  showNotice({ id: 'chats', kind: 'warn', text, dismiss: () => hideNotice('chats') });
+}
+
+/** Reads again behind the list, unless that profile is being read already. */
+export async function refreshChats(profileId: string) {
+  if (stateOf(profileId).refresh) return;
+  const cancel = (): void => job.cancel();
+  const job = runJob('chats.refresh', { profileId }, (p) => update(profileId, { refresh: { done: p.done, total: p.total, cancel } }));
+  update(profileId, { refresh: { done: 0, total: 0, cancel } });
+  try {
+    show(profileId, await job.result);
+    hideNotice('chats');
+  } catch (error) {
+    report(error);
+  } finally {
+    update(profileId, { refresh: undefined });
+  }
+}
+
+/** The page shows this profile: what the host read before comes first. */
+export async function openChats(profileId: string) {
+  try {
+    const cached = await call('chats.list', { profileId });
+    if (cached.loadedAt) show(profileId, cached);
+  } catch (error) {
+    report(error);
+  }
+  await refreshChats(profileId);
+}

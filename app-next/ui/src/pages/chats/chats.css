@@ -1,0 +1,12 @@
+/* Copied from docs/reports/ui-redesign/option-a/option-a.tpl.html (option A, round 4): the chats page. */
+.menu.dn.l{right:auto;left:0}
+.menu.up.l{left:0;right:auto}
+.pj{display:inline-flex;gap:0;flex:none}
+.pj.on .anc>.btn{background:var(--sel);border-color:var(--accent);border-radius:3px 0 0 3px}
+.pj .pjl{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.pj .menu{min-width:280px;max-width:420px;max-height:340px;overflow:auto}
+.pjx{border:1px solid var(--accent);border-left:0;border-radius:0 3px 3px 0;background:var(--sel)}
+.ms2{width:auto;margin:2px 8px 4px}
+.ml-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.ml-text small{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.tool .prog .ib{width:22px;height:22px}

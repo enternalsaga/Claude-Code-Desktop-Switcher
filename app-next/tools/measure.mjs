@@ -118,11 +118,12 @@ if (what === 'load') {
     requestAnimationFrame(step); })`, 30000));
   console.log('info', JSON.stringify(await evaluate(bridge('app.info'))));
   const profiles = await evaluate(bridge('profiles.list'), 30000);
-  console.log('profiles', profiles.map((p) => ({ id: p.id, default: p.isDefault, fh: p.quota.fiveHour, sd: p.quota.sevenDay, stale: p.quota.stale })));
+  const { quotas } = await evaluate(bridge('quota.all'), 30000);
+  console.log('quotas', quotas.map((q) => ({ id: q.profileId, fh: q.fiveHour?.usedPercent, sd: q.sevenDay?.usedPercent, stale: q.stale })));
   for (const p of profiles) {
-    const r = await evaluate(bridge('chats.list', { profileId: p.id }), 60000);
+    const cached = await evaluate(bridge('chats.list', { profileId: p.id }), 60000);
     const locks = await evaluate(bridge('locks.who', { profileId: p.id }), 30000);
-    console.log('profile', p.id, { chats: r.chats?.length, readMs: r.readMs, gapMs: r.uiThreadLongestGapMs, holders: locks.holders, error: r.error ?? locks.error });
+    console.log('profile', p.id, { cachedChats: cached.chats?.length, holders: locks.holders, error: cached.error ?? locks.error });
   }
 }
 
@@ -131,9 +132,9 @@ if (what === 'ui') {
   for (let i = 0; i < 3; i++)
     await timed('css save', 'ui/src/styles/tokens.css', '--muted:#6B6963;', '--muted:#6B6964;',
       async () => (await evaluate(muted, 300)) === '#6B6964', async () => (await evaluate(muted, 300)) === '#6B6963');
-  const has = (text) => async () => (await evaluate("document.querySelector('#chats .emp')?.textContent", 300))?.includes(text);
+  const hint = (text) => async () => (await evaluate("document.querySelector('.tool .srch input')?.placeholder", 300)) === text;
   for (let i = 0; i < 3; i++)
-    await timed('tsx save (component swapped in place)', 'ui/src/shell/Pages.tsx', 'The chat list comes', 'The chat list* comes', has('list*'), has('list comes'));
+    await timed('tsx save (component swapped in place)', 'ui/src/pages/chats/Toolbar.tsx', 'placeholder="Search chats"', 'placeholder="Search chats*"', hint('Search chats*'), hint('Search chats'));
 }
 
 if (what === 'csharp') {

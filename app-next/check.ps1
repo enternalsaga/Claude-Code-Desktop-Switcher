@@ -7,7 +7,9 @@ try {
     dotnet test app-next.slnx --no-build --disable-build-servers; if ($LASTEXITCODE) { throw 'dotnet test failed' }
     Push-Location ui
     try {
-        if (-not (Test-Path node_modules)) { npm install; if ($LASTEXITCODE) { throw 'npm install failed' } }
+        # also when the lock file is newer than what was installed from it: a stale node_modules breaks the type check
+        $installed = Get-Item node_modules\.package-lock.json -ErrorAction SilentlyContinue
+        if (-not $installed -or (Get-Item package-lock.json).LastWriteTimeUtc -gt $installed.LastWriteTimeUtc) { npm install; if ($LASTEXITCODE) { throw 'npm install failed' } }
         npm run build; if ($LASTEXITCODE) { throw 'npm run build failed' }
     } finally { Pop-Location }
 } finally { Pop-Location }
