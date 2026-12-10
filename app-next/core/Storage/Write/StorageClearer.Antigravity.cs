@@ -22,18 +22,14 @@ public sealed partial class StorageClearer
     /// </summary>
     private StorageResult ClearAntigravity(StorageSession session)
     {
-        var database = session.Parts.FirstOrDefault(p => p.Role == "conversation-db")?.Path;
+        var database = Database(session);
         if (database is null) return StorageArchiver.Skip(session, UnknownAgy);
-        var profile = session.Profiles.Count > 0 ? session.Profiles[0].Id : "";
-        var home = roots.AgyDirs.FirstOrDefault(h => h.Id.Equals(profile, StringComparison.OrdinalIgnoreCase))?.Home
-            ?? throw new StorageException($"clear-refused: no Antigravity folder is known for profile '{profile}'.");
+        var home = AgyHome(session);
         var generated = Path.Combine(home, "brain", session.Id, ".system_generated");
         foreach (var path in new[] { database, generated })
             if (!StorageGuard.PathAllowed(path, [home]))
                 throw new StorageException($"clear-refused: {path} is not inside a known Antigravity data folder.");
-        // a running conversation holds its presence file
-        var presence = Path.Combine(home, "presence", session.Id + ".lock");
-        if (Busy(database) || machine.Locked(presence)) return StorageArchiver.Skip(session, "The conversation is open in another program.");
+        if (Running(session, home, database)) return StorageArchiver.Skip(session, AgyOpen);
 
         // VACUUM INTO: what is still only in the -wal is in the copy too
         var copy = SqliteReader.Snapshot(database);
@@ -56,8 +52,7 @@ public sealed partial class StorageClearer
                 edit.Check();
             }
             // the database last, so that its log is never left beside another file
-            var originals = new[] { Path.Combine(generated, "logs"), Path.Combine(generated, "messages") }.Where(Directory.Exists)
-                .Concat(ClearSwap.Family(database).Reverse()).ToList();
+            var originals = Originals(generated, database);
             ClearSwap.Run(originals, () =>
             {
                 Recycle(session, originals);
@@ -70,6 +65,24 @@ public sealed partial class StorageClearer
         finally { SqliteReader.Remove(copy); }
         return new StorageResult(session.Key, true, false, "the preview updates after the next message", []);
     }
+
+    private static string? Database(StorageSession session) => session.Parts.FirstOrDefault(p => p.Role == "conversation-db")?.Path;
+
+    private string AgyHome(StorageSession session)
+    {
+        var profile = session.Profiles.Count > 0 ? session.Profiles[0].Id : "";
+        return roots.AgyDirs.FirstOrDefault(h => h.Id.Equals(profile, StringComparison.OrdinalIgnoreCase))?.Home
+            ?? throw new StorageException($"clear-refused: no Antigravity folder is known for profile '{profile}'.");
+    }
+
+    // a running conversation holds its presence file
+    private bool Running(StorageSession session, string home, string database) =>
+        Busy(database) || machine.Locked(Path.Combine(home, "presence", session.Id + ".lock"));
+
+    // what goes to the Recycle Bin: the turn logs and the database as it was, the database last
+    private static List<string> Originals(string generated, string database) =>
+        new[] { Path.Combine(generated, "logs"), Path.Combine(generated, "messages") }.Where(Directory.Exists)
+            .Concat(ClearSwap.Family(database).Reverse()).ToList();
 
     // Delete's own step: refused when Windows would delete for good, and checked afterwards
     private void Recycle(StorageSession session, IReadOnlyList<string> paths)

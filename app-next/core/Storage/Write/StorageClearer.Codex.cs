@@ -35,31 +35,11 @@ public sealed partial class StorageClearer
     /// </summary>
     private StorageResult? ClearCodexFiles(StorageSession session, string home, CancellationToken cancel)
     {
+        if (!DirectFiles(session, home, out var rollout, out var mode, out var busy))
+            return busy.Length > 0 ? StorageArchiver.Skip(session, busy) : null;
         var state = Path.Combine(home, "state_5.sqlite");
-        if (!File.Exists(state)) return null;
         var history = Path.Combine(home, "thread_history_1.sqlite");
-        if (Busy(state) || Busy(history)) return StorageArchiver.Skip(session, "The Codex database is open in another program.");
-
-        // every gate is read-only
-        string rollout, mode;
-        using (var look = new SqliteWriter(state, readOnly: true))
-        {
-            if (!ClearSwap.Schema(look, StateTables, exact: false) || !Migrated(look, StateMigrations)) return null;
-            if (look.Query("select rollout_path from threads where id = ?", session.Id) is not [var path]) return null;
-            mode = look.Query("select history_mode from threads where id = ?", session.Id)[0];
-            if (mode is not ("paginated" or "legacy")) return null;
-            // a compressed rollout is Codex's to open
-            rollout = CodexChats.ResolveRollout(path) ?? "";
-        }
-        if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return null;
-        if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return null;
         var cached = File.Exists(history);
-        if (cached)
-        {
-            using var look = new SqliteWriter(history, readOnly: true);
-            if (!ClearSwap.Schema(look, HistoryTables, exact: true) || !Migrated(look, HistoryMigrations)) return null;
-        }
-        if (machine.Locked(rollout)) return StorageArchiver.Skip(session, "The chat is open in another program.");
         if (Emptied(rollout, mode, session.Id) is not var (lines, already)) return null;
         if (already) return StorageArchiver.Skip(session, "already-empty");
 
@@ -92,6 +72,42 @@ public sealed partial class StorageClearer
         }
         catch (IOException ex) { warnings.Add($"The chat is cleared, but its title could not be updated: {ex.Message}"); }
         return new StorageResult(session.Key, true, false, "the preview in Codex's list still shows the first message", warnings);
+    }
+
+    /// <summary>
+    /// The read-only gates of the direct edit. False with no <paramref name="busy"/> reason: these are not files it was built
+    /// for, and Codex is asked instead.
+    /// </summary>
+    private bool DirectFiles(StorageSession session, string home, out string rollout, out string mode, out string busy)
+    {
+        (rollout, mode, busy) = ("", "", "");
+        var state = Path.Combine(home, "state_5.sqlite");
+        if (!File.Exists(state)) return false;
+        var history = Path.Combine(home, "thread_history_1.sqlite");
+        if (Busy(state) || Busy(history))
+        {
+            busy = "The Codex database is open in another program.";
+            return false;
+        }
+        using (var look = new SqliteWriter(state, readOnly: true))
+        {
+            if (!ClearSwap.Schema(look, StateTables, exact: false) || !Migrated(look, StateMigrations)) return false;
+            if (look.Query("select rollout_path from threads where id = ?", session.Id) is not [var path]) return false;
+            mode = look.Query("select history_mode from threads where id = ?", session.Id)[0];
+            if (mode is not ("paginated" or "legacy")) return false;
+            // a compressed rollout is Codex's to open
+            rollout = CodexChats.ResolveRollout(path) ?? "";
+        }
+        if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return false;
+        if (File.Exists(history))
+        {
+            using var look = new SqliteWriter(history, readOnly: true);
+            if (!ClearSwap.Schema(look, HistoryTables, exact: true) || !Migrated(look, HistoryMigrations)) return false;
+        }
+        if (!machine.Locked(rollout)) return true;
+        busy = "The chat is open in another program.";
+        return false;
     }
 
     // only this thread's rows, in one transaction; no VACUUM, the freed pages are used again

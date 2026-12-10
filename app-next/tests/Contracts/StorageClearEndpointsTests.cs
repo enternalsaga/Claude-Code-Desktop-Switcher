@@ -1,0 +1,226 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Switcher.Core;
+using Switcher.Tests.Core;
+
+namespace Switcher.Tests.Contracts;
+
+/// <summary>Action "clear" of storage.plan and storage.apply. Temp homes; the recycle bin and codex.exe are doubles.</summary>
+public sealed class StorageClearEndpointsTests : IDisposable
+{
+    private const string Id = "11111111-2222-3333-4444-555555555555";
+    private const string Claude = "claude:" + Id;
+    private static readonly string Codex = StorageInventory.Key("codex", Id, "fx"), Agy = StorageInventory.Key("antigravity", Id, "ag");
+    private static readonly string[] None = [];
+    private readonly TempFolder temp = new();
+    private readonly BlockingCollection<JsonElement> posted = [];
+    private readonly Dispatcher calls;
+    private readonly List<string> recycled = [];
+    private readonly FakeReset reset = new();
+    private StorageRunning running = new();
+    private bool oldRunning;
+    private readonly DateTimeOffset now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
+
+    public StorageClearEndpointsTests()
+    {
+        calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
+        var settings = new SettingsStore(Path.Combine(temp.Path, "settings.json"));
+        StorageWriteEndpoints.Register(calls, () => new StorageWriteContext(
+            () => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [],
+                [new CodexProfile("fx", "Fixture", false, Path.Combine(temp.Path, "codex"), null, null)],
+                [new StorageHome("ag", "Agy", Path.Combine(temp.Path, "agy"))]),
+            Path.Combine(temp.Path, "switcher", "storage-cache.json"), Path.Combine(temp.Path, "switcher", "work"), settings,
+            () => new StorageMachine(_ => false, _ => new StorageVolume(DriveType.Fixed, false, 0, 100_000),
+                path => { recycled.Add(path); File.Delete(path); }, Clock: () => now),
+            () => running, () => null, () => [], () => false, () => [],
+            (_, _, _, _) => "", _ => new Dictionary<string, string>(), _ => { }) { CodexReset = () => reset });
+    }
+
+    public void Dispose() => temp.Dispose();
+
+    private string Old(string relative, string content)
+    {
+        var path = temp.Write(relative, content);
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
+
+    private string ClaudeChat() => Old($@"claude\projects\D--p\{Id}.jsonl",
+        $$$"""{"type":"user","cwd":"D:\\work\\proj","sessionId":"{{{Id}}}","timestamp":"2026-12-01T00:00:00Z","message":{"role":"user","content":"keep me safe"}}""" + "\n");
+
+    // no state_5.sqlite: not the files Clear edits itself, so Codex is asked to revert the chat
+    private string CodexChat() => Old($@"codex\sessions\2026\12\01\rollout-2026-12-01T00-00-00-{Id}.jsonl",
+        $$$"""{"type":"session_meta","payload":{"id":"{{{Id}}}","cwd":"D:\\work\\proj"}}""" + "\n");
+
+    private async Task<JsonElement> Job(string method, object parameters)
+    {
+        var reply = JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(new { id = 1, method, @params = parameters })))!).RootElement;
+        Assert.True(reply.GetProperty("ok").GetBoolean(), reply.ToString());
+        while (posted.TryTake(out var message, TimeSpan.FromSeconds(30)))
+            if (message.GetProperty("event").GetString() == "job.done")
+            {
+                var data = message.GetProperty("data");
+                Assert.True(data.GetProperty("ok").GetBoolean(), data.ToString());
+                return data.GetProperty("result");
+            }
+        throw new TimeoutException("no job.done");
+    }
+
+    private Task<JsonElement> Plan(params string[] keys) => Job("storage.plan", new { action = "clear", keys, include = None });
+
+    private async Task<(string Status, string Reason)> Apply(string key, params string[] include)
+    {
+        var result = Assert.Single((await Job("storage.apply", new { action = "clear", keys = new[] { key }, include })).GetProperty("results").EnumerateArray());
+        return (result.GetProperty("status").GetString()!, result.GetProperty("reason").GetString()!);
+    }
+
+    private static string Text(JsonElement element, string name) => element.GetProperty(name).GetString()!;
+
+    [Fact]
+    public async Task ThePlanSaysWhatEachChatFreesAndWritesNothing()
+    {
+        var transcript = ClaudeChat();
+        var before = File.ReadAllText(transcript);
+        CodexChat();
+
+        var plan = await Plan(Claude, Codex);
+
+        var notes = plan.GetProperty("rows").EnumerateArray().ToDictionary(r => Text(r, "key"), r => Text(r, "note"));
+        Assert.Equal($"{new FileInfo(transcript).Length} B", notes[Claude]);
+        Assert.Equal("frees no space", notes[Codex]);
+        Assert.Equal("Clear chats", Text(plan, "title"));
+        Assert.Equal("Clear", Text(plan, "ok"));
+        Assert.StartsWith("Clear 2 chats: their history goes to the Recycle Bin; the chats stay in the list, empty. Frees " + notes[Claude] + ".",
+            Text(plan, "text"));
+        Assert.Contains("1 of them frees no space", Text(plan, "text"));
+        Assert.False(plan.GetProperty("needsTarget").GetBoolean());
+        Assert.Equal(before, File.ReadAllText(transcript));
+        Assert.Empty(recycled);
+        Assert.Empty(reset.Calls);
+    }
+
+    [Fact]
+    public async Task TheConfirmationSaysWhatCannotBeUndoneAndWhatEachAppNeeds()
+    {
+        ClaudeChat();
+        var claude = Text(await Plan(Claude), "text");
+        var codex = CodexChat();
+        var both = Text(await Plan(Claude, Codex), "text");
+
+        Assert.Contains("No archive is made", claude);
+        Assert.Contains("Close any Claude Code terminal", claude);
+        Assert.DoesNotContain("Codex", claude);
+        Assert.Contains("Codex's databases are edited in place", both);
+        Assert.True(File.Exists(codex));
+    }
+
+    [Fact]
+    public async Task ClearIsRefusedWhileTheOldSwitcherRuns()
+    {
+        var transcript = ClaudeChat();
+        var before = File.ReadAllText(transcript);
+        oldRunning = true;
+
+        var reply = JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(
+            new { id = 1, method = "storage.apply", @params = new { action = "clear", keys = new[] { Claude }, include = None } })))!).RootElement;
+
+        Assert.Equal("old-switcher-running", reply.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(before, File.ReadAllText(transcript));
+        Assert.Empty(recycled);
+    }
+
+    [Fact]
+    public async Task ApplyEmptiesTheClaudeChatAndKeepsItInPlace()
+    {
+        var transcript = ClaudeChat();
+
+        Assert.Equal("done", (await Apply(Claude)).Status);
+
+        Assert.Contains(transcript, recycled);
+        Assert.Contains("History cleared", File.ReadAllText(transcript));
+    }
+
+    [Fact]
+    public async Task ARevertedCodexChatSaysItFreesNoSpace()
+    {
+        var rollout = CodexChat();
+
+        var (status, reason) = await Apply(Codex);
+
+        Assert.Equal("done", status);
+        Assert.Contains("frees no space", reason);
+        Assert.Contains("thread/revert", reset.Calls);
+        Assert.True(File.Exists(rollout));
+    }
+
+    [Fact]
+    public async Task ACodexChatWaitsForItsAppToClose()
+    {
+        CodexChat();
+        running = new(Codex: ["fx"]);
+
+        var plan = await Plan(Codex);
+        var (status, reason) = await Apply(Codex);
+
+        Assert.Equal(0, plan.GetProperty("rows").GetArrayLength());
+        Assert.Contains("Close Fixture first", Text(plan.GetProperty("blocked")[0], "reason"));
+        Assert.Equal("skipped", status);
+        Assert.Contains("Close Fixture first", reason);
+        Assert.Empty(reset.Calls);
+    }
+
+    [Fact]
+    public async Task ARecentChatIsRefusedUnlessIncluded()
+    {
+        var transcript = ClaudeChat();
+        File.SetLastWriteTimeUtc(transcript, now.UtcDateTime.AddMinutes(-5));
+
+        var plan = await Plan(Claude);
+
+        Assert.Equal(0, plan.GetProperty("rows").GetArrayLength());
+        Assert.Contains("Used in the last", Text(plan.GetProperty("blocked")[0], "reason"));
+        // the page lists the refused rows itself
+        Assert.DoesNotContain("Left out", Text(plan, "text"));
+        Assert.Equal("skipped", (await Apply(Claude)).Status);
+        Assert.Equal("done", (await Apply(Claude, Claude)).Status);
+    }
+
+    [Fact]
+    public async Task AnAntigravityConversationWithoutADatabaseIsRefusedInThePlan()
+    {
+        Old($@"agy\conversations\{Id}.pb", "x");
+
+        var plan = await Plan(Agy);
+
+        Assert.Equal(0, plan.GetProperty("rows").GetArrayLength());
+        Assert.Contains("unknown Antigravity storage format", Text(plan.GetProperty("blocked")[0], "reason"));
+    }
+
+    // a Codex that knows thread/revert, holding one paginated thread with one turn
+    private sealed class FakeReset : ICodexReset
+    {
+        public List<string> Calls { get; } = [];
+
+        public ICodexResetServer Open(string codexHome) => new Server(this);
+
+        public void Migrate(string codexHome, string threadId) => Calls.Add("migrate");
+
+        private sealed class Server(FakeReset fake) : ICodexResetServer
+        {
+            public JsonNode? Call(string method, JsonObject parameters)
+            {
+                if (method == "thread/revert" && parameters.Count == 0) throw new CodexException("missing field threadId");
+                fake.Calls.Add(method);
+                return method switch
+                {
+                    "thread/read" => new JsonObject { ["thread"] = new JsonObject { ["historyMode"] = "paginated" } },
+                    "thread/turns/list" => new JsonObject { ["data"] = new JsonArray(new JsonObject { ["id"] = "turn-1" }) },
+                    _ => new JsonObject(),
+                };
+            }
+
+            public void Dispose() { }
+        }
+    }
+}

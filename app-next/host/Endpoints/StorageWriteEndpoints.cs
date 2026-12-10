@@ -8,7 +8,7 @@ namespace Switcher;
 
 [Bridge("storage.target.options")] public sealed record StorageTargetOptionsRequest : IRequest<StorageTargetOptions>;
 [Bridge("storage.target.set", Write = true)] public sealed record StorageTargetSetRequest(string Kind, string Path) : IRequest<StorageTargetView>;
-/// <summary>What <paramref name="Action"/> (archive, delete, trim or summarize) would do to these sessions. Writes nothing.</summary>
+/// <summary>What <paramref name="Action"/> (archive, delete, trim, summarize or clear) would do to these sessions. Writes nothing.</summary>
 [Bridge("storage.plan")] public sealed record StoragePlanRequest(string Action, IReadOnlyList<string> Keys, IReadOnlyList<string> Include) : IJobRequest<StoragePlanView>;
 [Bridge("storage.apply", Write = true)] public sealed record StorageApplyRequest(string Action, IReadOnlyList<string> Keys, IReadOnlyList<string> Include) : IJobRequest<StorageApplyView>;
 /// <summary><paramref name="Action"/>: restore or delete-archive, on one row of the Archived list.</summary>
@@ -19,7 +19,8 @@ namespace Switcher;
 /// <summary>Kind: local, drive or null when none is chosen. Drive: Drive sync is set up, so it may be chosen.</summary>
 public sealed record StorageTargetOptions(string? Kind, string Path, bool Drive);
 
-public sealed record StorageActionItem(string Key, string Title);
+/// <summary>Note: for clear, what the row frees; "" for the other actions.</summary>
+public sealed record StorageActionItem(string Key, string Title, string Note);
 public sealed record StorageBlockedItem(string Key, string Title, string Reason);
 
 /// <summary>The confirmation. NeedsTarget: choose where archives go first. No <paramref name="Rows"/>: nothing can be done.</summary>
@@ -40,7 +41,11 @@ public sealed record StorageWriteContext(
     Func<StorageMachine> Machine, Func<StorageRunning> Running, Func<StorageStore?> Target,
     Func<IEnumerable<StorageArchiveList>> Archives, Func<bool> DriveReady,
     Func<IReadOnlyList<string>> Tools, SummaryRunner Summarize,
-    Func<string, IReadOnlyDictionary<string, string>> PathMap, Action<string> Open);
+    Func<string, IReadOnlyDictionary<string, string>> PathMap, Action<string> Open)
+{
+    /// <summary>What Clear asks codex.exe to do, for a chat whose files it does not edit itself.</summary>
+    public Func<ICodexReset?> CodexReset { get; init; } = () => null;
+}
 
 /// <summary>
 /// Archive, delete, trim, summarize and restore. A plan only reads. Apply measures the sessions again, asks which apps run
@@ -115,28 +120,33 @@ public static class StorageWriteEndpoints
 
     private static StoragePlanView Plan(StorageWriteContext c, StoragePlanRequest r, IProgress<CoreProgress> progress, CancellationToken cancel)
     {
-        if (r.Action is not ("archive" or "delete" or "trim" or "summarize")) throw new StorageException("unknown action");
+        if (r.Action is not ("archive" or "delete" or "trim" or "summarize" or "clear")) throw new StorageException("unknown action");
         var sessions = Pick(c, r.Keys, progress, cancel);
         var target = ArchiveTargetSetting.Get(c.Settings);
         var options = new StorageGuardOptions(c.Running(), IncludeRecent: r.Include);
         var machine = c.Machine();
         var tools = r.Action == "summarize" ? c.Tools() : [];
+        var clearer = new StorageClearer(c.Roots(), machine);
+        var cleared = new Dictionary<string, ClearPreview>(StringComparer.Ordinal);
         var safe = new List<StorageSession>();
         var blocked = new List<StorageBlockedItem>();
         foreach (var s in sessions)
         {
             var why = Block(s, r.Action, target?.Kind, tools.Count > 0);
-            if (why.Length == 0 && StorageGuard.Check(s, options, machine) is { Safe: false } unsafely) why = unsafely.Reason;
+            if (why.Length == 0 && r.Action == "clear") why = (cleared[s.Key] = clearer.Preview(s, options)).Refusal;
+            else if (why.Length == 0 && StorageGuard.Check(s, options, machine) is { Safe: false } unsafely) why = unsafely.Reason;
             if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why));
             else safe.Add(s);
         }
         blocked.AddRange(r.Keys.Except(sessions.Select(s => s.Key)).Select(k => new StorageBlockedItem(k, k, "This session is no longer there. Scan again.")));
-        var (title, ok, text) = Confirm(c, r.Action, safe, tools, target);
-        if (blocked.Count > 0)
+        var (title, ok, text) = r.Action == "clear" ? ConfirmClear(safe, safe.Select(s => cleared[s.Key]).ToList()) : Confirm(c, r.Action, safe, tools, target);
+        // for clear the page lists the rows itself, the refused ones included
+        if (blocked.Count > 0 && r.Action != "clear")
             text += "\n\nLeft out:\n" + string.Join('\n', blocked.Take(8).Select(b => $"- {b.Title}: {b.Reason}")) +
                     (blocked.Count > 8 ? $"\n- and {blocked.Count - 8} more" : "");
-        return new(safe.Select(s => new StorageActionItem(s.Key, s.Title)).ToList(), blocked, title, text, ok,
-            r.Action != "delete" && target is null && safe.Count > 0);
+        var rows = safe.Select(s => new StorageActionItem(s.Key, s.Title,
+            !cleared.TryGetValue(s.Key, out var p) ? "" : p.FreesNoSpace ? "frees no space" : Size(p.Bytes))).ToList();
+        return new(rows, blocked, title, text, ok, r.Action is not ("delete" or "clear") && target is null && safe.Count > 0);
     }
 
     internal static string Size(long bytes) => bytes switch
@@ -148,6 +158,21 @@ public static class StorageWriteEndpoints
     };
 
     private static string Count(IReadOnlyList<StorageSession> s) => $"{s.Count} session{(s.Count == 1 ? "" : "s")} ({Size(s.Sum(x => x.Bytes))})";
+
+    private static (string Title, string Ok, string Text) ConfirmClear(List<StorageSession> sessions, List<ClearPreview> rows)
+    {
+        var text = $"Clear {rows.Count} chat{(rows.Count == 1 ? "" : "s")}: their history goes to the Recycle Bin; the chats stay in the list, empty. " +
+                   $"Frees {Size(rows.Where(p => !p.FreesNoSpace).Sum(p => p.Bytes))}.";
+        if (rows.Count(p => p.FreesNoSpace) is > 0 and var none)
+            text += $"\n\n{none} of them free{(none == 1 ? "s" : "")} no space: Codex resets such a chat itself and keeps its old files, " +
+                    "so nothing of it goes to the Recycle Bin.";
+        text += "\n\nNo archive is made: only the Recycle Bin has the old history.";
+        if (sessions.Any(s => s.Harness == "codex"))
+            text += " Codex's databases are edited in place, and what leaves them is not in the Recycle Bin.";
+        if (sessions.Any(s => s.Harness == "claude"))
+            text += "\n\nClose any Claude Code terminal still working in these folders first; it cannot be detected.";
+        return ("Clear chats", "Clear", text);
+    }
 
     // Get-StorageConfirmContent
     private static (string Title, string Ok, string Text) Confirm(StorageWriteContext c, string action, List<StorageSession> rows,
@@ -196,9 +221,9 @@ public static class StorageWriteEndpoints
 
     private static StorageApplyView Apply(StorageWriteContext c, StorageApplyRequest r, IProgress<CoreProgress> progress, CancellationToken cancel)
     {
-        if (r.Action is not ("archive" or "delete" or "trim" or "summarize")) throw new StorageException("unknown action");
+        if (r.Action is not ("archive" or "delete" or "trim" or "summarize" or "clear")) throw new StorageException("unknown action");
         var picked = Pick(c, r.Keys, progress, cancel);
-        var target = r.Action == "delete" ? null : c.Target() ?? throw new StorageException("Choose where archives go first.");
+        var target = r.Action is "delete" or "clear" ? null : c.Target() ?? throw new StorageException("Choose where archives go first.");
         var tools = r.Action == "summarize" ? c.Tools() : [];
         var results = new List<StorageResultItem>();
         var sessions = new List<StorageSession>();
@@ -228,6 +253,10 @@ public static class StorageWriteEndpoints
                     break;
                 case "delete":
                     results.AddRange(new StorageArchiver(c.Roots(), machine, c.WorkDir).Delete(sessions, options, progress, cancel)
+                        .Select(x => Item(x.Key, x.Ok, x.Skipped, x.Reason, x.Warnings)));
+                    break;
+                case "clear":
+                    results.AddRange(new StorageClearer(c.Roots(), machine, c.CodexReset()).Clear(sessions, options, progress, cancel)
                         .Select(x => Item(x.Key, x.Ok, x.Skipped, x.Reason, x.Warnings)));
                     break;
                 case "trim":
@@ -267,7 +296,7 @@ public static class StorageWriteEndpoints
     {
         var (list, row) = Find(c, r.Source, r.Key, r.ArchivedAt);
         var title = row.Title.Length > 0 ? row.Title : row.Key;
-        var items = new[] { new StorageActionItem(row.Key, title) };
+        var items = new[] { new StorageActionItem(row.Key, title, "") };
         var n = $"1 session ({Size(row.Bytes)})";
         if (r.Action == "restore")
             return new(items, [], "Restore sessions",
@@ -391,10 +420,12 @@ public static class StorageWriteEndpoints
             return new(claude, agy, codex, cli);
         }
 
+        string? CodexExe() => new CodexApp(new CodexProfiles(user, settings, () => new Dictionary<string, int>(),
+            new ProfileGuard(new RunningMap(new WmiProcessSource()))), new WindowsCodexSystem(), _ => false).Find().CodexExe;
+
         StorageMachine Machine()
         {
-            var rpc = new CodexRpcPool(() => new CodexApp(new CodexProfiles(user, settings, () => new Dictionary<string, int>(),
-                new ProfileGuard(new RunningMap(new WmiProcessSource()))), new WindowsCodexSystem(), _ => false).Find().CodexExe);
+            var rpc = new CodexRpcPool(CodexExe);
             return StorageGuard.ThisComputer(() => sync.Accounts(), rpc.Call);
         }
 
@@ -404,7 +435,8 @@ public static class StorageWriteEndpoints
             machine => Drive() is { } d
                 ? new DriveArchiveStore(d.Root, sync.Machine().Id, d.Key).PathMap(machine, sync.PathRoots())
                 : new Dictionary<string, string>(),
-            path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose());
+            path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose())
+        { CodexReset = () => new CodexExeReset(CodexExe) };
     }
 }
 

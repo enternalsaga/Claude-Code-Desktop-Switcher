@@ -1,6 +1,6 @@
-// The write buttons of sc09 and their dialogs. Archive… is the one filled button; Delete… sits apart at the right edge (D10).
+// The write buttons of sc09 (and Clear, S18) and their dialogs. Archive… is the one filled button; Delete… sits apart at the right edge (D10).
 import { useState } from 'preact/hooks';
-import type { StorageTargetOptions } from '../../../bridge';
+import type { StoragePlanView, StorageTargetOptions } from '../../../bridge';
 import { Dialog } from '../../../components/Dialog';
 import { Icon, type IconName } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
@@ -17,12 +17,13 @@ function Act({ action, icon, label, primary, danger, children }: { action: LiveA
   );
 }
 
-/** Archive, Trim and Summarize; <paramref> is what sits between them and Delete. */
+/** Archive, Trim, Clear and Summarize; <paramref> is what sits between them and Delete. */
 export function LiveActions({ children }: { children: preact.ComponentChildren }) {
   return (
     <>
       <Act action="archive" icon="archive" label="Archive…" primary />
       <Act action="trim" icon="scissors" label="Trim…" />
+      <Act action="clear" icon="eraser" label="Clear…" />
       <Act action="summarize" icon="lines" label="Summarize…" />
       {children}
       <Act action="delete" icon="trash" label="Delete…" danger />
@@ -106,6 +107,20 @@ function TargetDialog({ options, error }: { options: StorageTargetOptions; error
   );
 }
 
+/** What each ticked chat frees; one that Clear cannot take is greyed, with why. */
+function ClearList({ plan }: { plan: StoragePlanView }) {
+  return (
+    <ListView label="Chats to clear" cols="minmax(0,220px) minmax(0,1fr)" head={['Session', 'Frees']}>
+      {plan.rows.map((r) => (
+        <Row key={r.key} cells={[<span title={r.title}>{r.title}</span>, r.note]} />
+      ))}
+      {plan.blocked.map((r) => (
+        <Row key={r.key} class="mu" cells={[<span title={r.title}>{r.title}</span>, <span title={r.reason}>{r.reason}</span>]} />
+      ))}
+    </ListView>
+  );
+}
+
 const statusName: Record<string, string> = { done: 'Done', skipped: 'Skipped', failed: 'Failed' };
 
 export function ActionDialogs() {
@@ -137,6 +152,7 @@ export function ActionDialogs() {
       <Dialog
         key="confirm"
         title={plan.title}
+        wide={now.list}
         onClose={dismiss}
         actions={
           <>
@@ -153,6 +169,7 @@ export function ActionDialogs() {
         }
       >
         <p class="sttext">{plan.text}</p>
+        {now.list && <ClearList plan={plan} />}
       </Dialog>
     );
   }

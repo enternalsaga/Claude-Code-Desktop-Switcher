@@ -18,13 +18,8 @@ public sealed partial class StorageClearer(StorageRoots roots, StorageMachine ma
         IProgress<CoreProgress>? progress = null, CancellationToken cancel = default) =>
         StorageArchiver.Each(sessions, "Clearing", progress, cancel, session =>
         {
-            if (session.Harness is not ("claude" or "codex" or "antigravity")) return StorageArchiver.Fail(session, $"{session.Harness} sessions cannot be cleared.");
-            var safe = StorageGuard.Check(session, options, machine);
-            if (!safe.Safe) return StorageArchiver.Skip(session, safe.Reason);
-            // the guard leaves a running Codex alone: its app shares one home for every chat
-            var open = (options.Running ?? new StorageRunning()).Of("codex");
-            if (session.Harness == "codex" && session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } busy)
-                return StorageArchiver.Skip(session, $"Close {string.Join(", ", busy.Select(p => p.Name))} first: its app is running.");
+            if (session.Harness is not ("claude" or "codex" or "antigravity")) return StorageArchiver.Fail(session, Unclearable(session));
+            if (Refusal(session, options) is { Length: > 0 } why) return StorageArchiver.Skip(session, why);
             try
             {
                 return session.Harness switch
@@ -43,9 +38,7 @@ public sealed partial class StorageClearer(StorageRoots roots, StorageMachine ma
     private StorageResult ClearCodex(StorageSession session, CancellationToken cancel)
     {
         const string unsupported = "clear-not-available: this Codex version cannot reset a chat";
-        var profile = session.Profiles.Count > 0 ? session.Profiles[0].Id : "";
-        var home = roots.CodexHomes.FirstOrDefault(h => h.Id.Equals(profile, StringComparison.OrdinalIgnoreCase))?.Home
-            ?? throw new StorageException($"codex-home-unknown: no CODEX_HOME is known for profile '{profile}'.");
+        var home = CodexHome(session);
 
         if (ClearCodexFiles(session, home, cancel) is { } result) return result;
         if (codex is null) return StorageArchiver.Skip(session, unsupported);
@@ -88,16 +81,12 @@ public sealed partial class StorageClearer(StorageRoots roots, StorageMachine ma
 
     private StorageResult ClearClaude(StorageSession session)
     {
-        // folders first: if one cannot go, the transcript is still whole
-        var history = session.Parts.Where(p => p.Role == "cli-dir").Concat(session.Parts.Where(p => p.Role == "transcript")).ToList();
+        var history = ClaudeHistory(session);
         foreach (var part in history)
             if (!StorageGuard.PathAllowed(part.Path, [roots.ClaudeProjects]))
                 throw new StorageException($"clear-refused: {part.Path} is not inside a known Claude folder.");
 
-        // reading one would make OneDrive download all of it, for one line
-        foreach (var part in history.Where(p => p.Role == "transcript"))
-            if (File.Exists(part.Path) && DirMeasure.IsCloudPlaceholder(File.GetAttributes(part.Path)))
-                return StorageArchiver.Skip(session, "cloud-placeholder: the transcript is only on OneDrive; open it once so it downloads, then clear it.");
+        if (OnlyInCloud(history)) return StorageArchiver.Skip(session, CloudOnly);
 
         var placeholders = new List<(string Path, string Line)>();
         foreach (var part in history.Where(p => p.Role == "transcript"))

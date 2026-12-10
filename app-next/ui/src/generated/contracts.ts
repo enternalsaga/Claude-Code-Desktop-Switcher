@@ -518,6 +518,7 @@ export interface SettingsView {
 export interface StorageActionItem {
   key: string;
   title: string;
+  note: string;
 }
 
 export interface StorageApplyRequest {

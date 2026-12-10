@@ -2,14 +2,15 @@
 import { signal } from '@preact/signals';
 import { BridgeFailure, call, runJob, type StorageApplyView, type StorageArchivedRow, type StoragePlanView, type StorageTargetOptions } from '../../../bridge';
 import { statusText } from '../../../shell/statusText';
-import { archived, includeRecent, loadArchived, problem, scan, target, ticked } from '../store';
+import { archived, includeRecent, loadArchived, problem, scan, startScan, target, ticked } from '../store';
 
-export type LiveAction = 'archive' | 'delete' | 'trim' | 'summarize';
+export type LiveAction = 'archive' | 'delete' | 'trim' | 'summarize' | 'clear';
 export type ArchivedAction = 'restore' | 'delete-archive';
 
 type Phase =
   | { kind: 'busy'; text: string; done: number; total: number; stop?: () => void }
-  | { kind: 'confirm'; plan: StoragePlanView; run: () => void }
+  /** list: the confirmation shows its rows one by one. */
+  | { kind: 'confirm'; plan: StoragePlanView; run: () => void; list?: boolean }
   | { kind: 'results'; title: string; view: StorageApplyView }
   | { kind: 'target'; options: StorageTargetOptions; error: string; then?: () => void };
 
@@ -59,7 +60,7 @@ export async function planLive(action: LiveAction) {
     });
     if (!plan || stopped) return;
     if (plan.needsTarget) return void chooseTarget(() => void planLive(action));
-    phase.value = { kind: 'confirm', plan, run: () => void applyLive(plan.title, params) };
+    phase.value = { kind: 'confirm', plan, run: () => void applyLive(plan.title, params), list: action === 'clear' };
   } catch (error) {
     fail(error);
   }
@@ -77,15 +78,18 @@ async function applyLive(title: string, params: { action: LiveAction; keys: stri
       if (now) scan.value = { ...now, sessions: now.sessions.filter((s) => !done.has(s.key)) };
       ticked.value = new Set([...ticked.value].filter((k) => !done.has(k)));
     }
-    finished(title, view);
+    const rescan = params.action === 'clear';
+    finished(title, view, rescan);
+    // the cleared chats are still listed, with new sizes
+    if (rescan) await startScan();
   } catch (error) {
     fail(error);
   }
 }
 
-function finished(title: string, view: StorageApplyView) {
+function finished(title: string, view: StorageApplyView, rescanning = false) {
   const count = (status: string) => view.results.filter((r) => r.status === status).length;
-  notice.value = `${count('done')} done, ${count('skipped')} skipped, ${count('failed')} failed.${view.cancelled ? ' Stopped before the end.' : ' Scan again to refresh the sizes.'}`;
+  notice.value = `${count('done')} done, ${count('skipped')} skipped, ${count('failed')} failed.${view.cancelled ? ' Stopped before the end.' : rescanning ? '' : ' Scan again to refresh the sizes.'}`;
   phase.value = { kind: 'results', title: `${title}: result`, view };
 }
 
