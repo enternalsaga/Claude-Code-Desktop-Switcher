@@ -91,7 +91,7 @@ public sealed class ClaudeImport(SafeWriter writer, IProfileState state, string 
         {
             if (!string.IsNullOrEmpty(cwd))
             {
-                var project = ProjectFolder(cwd, cli);
+                var project = ProjectFolder(claudeHome, cwd, cli);
                 foreach (var file in manifest.Files.Where(f => f.Path != local.Path && f.Role == "native"))
                 {
                     var name = file.Path.StartsWith("native/", StringComparison.Ordinal) ? file.Path["native/".Length..] : file.Path;
@@ -137,7 +137,7 @@ public sealed class ClaudeImport(SafeWriter writer, IProfileState state, string 
     }
 
     // the project folder of the working folder, else wherever this session's transcript already is
-    private string ProjectFolder(string cwd, string cli)
+    internal static string ProjectFolder(string claudeHome, string cwd, string cli)
     {
         var projects = Path.Combine(claudeHome, "projects");
         var byCwd = Path.Combine(projects, Regex.Replace(cwd, "[^A-Za-z0-9]", "-"));

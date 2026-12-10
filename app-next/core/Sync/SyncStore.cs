@@ -73,6 +73,13 @@ public sealed class SyncStore(string root, SyncSettings settings, string switche
         return kdf;
     }
 
+    /// <summary>The key record of sync.json, or null when the folder has none.</summary>
+    public SyncKdf? ReadKdf()
+    {
+        var main = Path.Combine(root, "sync.json");
+        return File.Exists(main) && ReadJson(main)?["kdf"] is JsonObject kdf ? Kdf(kdf) : null;
+    }
+
     private static SyncKdf Kdf(JsonObject kdf) => new(Text(kdf["salt"]),
         long.TryParse(Text(kdf["iterations"]), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0, Text(kdf["keyCheck"]));
 

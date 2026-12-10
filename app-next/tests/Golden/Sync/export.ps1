@@ -17,4 +17,22 @@ if (Test-Path -LiteralPath $committed) {
 }
 if (-not $enc) { $enc = Protect-SyncString -Text $text -Key $key }
 
-return [ordered]@{ crypto = [ordered]@{ keyCheck = (Get-SyncKeyCheck -Key $key); text = $text; enc = $enc } }
+# what Export-ClaudeChat makes of a transcript (ClaudeExport.Entries and the handoff text)
+. (Join-Path $RepoRoot 'tests\_TestHelper.ps1')
+. (Import-TestFunctions -Files @((Join-Path $RepoRoot 'src\Harness.Core.ps1'), (Join-Path $RepoRoot 'src\Harness.Claude.ps1')) -Names @(
+    'Get-SecretPatterns', 'Invoke-SecretScan', 'Protect-TranscriptText', 'Protect-TranscriptEntries', 'Get-FirstSentence',
+    'Format-TranscriptTurn', 'ConvertTo-HandoffMarkdown', 'Get-ClaudeToolArg', 'ConvertTo-ClaudeResultText', 'ConvertFrom-ClaudeJsonl'))
+$lines = @(
+    '{"type":"user","timestamp":"2026-12-01T00:00:00Z","message":{"content":"Fix the build. Then test."}}',
+    '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"no"},{"type":"text","text":"Running it"},{"type":"tool_use","id":"t1","name":"Bash","input":{"timeout":5,"command":"dotnet build"}},{"type":"tool_use","id":"t2","name":"Other","input":{"n":1,"note":"first string"}}]}}',
+    '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"ok"},{"type":"image"},{"type":"text","text":"done"}]},{"type":"tool_result","tool_use_id":"t2","content":"plain"}]}}',
+    '{"type":"user","isMeta":true,"message":{"content":"hidden"}}', '{"type":"queue-operation"}', 'not json', '',
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"one"},{"type":"text","text":"two"}]}}')
+$jsonl = Join-Path ([IO.Path]::GetTempPath()) ('golden-' + [guid]::NewGuid().ToString('N') + '.jsonl')
+try {
+    [IO.File]::WriteAllLines($jsonl, [string[]]$lines)
+    $entries = @(Protect-TranscriptEntries -Entries (ConvertFrom-ClaudeJsonl -Path $jsonl))
+} finally { Remove-Item -LiteralPath $jsonl -Force -ErrorAction SilentlyContinue }
+$transcript = [ordered]@{ lines = $lines; markdown = (ConvertTo-HandoffMarkdown -Entries $entries -Harness 'claude' -Title 'T' -Cwd 'C:\p') }
+
+return [ordered]@{ transcript = $transcript; crypto = [ordered]@{ keyCheck = (Get-SyncKeyCheck -Key $key); text = $text; enc = $enc } }
