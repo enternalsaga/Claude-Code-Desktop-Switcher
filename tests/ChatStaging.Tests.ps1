@@ -174,7 +174,13 @@ Start-ChatDrag -Ctx $ctx -Item (& $row 'o')
 $e = & $over 'q' 0.5 40
 [void]$ctx.List.GetType().GetMethod('OnDragDrop', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($ctx.List, [object[]]@($e.PSObject.BaseObject))
 Stop-ChatDrag -Ctx $ctx
-[System.Windows.Forms.Application]::DoEvents()
+# The app has no $ctx of its own at this level: hide the test's one while the queued step runs, so the step must carry its own.
+$keepCtx = $ctx; Remove-Variable -Name ctx
+$queuedError = $null
+$onError = [System.Threading.ThreadExceptionEventHandler]{ param($s, $a) $script:queuedError = $a.Exception }
+[System.Windows.Forms.Application]::add_ThreadException($onError)
+try { [System.Windows.Forms.Application]::DoEvents() } catch { $queuedError = $_.Exception } finally { [System.Windows.Forms.Application]::remove_ThreadException($onError); $ctx = $keepCtx }
+Assert ($null -eq $queuedError) "the staged step after a drop runs without the test's own `$ctx: $queuedError"
 Assert ((& $pending) -ceq 'o>q' -and (& $row 'o').IndentCount -eq 1) "the drop staged o under q: [$(& $pending)] status=$($ctx.Status.Text)"
 
 $form.Dispose()

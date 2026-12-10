@@ -137,8 +137,10 @@ function Add-ChatDragDrop {
         [void](Update-ChatDragOver -Ctx $ctx -ScreenX $_.X -ScreenY $_.Y)
         if (-not $d.Allowed) { return }
         $ids = @($d.Ids); $parent = [string]$d.Target.ParentId
+        # $ctx is this handler's closure variable, which an inner GetNewClosure does not capture: copy it to a local first
+        $c = $ctx
         # staged after the drag has ended: the list is rebuilt, which must not happen inside the drag
-        [void]$ctx.List.BeginInvoke([Action]({ Set-ChatPendingParent -Ctx $ctx -ChatIds $ids -ParentId $parent }.GetNewClosure()))
+        [void]$ctx.List.BeginInvoke([Action]({ Set-ChatPendingParent -Ctx $c -ChatIds $ids -ParentId $parent }.GetNewClosure()))
     }.GetNewClosure())
 }
 
