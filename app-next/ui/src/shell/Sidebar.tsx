@@ -6,7 +6,6 @@ import { drive, needsAction } from '../pages/drive/store';
 import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
 import { clock } from './time';
 
-const later = 'Available in a later version';
 const icons: Record<ShellProfile['harness'], IconName> = { claude: 'claude', codex: 'codex', agy: 'layers' };
 
 const used = (w: QuotaWindow | null) => w?.usedPercent ?? null;
@@ -14,11 +13,13 @@ const percent = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`)
 const quotaLine = (q: ProfileQuota) => `5h ${percent(used(q.fiveHour))} · wk ${percent(used(q.sevenDay))}`;
 // a stale reading says its age beside the name, where it fits in 220 px
 const asOf = (q: ProfileQuota | null) => (q?.stale && q.capturedAt ? `as of ${clock(new Date(q.capturedAt))}` : '');
+// Codex records when its 5-hour window starts again; the same place beside the name (sc07)
+const resets = (q: ProfileQuota | null) => (q?.harness === 'codex' && !q.stale && q.fiveHour?.resetsAt ? `resets ${clock(new Date(q.fiveHour.resetsAt))}` : '');
 // "Default" -> D, "Account 2" -> A2
 const initials = (name: string) => name.split(/\s+/).map((w) => (/^\d+$/.test(w) ? w : w[0]?.toUpperCase())).join('').slice(0, 3);
 
 const title = (harness: string, p: ShellProfile) =>
-  [harness, p.name, p.quota && quotaLine(p.quota), asOf(p.quota), p.quota?.note].filter(Boolean).join(' · ');
+  [harness, p.name, p.quota && quotaLine(p.quota), asOf(p.quota), resets(p.quota), p.quota?.note].filter(Boolean).join(' · ');
 
 const isOn = (p: ShellProfile) => page.value === 'chats' && selected.value === p.key;
 
@@ -40,7 +41,7 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
           {p.name}
           <span class="sr">, {p.running ? 'running' : 'idle'}</span>
         </span>
-        {asOf(p.quota) && <span class="rs">{asOf(p.quota)}</span>}
+        {(asOf(p.quota) || resets(p.quota)) && <span class="rs">{asOf(p.quota) || resets(p.quota)}</span>}
       </span>
       {p.quota && (
         <>
@@ -141,8 +142,7 @@ export function Sidebar() {
               {h.label}
             </div>
             {list.map((p) => <ProfileRow key={p.key} harness={h.label} p={p} />)}
-            {/* Codex and Antigravity profiles come with their services */}
-            {h.id !== 'claude' && !list.length && <span class="none">{later}</span>}
+            {h.id !== 'claude' && !list.length && <span class="none">Not found on this computer</span>}
             {h.id === 'claude' && (
               <button type="button" class="add" onClick={addAccount}>
                 <Icon name="plus" />

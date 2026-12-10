@@ -12,7 +12,7 @@ import { ChatList } from './ChatList';
 import { CommandBar, targetOf } from './CommandBar';
 import { marksOf } from './driveStatus';
 import { ProfileHeader } from '../profile/ProfileHeader';
-import { openChats, stateOf, transferView, type ProfileChats } from './store';
+import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './store';
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
 import { viewOf, type View } from './view';
@@ -41,8 +41,8 @@ export function ChatsPage() {
   // a refresh of the shell (F5, the button) reads the chats again too
   const at = loadedAt.value;
   useEffect(() => {
-    if (profile) void openChats(profile.id);
-  }, [profile?.id, at]);
+    if (profile) void openChats(chatsId(profile));
+  }, [profile?.key, at]);
   // Drive is read when the page opens and on a refresh, never while the list is drawn; nothing happens until sync is set up
   useEffect(() => void refreshDrive(), [at]);
 
@@ -58,18 +58,19 @@ export function ChatsPage() {
       </>
     );
   }
-  const read = stateOf(profile.id);
+  const id = chatsId(profile);
+  const read = stateOf(id);
   // the list, the command bar and the dialogs all work on the tree as it is drawn
-  const state = read.data ? { ...read, data: shown(profile.id, read.data) } : read;
-  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(profile.id));
+  const state = read.data ? { ...read, data: shown(id, read.data) } : read;
+  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(id));
   const claude = profile.harness === 'claude';
   const transfer = claude && transferView.value;
   return (
     <>
       <ProfileHeader profile={profile} />
-      <Toolbar profileId={profile.id} state={state} claude={claude} />
+      <Toolbar profileId={id} state={state} claude={claude} />
       <Strip />
-      {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />}
+      {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
       <CommandBar profile={profile} state={state} transfer={transfer} />
       <div class="ss" role="status">
         <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}` : status(state, view)} />

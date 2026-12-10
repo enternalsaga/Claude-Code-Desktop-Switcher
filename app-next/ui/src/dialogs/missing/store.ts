@@ -1,8 +1,9 @@
 import { signal } from '@preact/signals';
+import type { ShellProfile } from '../../shell/store';
 
 /** The profile whose dialog is open. */
-export const missingFor = signal<{ id: string; name: string } | null>(null);
+export const missingFor = signal<ShellProfile | null>(null);
 
-export const openMissing = (p: { key: string; name: string }) => {
-  missingFor.value = { id: p.key.slice(p.key.indexOf('|') + 1), name: p.name };
+export const openMissing = (p: ShellProfile) => {
+  missingFor.value = p;
 };

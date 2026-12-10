@@ -31,7 +31,18 @@ export const chats = signal<Record<string, ProfileChats>>({});
 /** List | Transfer, for the window as long as it is open. */
 export const transferView = signal(false);
 
-export const stateOf = (profileId: string) => chats.value[profileId] ?? fresh;
+/** What the page's state is kept by: the id of a Claude profile, the key (harness|id) of another, whose ids can be the same. */
+export const chatsId = (p: { key: string; id: string; harness: string }) => (p.harness === 'claude' ? p.id : p.key);
+
+// "codex|work" is read by codexChats.*, a Claude id by chats.*
+function source(chats: string) {
+  const [harness, id] = chats.includes('|') ? (chats.split('|') as ['codex' | 'agy', string]) : [null, chats];
+  return harness
+    ? { list: `${harness}Chats.list` as const, refresh: `${harness}Chats.refresh` as const, params: { profileId: id } }
+    : { list: 'chats.list' as const, refresh: 'chats.refresh' as const, params: { profileId: id } };
+}
+
+export const stateOf =(profileId: string) => chats.value[profileId] ?? fresh;
 
 export function update(profileId: string, change: Partial<ProfileChats>) {
   chats.value = { ...chats.value, [profileId]: { ...stateOf(profileId), ...change } };
@@ -61,7 +72,8 @@ function report(error: unknown) {
 export async function refreshChats(profileId: string) {
   if (stateOf(profileId).refresh) return;
   const cancel = (): void => job.cancel();
-  const job = runJob('chats.refresh', { profileId }, (p) => update(profileId, { refresh: { done: p.done, total: p.total, cancel } }));
+  const { refresh, params } = source(profileId);
+  const job = runJob(refresh, params,(p) => update(profileId, { refresh: { done: p.done, total: p.total, cancel } }));
   update(profileId, { refresh: { done: 0, total: 0, cancel } });
   try {
     show(profileId, await job.result);
@@ -76,7 +88,8 @@ export async function refreshChats(profileId: string) {
 /** The page shows this profile: what the host read before comes first. */
 export async function openChats(profileId: string) {
   try {
-    const cached = await call('chats.list', { profileId });
+    const { list, params } = source(profileId);
+    const cached = await call(list, params);
     if (cached.loadedAt) show(profileId, cached);
   } catch (error) {
     report(error);

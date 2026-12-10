@@ -1,0 +1,95 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Switcher.Core;
+using Switcher.Tests.Core;
+
+namespace Switcher.Tests.Contracts;
+
+/// <summary>The Codex, Antigravity and MCP methods over temp folders and fakes: no real app, CLI or config is touched.</summary>
+public sealed class HarnessEndpointsTests : IDisposable
+{
+    private readonly CodexFixture f = new();
+    private readonly BlockingCollection<JsonElement> posted = [];
+    private readonly Dispatcher calls;
+    private readonly List<string> ran = [];
+    private readonly HashSet<string> registered = [];
+    private bool oldRunning;
+
+    public HarnessEndpointsTests()
+    {
+        f.Install();
+        calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
+        CodexEndpoints.Register(calls, () => new CodexServices(
+            f.Profiles, f.App, new ProfileGuard(f.Map), () => new SafeWriter(f.At("switcher")), (_, _) => true));
+        McpEndpoints.Register(calls, () => new McpServices(
+            Run, f.At("server.mjs"), "node", () => f.Profiles.Get(), f.At(@"agy\mcp_config.json"), () => true));
+    }
+
+    public void Dispose() => f.Dispose();
+
+    // claude and codex answer `mcp get` from what was added to them
+    private McpRunResult Run(string exe, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null)
+    {
+        if (arguments[0] == "--version") return new(0, "v22.20.0", "");
+        ran.Add($"{exe} {arguments[1]}");
+        if (arguments[1] == "get") return registered.Contains(exe) ? new(0, "node " + f.At("server.mjs"), "") : new(1, "", "not found");
+        if (arguments[1] is "add" or "add-json") registered.Add(exe);
+        else registered.Remove(exe);
+        return new(0, "", "");
+    }
+
+    private async Task<JsonElement> Send(string method, object parameters) => JsonDocument.Parse((await calls.DispatchAsync(
+        JsonSerializer.Serialize(new { id = 1, method, @params = parameters })))!).RootElement;
+
+    private JsonElement Done()
+    {
+        while (posted.TryTake(out var message, TimeSpan.FromSeconds(10)))
+            if (message.GetProperty("event").GetString() == "job.done") return message.GetProperty("data").GetProperty("result");
+        throw new TimeoutException("no job.done");
+    }
+
+    private static JsonElement Row(JsonElement result, string key) =>
+        result.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("key").GetString() == key);
+
+    [Fact]
+    public async Task McpRegistersOnlyThePickedRowsAndTheGateRefusesIt()
+    {
+        await Send("mcp.rows", new { });
+        var rows = Done();
+        Assert.Equal("missing", Row(rows, "claude").GetProperty("state").GetString());
+        Assert.True(Row(rows, "codex:Default").GetProperty("canRegister").GetBoolean());
+        Assert.All(ran, c => Assert.EndsWith("get", c));
+
+        await Send("mcp.apply", new { action = "register", keys = new[] { "claude", "antigravity" } });
+        rows = Done();
+        Assert.Equal("registered", Row(rows, "claude").GetProperty("state").GetString());
+        Assert.Equal("registered", Row(rows, "antigravity").GetProperty("state").GetString());
+        Assert.Equal("missing", Row(rows, "codex:Default").GetProperty("state").GetString());
+        Assert.Contains("restart", Row(rows, "antigravity").GetProperty("reason").GetString());
+        Assert.DoesNotContain("codex add", ran);
+
+        oldRunning = true;
+        ran.Clear();
+        Assert.False((await Send("mcp.apply", new { action = "remove", keys = new[] { "claude" } })).GetProperty("ok").GetBoolean());
+        Assert.Empty(ran);
+    }
+
+    [Fact]
+    public async Task CodexListsItsProfilesAndLaunchAndRepairAreGated()
+    {
+        var listed = (await Send("codex.profiles", new { })).GetProperty("result").GetProperty("profiles");
+        Assert.Equal("Default", listed[0].GetProperty("id").GetString());
+        Assert.False(listed[0].GetProperty("running").GetBoolean());
+        Assert.Equal("codex", listed[0].GetProperty("quota").GetProperty("harness").GetString());
+
+        oldRunning = true;
+        Assert.False((await Send("codex.launch", new { profileId = "Default" })).GetProperty("ok").GetBoolean());
+        Assert.False((await Send("codexMissing.repair", new { profileId = "Default", paths = Array.Empty<string>() })).GetProperty("ok").GetBoolean());
+        Assert.Empty(f.Started);
+
+        oldRunning = false;
+        await Send("codex.launch", new { profileId = "Default" });
+        Assert.Single(f.Started);
+        Assert.False((await Send("codex.launch", new { profileId = "nobody" })).GetProperty("ok").GetBoolean());
+    }
+}

@@ -34,7 +34,8 @@ function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; ch
     <Row
       class={on ? 'tk' : mark.startsWith('✓') ? 'cp' : mark ? 'sg' : undefined}
       data-chat={chat.id}
-      onMouseDown={(e) => dragChat(e, profileId, chat.id, data, to)}
+      // dragging stages a Claude move; other harnesses ("codex|work") have none yet
+      onMouseDown={profileId.includes('|') ? undefined : (e) => dragChat(e, profileId, chat.id, data, to)}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,

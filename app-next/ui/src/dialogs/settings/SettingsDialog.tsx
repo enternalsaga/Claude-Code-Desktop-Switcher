@@ -2,13 +2,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { call, type SettingsView } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
+import { McpBridge } from '../../pages/chats/harness/McpBridge';
 import { Refusal } from '../profile/ProfileDialogs';
 import { PickHint, RoutingQuestion } from '../profile/routing';
 import { failureText } from '../profile/store';
 import { settingsOpen } from './store';
 import './settings.css';
-
-const later = 'Available in a later version';
 
 const drive = (s: SettingsView) => (s.driveKind === 'custom' ? s.drive : s.driveKind === 'google' ? `Google Drive folder “${s.drive}”` : 'Not set up');
 
@@ -41,7 +40,9 @@ function Body({ s, change }: { s: SettingsView; change: Changes }) {
       <Switch label="Send sign-ins to the right account" on={s.on.signInRouting} change={change.signIns} />
       <dl class="set">
         <dt>MCP bridge</dt>
-        <dd class="mut">{later}</dd>
+        <dd>
+          <McpBridge />
+        </dd>
         <dt>Drive</dt>
         <dd>{drive(s)}</dd>
         <dt>Folder roots</dt>

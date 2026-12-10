@@ -4,13 +4,29 @@ import { BridgeFailure, runJob, type MissingChat, type RepairResult } from '../.
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
-import { refreshChats } from '../../pages/chats/store';
+import { chatsId, refreshChats } from '../../pages/chats/store';
 import { statusText } from '../../shell/statusText';
+import type { ShellProfile } from '../../shell/store';
 import { Refusal } from '../profile/ProfileDialogs';
 import { missingFor } from './store';
 import './missing.css';
 
-const reasons: Record<string, string> = { 'no-record': 'No chat record', archived: 'Archived', 'listed-in-other-profile': 'Listed in another profile' };
+const reasons: Record<string, string> = {
+  'no-record': 'No chat record',
+  archived: 'Archived',
+  'listed-in-other-profile': 'Listed in another profile',
+  'no-thread-row': 'Not in Codex’s list',
+  'not-in-session-index': 'Not in the session index',
+  'compressed-rollout': 'Compressed rollout',
+  'provider-mismatch': 'Other model provider',
+};
+
+// what the two harnesses word differently
+const words = {
+  claude: { name: 'Claude', find: 'missing.find', repair: 'missing.repair', fix: 'Create chat record', none: 'Every transcript is listed.' },
+  codex: { name: 'Codex', find: 'codexMissing.find', repair: 'codexMissing.repair', fix: 'Add to Codex’s list', none: 'Every rollout is listed.' },
+} as const;
+type Words = (typeof words)[keyof typeof words];
 
 // the 16 px icons of the mockup that the shell's set does not have
 const Glyph = ({ d }: { d: string }) => (
@@ -30,13 +46,13 @@ const failure = (e: unknown) => (e instanceof BridgeFailure ? statusText(e.code,
 
 type Scan = { chats?: MissingChat[]; error?: string; done: number; total: number; text: string };
 
-function useScan(profileId: string) {
+function useScan(profileId: string, { find }: Words) {
   const [attempt, setAttempt] = useState(0);
   const [scan, setScan] = useState<Scan>({ done: 0, total: 0, text: '' });
   useEffect(() => {
     let open = true;
     setScan({ done: 0, total: 0, text: 'Reading chat records…' });
-    const job = runJob('missing.find', { profileId }, (p) => open && setScan({ done: p.done, total: p.total, text: p.text }));
+    const job = runJob(find, { profileId },(p) => open && setScan({ done: p.done, total: p.total, text: p.text }));
     job.result.then(
       (r) => open && setScan({ chats: r.chats, done: 0, total: 0, text: '' }),
       (e) => open && setScan({ error: failure(e), done: 0, total: 0, text: '' }),
@@ -49,7 +65,7 @@ function useScan(profileId: string) {
   return { ...scan, retry: () => setAttempt(attempt + 1) };
 }
 
-function WillDo({ fixable, status }: { fixable: boolean; status?: string }) {
+function WillDo({ fixable, fix, status }: { fixable: boolean; fix: string; status?: string }) {
   if (status === 'done')
     return (
       <span class="ds ok">
@@ -60,7 +76,7 @@ function WillDo({ fixable, status }: { fixable: boolean; status?: string }) {
   return (
     <span class="ds skip">
       <Glyph d={fixable ? wrench : 'M4 8h8'} />
-      {fixable ? 'Create chat record' : '—'}
+      {fixable ? fix : '—'}
     </span>
   );
 }
@@ -82,7 +98,7 @@ function Steps({ at }: { at: number }) {
 }
 
 /** One repair of the ticked transcripts; the host reads and checks them again before writing. */
-function useRepair(profileId: string, name: string) {
+function useRepair(profileId: string, name: string, listId: string, { repair }: Words) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RepairResult>();
   const [refused, setRefused] = useState('');
@@ -90,12 +106,12 @@ function useRepair(profileId: string, name: string) {
     setBusy(true);
     setRefused('');
     try {
-      const r = await runJob('missing.repair', { profileId, paths }).result;
+      const r = await runJob(repair, { profileId, paths }).result;
       if (r.refused === 'profile-running') setRefused(`Close ${name} first. It is running.`);
       else if (r.refused) setRefused(`${name} has no chat folder yet. Open a chat there once, then retry.`);
       else {
         setResult(r);
-        void refreshChats(profileId);
+        void refreshChats(listId);
       }
     } catch (e) {
       setRefused(failure(e));
@@ -106,11 +122,13 @@ function useRepair(profileId: string, name: string) {
   return { busy, result, refused, run };
 }
 
-function Open({ profileId, name }: { profileId: string; name: string }) {
-  const { chats, error, done, total, text, retry } = useScan(profileId);
+function Open({ profile }: { profile: ShellProfile }) {
+  const { id: profileId, name } = profile;
+  const w = words[profile.harness === 'codex' ? 'codex' : 'claude'];
+  const { chats, error, done, total, text, retry } = useScan(profileId, w);
   const [preview, setPreview] = useState(false);
   const close = () => (missingFor.value = null);
-  const { busy, result, refused, run } = useRepair(profileId, name);
+  const { busy, result, refused, run } = useRepair(profileId, name, chatsId(profile), w);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const fixable = chats?.filter((c) => c.fixable).length ?? 0;
   const picked = chats?.filter((c) => c.fixable && !off.has(c.path)).map((c) => c.path) ?? [];
@@ -123,7 +141,7 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
   const cols = `30px minmax(0,1fr) 128px 150px${preview ? ' 160px' : ''}`;
   return (
     <Dialog
-      title={`Why is a chat missing? · Claude · ${name}`}
+      title={`Why is a chat missing? · ${w.name} · ${name}`}
       onClose={close}
       summary={chats && (result ? `${repaired} repaired · ${chats.length - repaired} left` : `${chats.length} found · ${fixable} can be repaired`)}
       actions={
@@ -186,11 +204,11 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
               title(c),
               <span class="tm">{when(c.lastActivity)}</span>,
               reason(c),
-              ...(preview ? [<WillDo fixable={c.fixable && !off.has(c.path)} status={row(c.path)?.status} />] : []),
+              ...(preview ? [<WillDo fixable={c.fixable && !off.has(c.path)} fix={w.fix} status={row(c.path)?.status} />] : []),
             ]}
           />
         ))}
-        {chats && !chats.length && <div class="emp">Every transcript is listed.</div>}
+        {chats && !chats.length && <div class="emp">{w.none}</div>}
         {!chats && !error && (
           <div class="emp prog" role="status">
             {text}
@@ -211,5 +229,5 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
 
 export function MissingDialog() {
   const p = missingFor.value;
-  return p && <Open key={p.id} profileId={p.id} name={p.name} />;
+  return p && <Open key={p.key} profile={p} />;
 }

@@ -1,6 +1,7 @@
 // The state of the shell. Pages draw from these signals at once; reads from the host refresh them behind.
 import { signal } from '@preact/signals';
 import { BridgeFailure, call, type ProfileQuota } from '../bridge';
+import { harnessProfiles } from '../pages/chats/harness/profiles';
 import { statusText } from './statusText';
 
 export type Harness = 'claude' | 'codex' | 'agy';
@@ -85,13 +86,15 @@ export async function refresh() {
       return { id: p.id, key, harness: 'claude' as const, name: p.name, isOriginal: p.isDefault, running: known.get(key) ?? false, quota: quotas.find((q) => q.profileId === p.id) ?? null };
     });
     if (run !== latest) return;
-    profiles.value = list;
+    // the other harnesses keep what was read before until their new list is there
+    const before = profiles.value.filter((p) => p.harness !== 'claude');
+    profiles.value = [...list, ...before];
     loadedAt.value = new Date();
     hideNotice('load');
-    // the list is on screen before the run dots: asking who holds each profile takes longer
-    const running = await Promise.all(list.map((p) => isRunning(p.id)));
+    // the list is on screen before the run dots: asking who holds each profile takes longer, and so do the other harnesses
+    const [running, others] = await Promise.all([Promise.all(list.map((p) => isRunning(p.id))), harnessProfiles()]);
     if (run !== latest) return;
-    profiles.value = list.map((p, i) => ({ ...p, running: running[i] }));
+    profiles.value = [...list.map((p, i) => ({ ...p, running: running[i] })), ...others];
     await rendered(list.length, performance.now() - start);
   } catch (error) {
     report(error);

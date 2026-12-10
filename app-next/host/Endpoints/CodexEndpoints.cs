@@ -1,0 +1,111 @@
+using System.Collections.Concurrent;
+using Switcher.Core;
+
+namespace Switcher;
+
+[Bridge("codex.profiles")] public sealed record CodexProfilesRequest : IRequest<HarnessProfilesResult>;
+[Bridge("codex.launch", Write = true)] public sealed record CodexLaunchRequest(string ProfileId) : IRequest<ProfileRunResult>;
+[Bridge("codexChats.list")] public sealed record CodexChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
+[Bridge("codexChats.refresh")] public sealed record CodexChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+[Bridge("codexMissing.find")] public sealed record CodexMissingFindRequest(string ProfileId) : IJobRequest<MissingList>;
+[Bridge("codexMissing.repair", Write = true)]
+public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<string> Paths) : IJobRequest<RepairResult>;
+
+/// <summary>A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none (Antigravity).</summary>
+public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota);
+public sealed record HarnessProfilesResult(IReadOnlyList<HarnessProfile> Profiles);
+
+/// <summary>What the Codex methods work with. Tests give a temp home and doubles, so no test starts Codex.</summary>
+public sealed record CodexServices(
+    CodexProfiles Profiles, CodexApp App, ProfileGuard Guard, Func<SafeWriter> Writer, Func<CodexProfile, string, bool> Register)
+{
+    /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
+    public static CodexServices Windows()
+    {
+        var root = Path.Combine(InstallFolders.Current().LocalAppData, "ClaudeProfiles");
+        var map = new RunningMap(new WmiProcessSource());
+        var guard = new ProfileGuard(map);
+        var profiles = new CodexProfiles(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            new SettingsStore(Path.Combine(root, "settings.json")), () => map.Codex(), guard);
+        var app = new CodexApp(profiles, new WindowsCodexSystem(), new WindowsClaudeShell().ShowWindow);
+        return new CodexServices(profiles, app, guard, () => new SafeWriter(Path.Combine(root, ".switcher")), (profile, thread) =>
+        {
+            var codex = app.Find().CodexExe ?? throw new IOException("codex.exe was not found.");
+            return CodexThreads.Register(profile, thread,home => CodexAppServer.Start(codex, home));
+        });
+    }
+}
+
+/// <summary>
+/// The Codex page: its profiles with run state and quota, their chats, launch, and "Why is a chat missing?". Only launch and the
+/// repair write, and both are refused while the old switcher runs.
+/// </summary>
+public static class CodexEndpoints
+{
+    // one instance, so a rollout is parsed again only when it changes
+    private static readonly QuotaService Quotas = new();
+    private static readonly ConcurrentDictionary<string, ChatSnapshot> Read = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void Register(Dispatcher calls, Func<CodexServices>? services = null)
+    {
+        var get = services ?? CodexServices.Windows;
+        calls.Handle<CodexProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() => List(get())));
+        calls.Handle<CodexLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
+        calls.Handle<CodexChatsListRequest, ChatsListResult>(r => Task.FromResult(
+            Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
+        calls.HandleJob<CodexChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
+        calls.HandleJob<CodexMissingFindRequest, MissingList>((r, progress, cancel) =>
+        {
+            progress.Report(new CoreProgress(0, 0, "Reading rollouts…"));
+            var s = get();
+            return Task.FromResult(new MissingList(Find(s, Profile(s, r.ProfileId), cancel)));
+        });
+        calls.HandleJob<CodexMissingRepairRequest, RepairResult>((r, _, cancel) =>
+        {
+            var s = get();
+            var profile = Profile(s, r.ProfileId);
+            // the page only names rollouts: they are found and planned again before anything is written
+            var wanted = new HashSet<string>(r.Paths, StringComparer.OrdinalIgnoreCase);
+            var items = Find(s, profile, cancel).Where(c => wanted.Contains(c.Path)).ToList();
+            var repair = Repair(s);
+            return Task.FromResult(repair.Apply(repair.Plan(profile.Id, items)));
+        });
+    }
+
+    private static CodexProfile Profile(CodexServices s, string id) =>
+        s.Profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+        ?? throw new BridgeException(BridgeError.Invalid, $"no Codex profile '{id}'");
+
+    private static HarnessProfilesResult List(CodexServices s) => new(s.Profiles.Get().Select(p => new HarnessProfile(
+        p.Id, p.Name, p.IsDefault, p.Pid is not null,
+        Quotas.Read("codex", new QuotaProfile(p.Id, p.Name, CodexHome: p.CodexHome), DateTime.UtcNow))).ToList());
+
+    private static ProfileRunResult Launch(CodexServices s, string id)
+    {
+        try { return new(s.App.Start(Profile(s, id))); }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new("failed", ex.Message); }
+    }
+
+    private static ChatsListResult Refresh(CodexServices s, string id)
+    {
+        var profile = Profile(s, id);
+        string? failure = null;
+        var chats = CodexChats.List(profile, m => failure = m)
+            .Select(c => new ListedChat(c.ChatId, c.Title, c.Cwd, c.Activity, c.Parent, null, profile.Id)).ToList();
+        // the service answers an error with an empty list, which must not read as "no chats"
+        if (chats.Count == 0 && failure is not null) throw new BridgeException(BridgeError.Internal, failure);
+        var snapshot = ChatSnapshot.Of(chats, DateTime.UtcNow);
+        Read[profile.Id] = snapshot;
+        return snapshot.Result(DateTime.Now, fromCache: false);
+    }
+
+    private static CodexRepair Repair(CodexServices s, Action<string>? log = null) =>
+        new(() => s.Profiles.Get(), s.Writer(), s.Guard, s.Register, log ?? (m => Console.WriteLine($"codex: {m}")));
+
+    private static List<MissingChat> Find(CodexServices s, CodexProfile profile, CancellationToken cancel)
+    {
+        string? failure = null;
+        var found = Repair(s, m => failure = m).Find(profile, cancel);
+        return failure is null ? found : throw new BridgeException(BridgeError.Internal, failure);
+    }
+}

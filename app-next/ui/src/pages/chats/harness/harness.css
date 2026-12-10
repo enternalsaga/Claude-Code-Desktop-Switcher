@@ -1,0 +1,4 @@
+.mcp { display: grid; gap: 4px; }
+.mcpr { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; align-items: center; }
+.mcpr .why { grid-column: 2 / -1; font-size: 12px; }
+.mcpa { display: flex; gap: 6px; flex-wrap: wrap; }

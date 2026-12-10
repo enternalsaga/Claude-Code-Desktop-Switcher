@@ -8,7 +8,7 @@ import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
 import { parentFor } from './actions/ParentDialog';
 import { stageArchive, stageMove, stageParent, type MergeMode } from './actions/staging';
-import { update, type ProfileChats } from './store';
+import { chatsId, update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
 
@@ -24,7 +24,8 @@ export function targetOf(profile: ShellProfile, chosen: string | undefined): She
 export function targetEntries(profile: ShellProfile, target: ShellProfile | undefined): MenuEntry[] {
   const order = [...harnesses].sort((a, b) => Number(b.id === profile.harness) - Number(a.id === profile.harness));
   return order.flatMap((h, i) => {
-    const list = profiles.value.filter((p) => p.harness === h.id && p.key !== profile.key);
+    // moving across harnesses comes with the transfer: Claude targets only for now
+    const list = h.id === 'claude' ? profiles.value.filter((p) => p.harness === h.id && p.key !== profile.key) : [];
     if (!list.length) return [];
     const items = list.map((p) => ({
       label: p.name,
@@ -59,7 +60,7 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
   const claude = profile.harness === 'claude';
   const rows = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id));
   const refs = rows.map((c) => ({ id: c.id, title: c.title }));
-  const clear = () => update(profile.id, { ticked: new Set() });
+  const clear = () => update(chatsId(profile), { ticked: new Set() });
   const canMove = claude && n > 0 && !!target && target.harness === 'claude' && !busy();
 
   // Drive sync takes Claude chats for now; the preview writes nothing
@@ -85,13 +86,11 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
     clear();
   };
   const more: MenuEntry[] = [
-    needs('Make top level', 'top', claude && n > 0, topLevel),
-    off('Tick with child sessions', 'ticks'),
-    off('Move whole project…', 'move'),
-    'separator',
+    ...(claude ? [needs('Make top level', 'top', n > 0, topLevel), off('Tick with child sessions', 'ticks'), off('Move whole project…', 'move'), 'separator' as const] : []),
     { label: 'Continue here', icon: 'play', disabled: claude ? undefined : later, onSelect: () => void launch(profile) },
     off('Resume in terminal', 'term'),
-    off('Fork in terminal', 'fork'),
+    // Antigravity has no fork
+    ...(profile.harness === 'agy' ? [] : [off('Fork in terminal', 'fork')]),
     'separator',
     off('Choose folder…', 'folder'),
   ];
@@ -101,9 +100,9 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
       {n > 0 && <span class="cnt">{n} ticked</span>}
       {!transfer && (
         <span class="split">
-          <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : 'Tick a chat first'} onClick={move}>
+          <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : claude ? 'Tick a chat first' : later} onClick={move}>
             <Icon name="arrowRight" />
-            Move {n > 0 && `${n} `}to <b>{target ? `${harness} · ${target.name}` : '…'}</b>
+            Move {n > 0 && `${n} `}to <b>{claude && target ? `${harness} · ${target.name}` : '…'}</b>
           </button>
           <MenuButton label="Choose target" class="btn dd" up left entries={targetEntries(profile, target)}>
             <Icon name="chevD" />

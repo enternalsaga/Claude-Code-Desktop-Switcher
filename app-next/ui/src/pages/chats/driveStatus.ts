@@ -41,7 +41,8 @@ export type MarkOf = (chatId: string) => Mark | undefined;
 
 export function marksOf(profileId: string): MarkOf | undefined {
   const all = byProfile.value;
-  if (!all) return undefined;
+  // only Claude chats have Drive copies: another harness ("codex|work") gets no mark, not "Not on Drive"
+  if (!all || profileId.includes('|')) return undefined;
   const marks = all.get(profileId);
   return (chatId) => marks?.get(chatId) ?? { tone: 'off', from: '' };
 }

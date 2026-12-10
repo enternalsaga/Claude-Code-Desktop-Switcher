@@ -1,5 +1,17 @@
 // Generated from the C# records by app-next/tests/Contracts. Do not edit: see ContractTypesTests.cs.
 
+export interface AgyChatsListRequest {
+  profileId: string;
+}
+
+export interface AgyChatsRefreshRequest {
+  profileId: string;
+}
+
+export interface AgyLaunchRequest {
+  profileId: string;
+}
+
 export interface AppInfo {
   appUserModelId: string | null;
   pid: number;
@@ -85,6 +97,27 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface CodexChatsListRequest {
+  profileId: string;
+}
+
+export interface CodexChatsRefreshRequest {
+  profileId: string;
+}
+
+export interface CodexLaunchRequest {
+  profileId: string;
+}
+
+export interface CodexMissingFindRequest {
+  profileId: string;
+}
+
+export interface CodexMissingRepairRequest {
+  profileId: string;
+  paths: string[];
+}
+
 export interface DriveChoice {
   index: number;
   label: string;
@@ -117,6 +150,18 @@ export interface DriveView {
 export interface FileHolder {
   pid: number;
   name: string;
+}
+
+export interface HarnessProfile {
+  id: string;
+  name: string;
+  isOriginal: boolean;
+  running: boolean;
+  quota: ProfileQuota | null;
+}
+
+export interface HarnessProfilesResult {
+  profiles: HarnessProfile[];
 }
 
 export interface JobCancelRequest {
@@ -152,6 +197,26 @@ export interface LockHolders {
 
 export interface LocksWhoRequest {
   profileId: string;
+}
+
+export interface McpApplyRequest {
+  action: string;
+  keys: string[];
+}
+
+export interface McpRow {
+  key: string;
+  name: string;
+  state: string;
+  target: string;
+  note: string;
+  reason: string;
+  canRegister: boolean;
+  canRemove: boolean;
+}
+
+export interface McpRows {
+  rows: McpRow[];
 }
 
 export interface MissingChat {
@@ -514,13 +579,25 @@ export interface UiRenderedRequest {
 }
 
 export interface Methods {
+  'agy.launch': { params: AgyLaunchRequest; result: ProfileRunResult };
+  'agy.profiles': { params: undefined; result: HarnessProfilesResult };
+  'agyChats.list': { params: AgyChatsListRequest; result: ChatsListResult };
+  'agyChats.refresh': { params: AgyChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'app.info': { params: undefined; result: AppInfo };
   'chats.list': { params: ChatsListRequest; result: ChatsListResult };
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
+  'codex.profiles': { params: undefined; result: HarnessProfilesResult };
+  'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
+  'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
+  'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
+  'mcp.apply': { params: McpApplyRequest; result: JobStarted; job: McpRows };
+  'mcp.rows': { params: undefined; result: JobStarted; job: McpRows };
   'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
   'missing.repair': { params: MissingRepairRequest; result: JobStarted; job: RepairResult };
   'ping': { params: undefined; result: PingResult };
