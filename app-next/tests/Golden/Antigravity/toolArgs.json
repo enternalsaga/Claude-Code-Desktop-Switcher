@@ -1,0 +1,26 @@
+[
+    {
+        "json":  "{\"command\":\"ls\",\"x\":1}",
+        "arg":  "ls"
+    },
+    {
+        "json":  "{\"Other\":\"first string\"}",
+        "arg":  "first string"
+    },
+    {
+        "json":  "{\"url\":\"u\",\"commandLine\":\"c\"}",
+        "arg":  "c"
+    },
+    {
+        "json":  "{\"toolSummary\":\"\",\"Path\":\"p\"}",
+        "arg":  "p"
+    },
+    {
+        "json":  "{\"n\":1}",
+        "arg":  ""
+    },
+    {
+        "json":  "not  json\n here",
+        "arg":  "not json here"
+    }
+]

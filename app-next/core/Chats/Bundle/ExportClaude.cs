@@ -149,7 +149,7 @@ public static class ClaudeExport
 
     private static string Text(JsonElement o, string name) => Of(o, name) is { ValueKind: JsonValueKind.String } v ? v.GetString()! : "";
 
-    private static JsonObject Json(TranscriptEntry e)
+    public static JsonObject Json(TranscriptEntry e)
     {
         var o = new JsonObject { ["role"] = e.Role, ["text"] = e.Text, ["ts"] = e.Ts };
         if (e.Tool is { } t) o["tool"] = new JsonObject { ["name"] = t.Name, ["arg"] = t.Arg, ["output"] = t.Output };

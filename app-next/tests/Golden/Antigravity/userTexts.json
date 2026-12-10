@@ -1,0 +1,14 @@
+[
+    {
+        "content":  "plain text",
+        "text":  "plain text"
+    },
+    {
+        "content":  "\u003cUSER_REQUEST\u003e\nFix it\n\u003c/USER_REQUEST\u003e\n\u003cADDITIONAL_METADATA\u003eline 3\u003c/ADDITIONAL_METADATA\u003e",
+        "text":  "Fix it"
+    },
+    {
+        "content":  "before\u003cADDITIONAL_METADATA\u003e\nx\n\u003c/ADDITIONAL_METADATA\u003eafter",
+        "text":  "beforeafter"
+    }
+]

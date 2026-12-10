@@ -1,0 +1,26 @@
+[
+    {
+        "uris":  "[\"file:///h:/My%20Work/proj\"]",
+        "path":  "H:\\My Work\\proj"
+    },
+    {
+        "uris":  "[\"file:///c:/a\",\"file:///c:/b\"]",
+        "path":  "C:\\a"
+    },
+    {
+        "uris":  "[]",
+        "path":  null
+    },
+    {
+        "uris":  "not json",
+        "path":  null
+    },
+    {
+        "uris":  "[\"https://example.com\"]",
+        "path":  null
+    },
+    {
+        "uris":  "\"file:///d:/one\"",
+        "path":  "D:\\one"
+    }
+]

@@ -1,0 +1,35 @@
+{
+    "entries":  [
+                    {
+                        "ts":  "2026-11-25T10:00:01.000Z",
+                        "text":  "Inspect build errors.",
+                        "role":  "user"
+                    },
+                    {
+                        "ts":  "2026-11-25T10:00:03.000Z",
+                        "text":  "Running check sk-ant-TEST0123456789012345678901.",
+                        "role":  "assistant"
+                    },
+                    {
+                        "ts":  "2026-11-25T10:00:03.000Z",
+                        "tool":  {
+                                     "arg":  "Run tests",
+                                     "name":  "run_command",
+                                     "output":  "exit 0"
+                                 },
+                        "text":  "",
+                        "role":  "tool"
+                    },
+                    {
+                        "ts":  "2026-11-25T10:00:05.000Z",
+                        "text":  "Kiểm tra tiếng Việt có dấu: Đặng, ngưỡng, phở.",
+                        "role":  "user"
+                    },
+                    {
+                        "ts":  "2026-11-25T10:00:06.000Z",
+                        "text":  "Xong rồi.",
+                        "role":  "assistant"
+                    }
+                ],
+    "skipped":  1
+}

@@ -1,0 +1,66 @@
+{
+    "sql":  [
+                "create table conversation_summaries(conversation_id text primary key, title text, preview text, step_count integer, last_modified_time text, workspace_uris text, status text, parent_conversation_id text, app_data_dir text)",
+                "insert into conversation_summaries values(\u0027aaa\u0027,\u0027First chat\u0027,\u0027pv\u0027,5,\u00272026-11-11 07:08:46.2135894+00:00\u0027,\u0027[\"file:///h:/My%20Work/proj\"]\u0027,\u0027IDLE\u0027,\u0027\u0027,\u0027antigravity\u0027)",
+                "insert into conversation_summaries values(\u0027ccc\u0027,\u0027\u0027,\u0027Preview text only\u0027,3,\u00272026-11-10 01:00:00\u0027,\u0027[]\u0027,\u0027IDLE\u0027,\u0027aaa\u0027,\u0027antigravity\u0027)",
+                "insert into conversation_summaries values(\u0027zzz\u0027,\u0027Cloud only\u0027,\u0027\u0027,1,\u00272026-11-09 01:00:00+00:00\u0027,\u0027[]\u0027,\u0027IDLE\u0027,\u0027\u0027,\u0027antigravity\u0027)"
+            ],
+    "files":  [
+                  "aaa.db",
+                  "ccc.db",
+                  "bbb.pb",
+                  "ddd.db",
+                  "ddd.pb",
+                  "eee.pb",
+                  "notes.txt"
+              ],
+    "brain":  {
+                  "ccc/task.md":  "\n# Plan the gallery\nbody",
+                  "bbb/implementation_plan.md":  "Old encrypted chat\nbody",
+                  "eee/z.md":  "# second",
+                  "eee/a.md":  "\n\n"
+              },
+    "written":  "2026-11-01T00:00:00Z",
+    "list":  [
+                 {
+                     "chatId":  "aaa",
+                     "title":  "First chat",
+                     "cwd":  "H:\\My Work\\proj",
+                     "activity":  1794380926213,
+                     "parent":  null,
+                     "format":  "db"
+                 },
+                 {
+                     "chatId":  "bbb",
+                     "title":  "Old encrypted chat",
+                     "cwd":  null,
+                     "activity":  1793491200000,
+                     "parent":  null,
+                     "format":  "pb"
+                 },
+                 {
+                     "chatId":  "ccc",
+                     "title":  "Preview text only",
+                     "cwd":  null,
+                     "activity":  1794272400000,
+                     "parent":  "aaa",
+                     "format":  "db"
+                 },
+                 {
+                     "chatId":  "ddd",
+                     "title":  "ddd",
+                     "cwd":  null,
+                     "activity":  1793491200000,
+                     "parent":  null,
+                     "format":  "db"
+                 },
+                 {
+                     "chatId":  "eee",
+                     "title":  "second",
+                     "cwd":  null,
+                     "activity":  1793491200000,
+                     "parent":  null,
+                     "format":  "pb"
+                 }
+             ]
+}

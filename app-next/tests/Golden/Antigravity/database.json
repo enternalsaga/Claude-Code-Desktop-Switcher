@@ -1,0 +1,65 @@
+{
+    "sql":  [
+                "create table steps(idx integer, step_type integer, status integer, step_payload blob)",
+                "insert into steps values(0,14,3,x\u00279a011812162020506c6561736520616464206120666f6f74657220\u0027)",
+                "insert into steps values(1,15,3,x\u0027a201220a0e416464696e67206974206e6f772e1a1070726976617465207468696e6b696e67\u0027)",
+                "insert into steps values(2,9,3,x\u00272a3722351a337b22746f6f6c53756d6d617279223a224c6973742074686520666f6c646572222c22746f6f6c416374696f6e223a226c73227d\u0027)",
+                "insert into steps values(3,23,3,x\u0027f201122210636865636b706f696e74207469746c65\u0027)",
+                "insert into steps values(4,127,3,x\u0027fa08164a141a127b2250617468223a22433a5c5c737562227d\u0027)",
+                "insert into steps values(5,21,3,x\u00272a1522131a116e6f7420206a736f6e0a20617420616c6c\u0027)",
+                "insert into steps values(6,555,3,x\u00272a21221f1a1d7b2255726c223a2268747470733a2f2f6578616d706c652e636f6d227d\u0027)",
+                "insert into steps values(7,8,3,x\u00270801\u0027)"
+            ],
+    "entries":  [
+                    {
+                        "ts":  null,
+                        "text":  "Please add a footer",
+                        "role":  "user"
+                    },
+                    {
+                        "ts":  null,
+                        "text":  "Adding it now.",
+                        "role":  "assistant"
+                    },
+                    {
+                        "ts":  null,
+                        "tool":  {
+                                     "arg":  "List the folder",
+                                     "name":  "LIST_DIRECTORY",
+                                     "output":  ""
+                                 },
+                        "text":  "",
+                        "role":  "tool"
+                    },
+                    {
+                        "ts":  null,
+                        "tool":  {
+                                     "arg":  "C:\\sub",
+                                     "name":  "INVOKE_SUBAGENT",
+                                     "output":  ""
+                                 },
+                        "text":  "",
+                        "role":  "tool"
+                    },
+                    {
+                        "ts":  null,
+                        "tool":  {
+                                     "arg":  "not json at all",
+                                     "name":  "RUN_COMMAND",
+                                     "output":  ""
+                                 },
+                        "text":  "",
+                        "role":  "tool"
+                    },
+                    {
+                        "ts":  null,
+                        "tool":  {
+                                     "arg":  "https://example.com",
+                                     "name":  "STEP_555",
+                                     "output":  ""
+                                 },
+                        "text":  "",
+                        "role":  "tool"
+                    }
+                ]
+}

@@ -1,0 +1,45 @@
+[
+    {
+        "hex":  "089601120c68656c6c6f20e697a5e69cac1a100a0b6e6573746564207465787410ac022203010203",
+        "leaves":  [
+                       {
+                           "path":  "/2",
+                           "text":  "hello 日本"
+                       },
+                       {
+                           "path":  "/3/1",
+                           "text":  "nested text"
+                       }
+                   ]
+    },
+    {
+        "hex":  "124041",
+        "leaves":  null
+    },
+    {
+        "hex":  "00",
+        "leaves":  null
+    },
+    {
+        "hex":  "0b",
+        "leaves":  null
+    },
+    {
+        "hex":  "0a066109620d0a6312027801",
+        "leaves":  [
+                       {
+                           "path":  "/1",
+                           "text":  "a\tb\r\nc"
+                       }
+                   ]
+    },
+    {
+        "hex":  "09010203040506070815010203041a126166746572206669786564206669656c6473",
+        "leaves":  [
+                       {
+                           "path":  "/3",
+                           "text":  "after fixed fields"
+                       }
+                   ]
+    }
+]
