@@ -100,6 +100,15 @@ try {
     $fallback = Join-Path $missing.Path 'claude-code-sessions\account\org'
     New-Item -ItemType Directory -Path $fallback -Force | Out-Null
     Assert ((Get-CodeSessionStore -Target $missing).FullName -eq $fallback) 'Direct store fallback failed'
+
+    # junctions whose target is gone are newer than the real store, and are not the store
+    $gone = Join-Path $fixture 'gone'
+    New-Item -ItemType Directory -Path $gone -Force | Out-Null
+    $links = @((Join-Path $missing.Path 'claude-code-sessions\account\dead-org'), (Join-Path $missing.Path 'claude-code-sessions\dead-account'))
+    foreach ($link in $links) { cmd /c mklink /J "$link" "$gone" | Out-Null }
+    [IO.Directory]::Delete($gone)
+    try { $picked = (Get-CodeSessionStore -Target $missing).FullName } finally { foreach ($link in $links) { [IO.Directory]::Delete($link) } }
+    Assert ($picked -eq $fallback) "a dead junction was picked as the store: $picked"
     Write-Output 'PASS: MSIX source/target, copy identity, shared transcript, duplicate preservation, classic and direct paths, unused profile.'
 } finally {
     $env:LOCALAPPDATA = $originalLocal

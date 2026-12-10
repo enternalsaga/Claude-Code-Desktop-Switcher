@@ -1543,8 +1543,10 @@ function Get-CodeSessionStore {
     if (-not (Test-Path -LiteralPath $root)) { return $null }
     # A profile that has been signed in to more than one account keeps a folder for each;
     # the one written to most recently belongs to whoever is signed in now.
-    return Get-ChildItem -LiteralPath $root -Directory | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory } |
-           Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    # A junction whose target is gone still looks like a folder, and could be the newest one.
+    $alive = { if (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }; try { [void]$_.GetFileSystemInfos(); $true } catch { $false } }
+    return Get-ChildItem -LiteralPath $root -Directory | Where-Object $alive | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Directory } |
+           Where-Object $alive | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
 # Local patch: when to treat a copy as newer. lastActivityAt (ms since 1970) is what Claude
