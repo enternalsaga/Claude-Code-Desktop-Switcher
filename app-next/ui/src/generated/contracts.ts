@@ -450,6 +450,12 @@ export interface RepairRow {
   newChatId: string | null;
 }
 
+export interface RetargetedShortcut {
+  path: string;
+  status: string;
+  reason: string | null;
+}
+
 export interface RoutingOpened {
   opened: boolean;
 }
@@ -480,6 +486,10 @@ export interface SettingsView {
   driveKind: string;
   drive: string | null;
   folderRoots: PathRoot[];
+}
+
+export interface ShortcutRetargetResult {
+  shortcuts: RetargetedShortcut[];
 }
 
 export interface StorageActionItem {
@@ -805,6 +815,8 @@ export interface Methods {
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
   'settings.set': { params: SettingsSetRequest; result: SettingsView };
+  'shortcuts.retarget.apply': { params: undefined; result: ShortcutRetargetResult };
+  'shortcuts.retarget.plan': { params: undefined; result: ShortcutRetargetResult };
   'storage.apply': { params: StorageApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.archived': { params: undefined; result: JobStarted; job: StorageArchivedView };
   'storage.archived.apply': { params: StorageArchivedApplyRequest; result: JobStarted; job: StorageApplyView };

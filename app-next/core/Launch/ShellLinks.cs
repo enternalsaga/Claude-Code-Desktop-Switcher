@@ -27,6 +27,16 @@ public static class ShellLinks
         finally { Marshal.ReleaseComObject(link); }
     }
 
+    /// <summary>Points an existing shortcut elsewhere; everything else in it stays.</summary>
+    public static void Retarget(string path, string target, string arguments) => With(path, 2 /* STGM_READWRITE */, link =>
+    {
+        link.SetPath(target);
+        link.SetArguments(arguments);
+        link.SetShowCmd(1);
+        ((IPersistFile)link).Save(path, true);
+        return true;
+    });
+
     public static ShellLinkData Read(string path) => With(path, 0, link =>
     {
         var text = new StringBuilder(2048);

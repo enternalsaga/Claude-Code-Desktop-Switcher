@@ -17,22 +17,27 @@ public sealed record ProfileMachine(
             var install = Install();
             return new(folders.LocalAppData, install?.DefaultProfilePath ?? Path.Combine(folders.AppData, "Claude"), install?.IsMsix ?? false);
         }
-        var command = LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")));
+        var command = HostCommand(home);
         var icons = new ProfileIcons(Path.Combine(home, "icons"), () => Install()?.Exe ?? "",
             id => TaskbarIdentity.BadgeColor(settings, id, ProfilesList.Local().Get(skipStatus: true).Select(p => p.Id)));
         return new(settings, home, Install, Paths, command, icons);
     }
 
+    /// <summary>Shortcuts and taskbar buttons run this app; the claude:// handler still runs the script.</summary>
+    public static LauncherCommand HostCommand(string home) =>
+        LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1"))) with { Exe = Environment.ProcessPath };
+
     /// <summary>
     /// Update-SignInRouting as a profile launches: while routing is on, one that is not signed in yet is the one whose sign-in
-    /// to expect, and the claude:// handler is taken back once Claude has started and rewritten it.
+    /// to expect, and the claude:// handler is taken back once Claude has started and rewritten it. The task is that taking
+    /// back: a process that is about to end waits for it.
     /// </summary>
-    public static void BeforeLaunch(SignInRouter router, ProfilePaths paths, string id)
+    public static Task BeforeLaunch(SignInRouter router, ProfilePaths paths, string id)
     {
-        if (!router.IsOn()) return;
+        if (!router.IsOn()) return Task.CompletedTask;
         var isDefault = id.Equals(ProfilePaths.DefaultName, StringComparison.OrdinalIgnoreCase);
         router.BeforeLaunch(new RouteProfile(id, id, isDefault, paths.ProfilePath(id), null));
-        _ = router.RetakeAsync();
+        return router.RetakeAsync();
     }
 
     /// <summary>The sign-in router of S8 on the real registry, with the command the PowerShell app registers.</summary>

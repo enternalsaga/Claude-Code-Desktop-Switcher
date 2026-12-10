@@ -119,6 +119,24 @@ public sealed class ProfileEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task ACommandLineLaunchFindsTheProfileAndWaitsForItsWindowOnlyWhenTheProcessEnds()
+    {
+        var finished = new List<string>();
+        var launches = new CommandLaunch(() => services with { Finish = (p, _) => { finished.Add(p.Id); return Task.CompletedTask; } },
+            () => throw new InvalidOperationException("no Codex here"), () => throw new InvalidOperationException("no Antigravity here"));
+
+        await launches.RunAsync("work", stay: true);
+        await launches.RunAsync("Work", stay: false);
+        var unknown = await Assert.ThrowsAsync<InvalidOperationException>(() => launches.RunAsync("Wrok", stay: true));
+
+        Assert.Equal(2, shell.Started.Count);
+        Assert.Equal(["Work"], finished);
+        Assert.Equal(["Work"], started);
+        Assert.StartsWith("There is no Claude profile called 'Wrok'.", unknown.Message);
+        Assert.Contains("Work", unknown.Message.Split("Profiles: ")[1]);
+    }
+
+    [Fact]
     public async Task QuitAndRestartOfAProfileThatIsNotRunningDoNothing()
     {
         var calls = Calls();

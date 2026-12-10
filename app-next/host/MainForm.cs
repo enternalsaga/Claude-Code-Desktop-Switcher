@@ -13,10 +13,12 @@ public sealed class MainForm : Form
     private readonly HostOptions options;
     private readonly Stopwatch started;
     private Dispatcher? calls;
+    private bool startHidden, starting, pageShown;
 
     public MainForm(HostOptions options, Stopwatch started)
     {
         this.options = options;
+        startHidden = options.Tray;
         this.started = started;
         SuspendLayout();
         Text = "Session Manager";
@@ -40,6 +42,22 @@ public sealed class MainForm : Form
             Console.WriteLine($"host: window shown after {started.ElapsedMilliseconds} ms, {DeviceDpi} DPI, client {ClientSize.Width}x{ClientSize.Height}");
             await StartAsync();
         };
+    }
+
+    /// <summary>
+    /// With -Tray the first show is refused, so the window stays in the notification area; the page is still loaded, because
+    /// the tray menu works through its bridge. Load and Shown come when the window is first opened.
+    /// </summary>
+    protected override void SetVisibleCore(bool value)
+    {
+        if (value && startHidden)
+        {
+            startHidden = false;
+            _ = Handle;
+            BeginInvoke(async () => await StartAsync());
+            value = false;
+        }
+        base.SetVisibleCore(value);
     }
 
     /// <summary>At 150 % and more the default size can be larger than the monitor: keep the whole window on it.</summary>
@@ -71,6 +89,8 @@ public sealed class MainForm : Form
 
     private async Task StartAsync()
     {
+        if (starting) return;
+        starting = true;
         try
         {
             var root = AppPaths.AppRoot();
@@ -95,7 +115,8 @@ public sealed class MainForm : Form
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
             core.NavigationCompleted += (_, _) =>
             {
-                if (!splash.Visible) return; // also after a failed load, so that the browser's error page can be read
+                if (pageShown) return; // also after a failed load, so that the browser's error page can be read
+                pageShown = true;
                 splash.Visible = false;
                 Console.WriteLine($"host: page shown after {started.ElapsedMilliseconds} ms");
             };

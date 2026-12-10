@@ -26,6 +26,8 @@ public sealed record ProfileRunServices(
 {
     public Func<IReadOnlyList<int>, bool>? HasWindow { get; init; }
     public Func<TimeSpan, CancellationToken, Task>? Delay { get; init; }
+    /// <summary>What <see cref="Started"/> does, to be waited for by a process that ends afterwards.</summary>
+    public Func<ProfileListItem, LaunchResult, Task>? Finish { get; init; }
     public TimeSpan QuitWait { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>The real app: this user's profiles, Windows' processes and Claude.</summary>
@@ -42,13 +44,14 @@ public sealed record ProfileRunServices(
         InstallInfo? Install() => detection.Resolve(settings, allowCache: true);
         var processes = new WmiProcessSource();
         var quit = new GracefulQuit(processes);
-        var command = LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")));
+        var command = ProfileMachine.HostCommand(home);
         var icons = new ProfileIcons(Path.Combine(home, "icons"), () => Install()?.Exe ?? "",
             id => TaskbarIdentity.BadgeColor(settings, id, ProfilesList.Local().Get(skipStatus: true).Select(p => p.Id)));
         var startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs");
         var machine = ProfileMachine.Current(settings);
         ProfileLauncher? launcher = null;
-        var hooks = new LaunchHooks(SignInRouting: id => ProfileMachine.BeforeLaunch(machine.Router(launcher!), machine.Paths(), id),
+        var retaking = Task.CompletedTask;
+        var hooks = new LaunchHooks(SignInRouting: id => retaking = ProfileMachine.BeforeLaunch(machine.Router(launcher!), machine.Paths(), id),
             StartMenuShortcut: (profile, install) => new ProfileShortcuts(icons, command, install, home).Ensure(profile, startMenu));
         launcher = new ProfileLauncher(detection, settings, folders.LocalAppData, new WindowsClaudeShell(), processes, quit,
             Path.Combine(root, "switcher-error.log"), hooks);
@@ -56,7 +59,14 @@ public sealed record ProfileRunServices(
         var defaultPath = Install()?.DefaultProfilePath ?? Path.Combine(folders.AppData, "Claude");
         return new ProfileRunServices(launcher, quit, processes, Install, settings, new UpdateReopen(home, defaultPath),
             (profile, result) => _ = Stamp(stamper, launcher, profile, result), () => ProfilesList.Local().Get(skipStatus: true),
-            path => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = false })?.Dispose());
+            path => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = false })?.Dispose())
+        {
+            Finish = async (profile, result) =>
+            {
+                await Stamp(stamper, launcher, profile, result);
+                await retaking;
+            },
+        };
     }
 
     // tags the new window with the profile's taskbar identity (Add-IdentityWatch); cosmetic, so a failure is dropped

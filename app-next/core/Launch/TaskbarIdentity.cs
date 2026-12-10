@@ -62,10 +62,11 @@ public static class TaskbarIdentity
 }
 
 /// <summary>
-/// What shortcuts and pinned taskbar buttons run: the switcher script (Get-LauncherScript, Set-LauncherTarget). With
-/// <paramref name="Headless"/> a headless console host runs PowerShell, so no window flashes.
+/// What shortcuts and pinned taskbar buttons run. With <paramref name="Exe"/> that is the app itself; without it the switcher
+/// script (Get-LauncherScript, Set-LauncherTarget), where <paramref name="Headless"/> means a headless console host runs
+/// PowerShell, so no window flashes. The sign-in routing takes <paramref name="Script"/> either way.
 /// </summary>
-public sealed record LauncherCommand(string Script, string SystemRoot, bool Headless)
+public sealed record LauncherCommand(string Script, string SystemRoot, bool Headless, string? Exe = null)
 {
     private string PowerShell => Path.Combine(SystemRoot, @"System32\WindowsPowerShell\v1.0\powershell.exe");
     private string ConHost => Path.Combine(SystemRoot, @"System32\conhost.exe");
@@ -85,6 +86,7 @@ public sealed record LauncherCommand(string Script, string SystemRoot, bool Head
     /// </summary>
     public (string Target, string Arguments, int ShowCommand) Link(string scriptArgs, bool window = false)
     {
+        if (Exe is not null) return (Exe, scriptArgs, 1);
         var command = $"-NoProfile -ExecutionPolicy Bypass -File \"{Script}\" {scriptArgs}".TrimEnd();
         if (Headless) return (ConHost, $"--headless \"{PowerShell}\" {command}", 1);
         return window ? (PowerShell, command, 7) : (PowerShell, "-WindowStyle Hidden " + command, 1);

@@ -166,12 +166,12 @@ public sealed class ProfileWriteEndpointsTests : IDisposable
         var home = Path.Combine(local, @"ClaudeProfiles\.switcher");
         var paths = new ProfilePaths(local, Path.Combine(tmp.Path, "Roaming", "Claude"), msix: false);
 
-        ProfileMachine.BeforeLaunch(services.Router, paths, "Work");
+        _ = ProfileMachine.BeforeLaunch(services.Router, paths, "Work");
         Assert.Null(new PendingSignIn(home).Get());
         Assert.Empty(registry.Keys);
 
         await Result("routing.set", new() { ["on"] = true });
-        ProfileMachine.BeforeLaunch(services.Router, paths, "Work");
+        _ = ProfileMachine.BeforeLaunch(services.Router, paths, "Work");
         Assert.Equal("Work", new PendingSignIn(home).Get());
     }
 

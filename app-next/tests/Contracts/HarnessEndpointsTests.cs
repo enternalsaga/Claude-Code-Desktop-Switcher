@@ -117,6 +117,25 @@ public sealed class HarnessEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task ACommandLineLaunchStartsTheOtherApps()
+    {
+        var exe = f.Temp.Write(@"programs\Antigravity\Antigravity.exe", "");
+        var opened = new List<string>();
+        var launches = new CommandLaunch(() => throw new InvalidOperationException("no Claude here"),
+            () => new CodexServices(f.Profiles, f.App, new ProfileGuard(f.Map), () => new SafeWriter(f.At("switcher")), (_, _) => true,
+                new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), []),
+            () => new AgyServices(new AgyProfiles(f.At("programs"), f.At("user"), _ => null, _ => "1.0"), _ => false, opened.Add));
+
+        await launches.RunAsync("codex:default", stay: true);
+        await launches.RunAsync("antigravity:app", stay: true);
+        var unknown = await Assert.ThrowsAsync<InvalidOperationException>(() => launches.RunAsync("codex:nobody", stay: true));
+
+        Assert.Single(f.Started);
+        Assert.Equal([exe], opened);
+        Assert.StartsWith("There is no Codex profile called 'nobody'.", unknown.Message);
+    }
+
+    [Fact]
     public async Task CodexShortcutsGoToTheGivenFoldersAndTheGateRefusesThem()
     {
         f.SignsIn = true;

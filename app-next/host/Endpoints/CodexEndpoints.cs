@@ -38,7 +38,7 @@ public sealed record CodexServices(
             var codex = app.Find().CodexExe ?? throw new IOException("codex.exe was not found.");
             return CodexThreads.Register(profile, thread,home => CodexAppServer.Start(codex, home));
         },
-        LauncherCommand.For(Path.Combine(root, ".switcher"), Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1"))),
+        ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
         ProfileShortcuts.UserDirectories());
     }
 }
