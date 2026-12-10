@@ -1,0 +1,256 @@
+// The Storage page: what every session takes on disk, per profile and one by one, and what has been archived (sc09).
+import { useEffect, useState } from 'preact/hooks';
+import type { StorageProfileRow, StorageRow } from '../../bridge';
+import { Icon } from '../../components/Icon';
+import { ListView, Row } from '../../components/ListView';
+import { clock } from '../../shell/time';
+import {
+  archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
+  startScan, target, tickable, ticked, toggle, toggleInclude,
+} from './store';
+import './storage.css';
+
+const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
+const later = 'Available in a later version';
+const MB = 1024 * 1024;
+
+export function size(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  const [value, unit] = bytes < MB ? [bytes / 1024, 'KB'] : bytes < 1024 * MB ? [bytes / MB, 'MB'] : [bytes / MB / 1024, 'GB'];
+  return `${Number(value.toFixed(1))} ${unit}`;
+}
+const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '');
+
+const stateText = (r: StorageRow) =>
+  r.state === 'unreadable' ? 'Unreadable' : r.state !== 'recent' ? 'Idle' : includeRecent.value ? 'Recent (included)' : 'Recent';
+
+interface Filter {
+  harness: string;
+  minMb: number;
+  idleDays: number;
+  state: string;
+  search: string;
+}
+
+function matches(r: StorageRow, f: Filter) {
+  const q = f.search.trim().toLowerCase();
+  return (
+    (!f.harness || r.harness === f.harness) &&
+    r.bytes >= f.minMb * MB &&
+    (!f.state || r.state === f.state) &&
+    // a session with no time passes
+    (!f.idleDays || !r.lastActivity || (Date.now() - r.lastActivity) / 86400000 >= f.idleDays) &&
+    (!q || [r.title, r.folder, r.key].some((text) => text.toLowerCase().includes(q)))
+  );
+}
+
+function Session({ row }: { row: StorageRow }) {
+  const on = ticked.value.has(row.key);
+  const open = tickable(row);
+  const unreadable = row.state === 'unreadable' ? 'The database of this profile could not be read, so what belongs to this session is not known.' : undefined;
+  return (
+    <Row
+      class={on ? 'tk' : open ? undefined : 'mu'}
+      title={unreadable}
+      onClick={() => toggle(row)}
+      cells={[
+        <input type="checkbox" class="cx" checked={on} disabled={!open} aria-label={`Tick ${row.title}`}
+          onClick={(e) => e.stopPropagation()} onChange={() => toggle(row)} />,
+        <span title={row.title}>{row.title}</span>,
+        harnessName[row.harness] ?? row.harness,
+        row.profiles.join(', ') || 'CLI only',
+        <span class="tm">{size(row.bytes)}</span>,
+        <span class="tm">{row.when}</span>,
+        row.folder || 'no folder',
+        stateText(row),
+      ]}
+    />
+  );
+}
+
+function ProfileTable({ rows }: { rows: StorageProfileRow[] }) {
+  return (
+    <ListView id="storage-profiles" label="Storage by profile" cols="minmax(0,1fr) 110px 80px 90px 90px 90px"
+      head={['Profile', 'Harness', <span class="num">Sessions</span>, <span class="num">Size</span>, <span class="num">Shared</span>, <span class="num">App data</span>]}>
+      {rows.map((p) => (
+        <Row
+          key={`${p.harness}/${p.name}`}
+          cells={[
+            p.name,
+            harnessName[p.harness] ?? p.harness,
+            <span class="tm num">{p.sessions}</span>,
+            <span class="tm num">{size(p.bytes)}</span>,
+            <span class="tm num">{p.shared ? size(p.shared) : '—'}</span>,
+            <span class="tm num">{p.appData ? size(p.appData) : '—'}</span>,
+          ]}
+        />
+      ))}
+    </ListView>
+  );
+}
+
+function Select({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
+  return (
+    <select class="cmb" aria-label={label} value={value} onChange={(e) => onPick(e.currentTarget.value)}>
+      {options.map(([id, name]) => <option value={id}>{`${label}: ${name}`}</option>)}
+    </select>
+  );
+}
+
+const harnesses: [string, string][] = [['', 'All'], ...Object.entries(harnessName)];
+
+function Live({ filter }: { filter: Filter }) {
+  const view = scan.value;
+  const all = view?.sessions ?? [];
+  const rows = all.filter((r) => matches(r, filter));
+  const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
+    : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
+  return (
+    <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 120px 70px 80px minmax(0,176px) 76px"
+      head={['', 'Title', 'Harness', 'Profiles', <span class="num">Size ▼</span>, 'Last active', 'Folder', 'State']}>
+      {rows.map((row) => <Session key={row.key} row={row} />)}
+      {empty && <div class="emp">{empty}</div>}
+    </ListView>
+  );
+}
+
+function Archived({ filter }: { filter: Filter }) {
+  const view = archived.value;
+  const live = new Set(scan.value?.sessions.map((r) => r.key));
+  const q = filter.search.trim().toLowerCase();
+  const all = view?.rows ?? [];
+  const rows = all.filter((r) => (!filter.harness || r.harness === filter.harness) && (!q || r.title.toLowerCase().includes(q)));
+  const empty = readingArchived.value && !view ? 'Reading the archives…' : !all.length ? 'Nothing has been archived.' : !rows.length ? 'Nothing matches the filter.' : '';
+  return (
+    <ListView id="storage-archived" label="Archived sessions" cols="minmax(0,1fr) 84px 70px 70px 130px 170px 70px"
+      head={['Title', 'Harness', <span class="num">Size</span>, <span class="num">Saved</span>, 'Archived', 'Where', 'Status']}>
+      {rows.map((r) => (
+        <Row
+          key={`${r.source}/${r.key}/${r.archivedAt}`}
+          title={r.key}
+          cells={[
+            r.title,
+            harnessName[r.harness] ?? r.harness,
+            <span class="tm num">{size(r.bytes)}</span>,
+            <span class="tm num">{size(r.saved)}</span>,
+            <span class="tm">{day(r.archivedAt)}</span>,
+            r.source === 'local' ? 'Local folder' : r.source === 'drive' ? 'Drive (this machine)' : `Drive (${r.source})`,
+            live.has(r.key) ? 'Live' : 'Archived',
+          ]}
+        />
+      ))}
+      {empty && <div class="emp">{empty}</div>}
+    </ListView>
+  );
+}
+
+export function StoragePage() {
+  const [filter, setFilter] = useState<Filter>({ harness: '', minMb: 0, idleDays: 0, state: '', search: '' });
+  const set = (part: Partial<Filter>) => setFilter((f) => ({ ...f, ...part }));
+  useEffect(() => void loadTarget(), []);
+
+  const view = scan.value;
+  const old = showArchived.value;
+  const chosen = (view?.sessions ?? []).filter((r) => ticked.value.has(r.key));
+  const shown = (view?.sessions ?? []).filter((r) => matches(r, filter)).length;
+  const meta = !view ? 'Not scanned yet'
+    : `Last scan ${clock(new Date(view.scannedAt))} (${view.files.toLocaleString('en-US')} files, ${view.seconds.toFixed(1)} s)${view.cancelled ? ' - stopped early' : ''} · ${view.sessions.length} sessions, ${size(view.bytes)} (shared counted once)`;
+  const warnings = [...(view?.warnings ?? []), ...(old ? archived.value?.notes ?? [] : [])];
+  const at = progress.value;
+
+  return (
+    <>
+      <div class="ph">
+        <div class="tl">
+          <h1>Storage</h1>
+          <div class="meta">{meta}</div>
+        </div>
+        <span class="meta">
+          Archive to <span class="tm stto">{target.value === undefined ? '…' : target.value ?? 'not chosen yet'}</span>
+        </span>
+        <button type="button" class="btn" aria-disabled="true" title={later}>
+          <Icon name="folder" />
+          Change…
+        </button>
+        <button type="button" class="btn" disabled={scanning.value} onClick={() => void startScan()}>
+          <Icon name="refresh" />
+          Scan
+        </button>
+        <button type="button" class="btn" disabled={!scanning.value} onClick={cancelScan}>
+          <Icon name="stop" />
+          Stop
+        </button>
+      </div>
+      {view && <ProfileTable rows={view.profiles} />}
+      <div class="tool stfilters">
+        <Select label="Harness" value={filter.harness} options={harnesses} onPick={(harness) => set({ harness })} />
+        {!old && (
+          <>
+            <Select label="Size ≥" value={String(filter.minMb)} options={[['0', 'Any'], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']]} onPick={(v) => set({ minMb: Number(v) })} />
+            <Select label="Idle ≥" value={String(filter.idleDays)} options={[['0', 'Any'], ['7', '1 week'], ['30', '1 month']]} onPick={(v) => set({ idleDays: Number(v) })} />
+            <Select label="State" value={filter.state} options={[['', 'Any'], ['idle', 'Idle'], ['recent', 'Recent'], ['unreadable', 'Unreadable']]} onPick={(state) => set({ state })} />
+          </>
+        )}
+        <label class="srch stsearch">
+          <Icon name="search" />
+          <input type="search" placeholder="Search sessions" aria-label="Search sessions" value={filter.search} onInput={(e) => set({ search: e.currentTarget.value })} />
+        </label>
+      </div>
+      {problem.value && (
+        <div class="msg err stx" role="alert">
+          <Icon name="warn" />
+          <span class="tx">{problem.value}</span>
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <div class="msg inf stx" role="status" title={warnings.join('\n')}>
+          <Icon name="info" />
+          <span class="tx">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
+        </div>
+      )}
+      {old ? <Archived filter={filter} /> : <Live filter={filter} />}
+      <div class="bar stbar">
+        {!old && (
+          <>
+            <span class="cnt">Selected: {chosen.length} sessions, {size(chosen.reduce((sum, r) => sum + r.bytes, 0))}</span>
+            <button type="button" class="btn pri" disabled title={later}>
+              <Icon name="archive" />
+              Archive…
+            </button>
+            <button type="button" class="btn" disabled title={later}>
+              <Icon name="scissors" />
+              Trim…
+            </button>
+            <button type="button" class="btn" disabled title={later}>
+              <Icon name="lines" />
+              Summarize…
+            </button>
+            <button type="button" class="btn" aria-pressed={includeRecent.value} onClick={toggleInclude}>
+              <Icon name="plusc" />
+              Include anyway
+            </button>
+            <button type="button" class="btn dng stend" disabled title={later}>
+              <Icon name="trash" />
+              Delete…
+            </button>
+          </>
+        )}
+        <div class={`seg${old ? ' stend' : ''}`} role="group" aria-label="Sessions shown">
+          <button type="button" aria-pressed={!old} onClick={() => show(false)}>
+            Live
+          </button>
+          <button type="button" aria-pressed={old} onClick={() => show(true)}>
+            Archived
+          </button>
+        </div>
+      </div>
+      <div class="ss" role="status">
+        <span class="sst">
+          {scanning.value ? `Scanning…${at ? ` ${at.done} of ${at.total}` : ''}`
+            : old ? (archived.value ? `${archived.value.rows.length} archived sessions` : '')
+            : view ? `${shown} sessions shown · ${view.sessions.length} in total` : ''}
+        </span>
+      </div>
+    </>
+  );
+}

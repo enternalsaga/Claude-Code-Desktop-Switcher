@@ -3,6 +3,7 @@ import { SetupDialog } from '../dialogs/sync/SetupDialog';
 import { SyncDialog } from '../dialogs/sync/SyncDialog';
 import { ChatsPage } from '../pages/chats/ChatsPage';
 import { DrivePage } from '../pages/drive/DrivePage';
+import { StoragePage } from '../pages/storage/StoragePage';
 import type { Page } from './store';
 
 const placeholders: Record<Exclude<Page, 'chats'>, string> = { drive: 'Drive', storage: 'Storage', settings: 'Settings' };
@@ -10,6 +11,7 @@ const placeholders: Record<Exclude<Page, 'chats'>, string> = { drive: 'Drive', s
 export function CurrentPage({ id }: { id: Page }) {
   if (id === 'chats') return <><ChatsPage /><SyncDialog /><SetupDialog /></>;
   if (id === 'drive') return <><DrivePage /><SyncDialog /><SetupDialog /></>;
+  if (id === 'storage') return <StoragePage />;
   return (
     <>
       <div class="ph">

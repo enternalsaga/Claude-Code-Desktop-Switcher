@@ -20,5 +20,6 @@ public static class Registry
         SettingsEndpoints.Register(calls);
         ProfileWriteEndpoints.Register(calls);
         ProfileEndpoints.Register(calls);
+        StorageEndpoints.Register(calls);
     }
 }

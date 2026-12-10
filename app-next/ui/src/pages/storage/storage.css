@@ -1,0 +1,10 @@
+#storage-profiles{flex:none;max-height:30%}
+#storage-profiles+.stfilters{padding-top:8px}
+#storage .lr{cursor:pointer}
+.num{display:block;text-align:right}
+.stto{color:var(--ink)}
+.stsearch{margin-left:auto}
+.stend{margin-left:auto}
+.bar .btn[aria-pressed="true"]{background:var(--sel);font-weight:600}
+.stbar .cnt{flex:0 1 auto;min-width:0;line-height:1.2}
+.stbar .btn{padding:0 8px}

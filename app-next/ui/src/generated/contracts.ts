@@ -333,6 +333,57 @@ export interface SettingsView {
   folderRoots: PathRoot[];
 }
 
+export interface StorageArchivedRow {
+  key: string;
+  title: string;
+  harness: string;
+  bytes: number;
+  saved: number;
+  archivedAt: string;
+  source: string;
+}
+
+export interface StorageArchivedView {
+  rows: StorageArchivedRow[];
+  notes: string[];
+}
+
+export interface StorageProfileRow {
+  name: string;
+  harness: string;
+  sessions: number;
+  bytes: number;
+  shared: number | null;
+  appData: number | null;
+}
+
+export interface StorageRow {
+  key: string;
+  title: string;
+  harness: string;
+  profiles: string[];
+  bytes: number;
+  lastActivity: number | null;
+  when: string;
+  folder: string;
+  state: string;
+}
+
+export interface StorageTargetView {
+  text: string | null;
+}
+
+export interface StorageView {
+  profiles: StorageProfileRow[];
+  sessions: StorageRow[];
+  bytes: number;
+  files: number;
+  seconds: number;
+  scannedAt: string;
+  cancelled: boolean;
+  warnings: string[];
+}
+
 export interface SyncPlanRow {
   chatKey: string;
   title: string;
@@ -490,6 +541,9 @@ export interface Methods {
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
   'settings.set': { params: SettingsSetRequest; result: SettingsView };
+  'storage.archived': { params: undefined; result: JobStarted; job: StorageArchivedView };
+  'storage.scan': { params: undefined; result: JobStarted; job: StorageView };
+  'storage.target': { params: undefined; result: StorageTargetView };
   'sync.pull.apply': { params: SyncPullApplyRequest; result: JobStarted; job: SyncResult };
   'sync.pull.plan': { params: SyncPullPlanRequest; result: JobStarted; job: SyncPullView };
   'sync.push.apply': { params: SyncPushApplyRequest; result: JobStarted; job: SyncResult };
