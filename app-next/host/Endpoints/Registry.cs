@@ -1,0 +1,16 @@
+using System.Diagnostics;
+
+namespace Switcher;
+
+/// <summary>What the endpoints need from the window. Nothing here is touched while registering, so tests need no window.</summary>
+public sealed record HostContext(Stopwatch Started, Func<nint> WindowHandle);
+
+/// <summary>Every handler is registered here, one line per endpoint file.</summary>
+public static class Registry
+{
+    public static void Register(Dispatcher calls, HostContext host)
+    {
+        calls.Handle<JobCancelRequest, JobCancelResult>(r => Task.FromResult(new JobCancelResult(calls.Jobs.Cancel(r.JobId))));
+        AppEndpoints.Register(calls, host);
+    }
+}

@@ -142,19 +142,19 @@ if (what === 'ui') {
 if (what === 'csharp') {
   const pong = (v) => async () => (await evaluate(bridge('ping'), 500))?.reply === v;
   for (let i = 0; i < 4; i++)
-    await timed('method body (hot reload)', 'host/Api.cs', 'Pong() => "pong";', `Pong() => "pong${i}";`, pong(`pong${i}`), pong('pong'));
+    await timed('method body (hot reload)', 'host/Endpoints/AppEndpoints.cs', 'Pong() => "pong";', `Pong() => "pong${i}";`, pong(`pong${i}`), pong('pong'));
 }
 
 if (what === 'rude') {
   const info = async () => (await evaluate(bridge('app.info'), 500))?.pid;
   const reply = async () => (await evaluate(bridge('ping'), 500))?.reply;
   const cases = [
-    ['add a method', 'host/Api.cs', '    // edited by the hot reload measurement\n', '    private static string Extra() => "x";\n    // edited by the hot reload measurement\n'],
-    ['add a field', 'host/Api.cs', '    // edited by the hot reload measurement\n', '    private int counter;\n    private int Next() => ++counter;\n    // edited by the hot reload measurement\n'],
-    ['add a record property', 'host/RestartManager.cs', 'record FileHolder(int Pid, string Name);', 'record FileHolder(int Pid, string Name) { public int Extra { get; init; } }'],
-    ['change a record signature', 'host/ProfileStore.cs', 'string SessionRoot, string[] UsageDirs);', 'string SessionRoot, string[] UsageDirs, int Extra = 0);'],
-    ['add an interface to a type', 'host/Api.cs', 'Form window)\n{', 'Form window) : IDisposable\n{\n    public void Dispose() { }'],
-    ['change a P/Invoke declaration', 'host/RestartManager.cs', 'private static extern int RmEndSession(uint session);', 'private static extern long RmEndSession(uint session);'],
+    ['add a method', 'host/Endpoints/AppEndpoints.cs', '    // edited by the hot reload measurement\n', '    private static string Extra() => "x";\n    // edited by the hot reload measurement\n'],
+    ['add a field', 'host/Endpoints/AppEndpoints.cs', '    // edited by the hot reload measurement\n', '    private static int counter;\n    private static int Next() => ++counter;\n    // edited by the hot reload measurement\n'],
+    ['add a record property', 'core/Claude/RestartManager.cs', 'record FileHolder(int Pid, string Name);', 'record FileHolder(int Pid, string Name) { public int Extra { get; init; } }'],
+    ['change a record signature', 'core/Claude/ProfileStore.cs', 'string SessionRoot, string[] UsageDirs);', 'string SessionRoot, string[] UsageDirs, int Extra = 0);'],
+    ['add an interface to a type', 'host/Endpoints/AppEndpoints.cs', 'public sealed record PingResult(string Reply);', 'public sealed record PingResult(string Reply) : IComparable<PingResult> { public int CompareTo(PingResult? o) => 0; }'],
+    ['change a P/Invoke declaration', 'core/Claude/RestartManager.cs', 'private static extern int RmEndSession(uint session);', 'private static extern long RmEndSession(uint session);'],
     ['change the startup path', 'host/MainForm.cs', 'Text = "Claude Switcher (spike)";', 'Text = "Claude Switcher (spike) 2";'],
   ];
   for (const [label, file, from, to] of cases) {

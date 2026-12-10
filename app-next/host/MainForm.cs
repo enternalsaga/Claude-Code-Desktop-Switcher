@@ -75,7 +75,7 @@ public sealed class MainForm : Form
             }
 
             var bridge = new Bridge(core, new Uri(url), this);
-            new Api(bridge, started, this).Register();
+            Registry.Register(bridge.Calls, new HostContext(started, () => Handle));
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
             core.NavigationCompleted += (_, _) =>
             {
