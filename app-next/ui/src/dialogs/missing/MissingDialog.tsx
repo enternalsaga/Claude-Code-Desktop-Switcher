@@ -10,13 +10,14 @@ import type { ShellProfile } from '../../shell/store';
 import { Refusal } from '../profile/ProfileDialogs';
 import { missingFor } from './store';
 import './missing.css';
+import { isTicked } from './picks';
 
 const reasons: Record<string, string> = {
   'no-record': 'No chat record',
   archived: 'Archived',
   'listed-in-other-profile': 'Listed in another profile',
   'no-thread-row': 'Not in Codex’s list',
-  'not-in-session-index': 'Not in the session index',
+  'not-in-session-index': 'Codex lists it; only the old index has no line',
   'compressed-rollout': 'Compressed rollout',
   'provider-mismatch': 'Other model provider',
 };
@@ -129,10 +130,10 @@ function Open({ profile }: { profile: ShellProfile }) {
   const [preview, setPreview] = useState(false);
   const close = () => (missingFor.value = null);
   const { busy, result, refused, run } = useRepair(profileId, name, chatsId(profile), w);
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const fixable = chats?.filter((c) => c.fixable).length ?? 0;
-  const picked = chats?.filter((c) => c.fixable && !off.has(c.path)).map((c) => c.path) ?? [];
-  const toggle = (path: string) => setOff(new Set(off.has(path) ? [...off].filter((p) => p !== path) : [...off, path]));
+  const picked = chats?.filter((c) => isTicked(c, flipped)).map((c) => c.path) ?? [];
+  const toggle = (path: string) => setFlipped(new Set(flipped.has(path) ? [...flipped].filter((p) => p !== path) : [...flipped, path]));
   const row = (path: string) => result?.rows.find((r) => r.path === path);
   const repaired = result?.rows.filter((r) => r.status === 'done').length ?? 0;
   const failed = result?.rows.find((r) => r.status === 'failed');
@@ -200,11 +201,11 @@ function Open({ profile }: { profile: ShellProfile }) {
             class={c.fixable ? undefined : 'mu'}
             title={c.path}
             cells={[
-              <input type="checkbox" class="cx" checked={c.fixable && !off.has(c.path)} disabled={!c.fixable || busy || !!result} onChange={() => toggle(c.path)} aria-label={`Repair ${title(c)}`} />,
+              <input type="checkbox" class="cx" checked={isTicked(c, flipped)} disabled={!c.fixable || busy || !!result} onChange={() => toggle(c.path)} aria-label={`Repair ${title(c)}`} />,
               title(c),
               <span class="tm">{when(c.lastActivity)}</span>,
               reason(c),
-              ...(preview ? [<WillDo fixable={c.fixable && !off.has(c.path)} fix={w.fix} status={row(c.path)?.status} />] : []),
+              ...(preview ? [<WillDo fixable={isTicked(c, flipped)} fix={w.fix} status={row(c.path)?.status} />] : []),
             ]}
           />
         ))}
