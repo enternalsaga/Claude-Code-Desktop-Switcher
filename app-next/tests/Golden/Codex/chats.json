@@ -1,0 +1,51 @@
+{
+    "sql":  [
+                "create table threads (id text primary key, rollout_path text not null, created_at integer not null default 0, updated_at integer not null default 0, source text not null default \u0027\u0027, model_provider text not null default \u0027openai\u0027, cwd text not null default \u0027\u0027, title text not null default \u0027\u0027, archived integer not null default 0, cli_version text not null default \u0027\u0027, thread_source text, preview text not null default \u0027\u0027, name text, updated_at_ms integer, first_user_message text not null default \u0027\u0027)",
+                "create table thread_spawn_edges (parent_thread_id text not null, child_thread_id text not null primary key, status text not null)",
+                "insert into threads(id,rollout_path,source,model_provider,cwd,title,thread_source,updated_at,updated_at_ms,name,cli_version) values(\u0027aaaaaaaa-0000-0000-0000-000000000001\u0027,\u0027\\\\?\\{root}\\sessions\\rollout-a.jsonl\u0027,\u0027vscode\u0027,\u0027openai\u0027,\u0027\\\\?\\C:\\work\\demo\u0027,\u0027First message\u0027,\u0027user\u0027,1700000000,1700000000123,\u0027Named chat\u0027,\u00270.167.1\u0027)",
+                "insert into threads(id,rollout_path,source,model_provider,cwd,title,thread_source,updated_at) values(\u0027aaaaaaaa-0000-0000-0000-000000000002\u0027,\u0027{root}\\sessions\\rollout-b.jsonl\u0027,\u0027exec\u0027,\u0027codex_local_access\u0027,\u0027C:\\work\\other\u0027,\u0027Exec chat\u0027,\u0027user\u0027,1700000100)",
+                "insert into threads(id,rollout_path,source,thread_source,updated_at,updated_at_ms) values(\u0027aaaaaaaa-0000-0000-0000-000000000003\u0027,\u0027C:\\none.jsonl\u0027,\u0027{\"subagent\":{}}\u0027,\u0027subagent\u0027,1700000200,1700000200000)",
+                "insert into threads(id,rollout_path,source,thread_source,updated_at,updated_at_ms,archived) values(\u0027aaaaaaaa-0000-0000-0000-000000000004\u0027,\u0027C:\\gone.jsonl\u0027,\u0027vscode\u0027,\u0027user\u0027,1700000300,1700000300000,1)",
+                "insert into threads(id,rollout_path,source,thread_source,updated_at,updated_at_ms) values(\u0027aaaaaaaa-0000-0000-0000-000000000005\u0027,\u0027C:\\child.jsonl\u0027,\u0027vscode\u0027,\u0027agent_created_thread\u0027,1700000400,1700000400000)",
+                "insert into thread_spawn_edges values(\u0027aaaaaaaa-0000-0000-0000-000000000001\u0027,\u0027aaaaaaaa-0000-0000-0000-000000000005\u0027,\u0027open\u0027)"
+            ],
+    "files":  [
+                  "sessions\\rollout-a.jsonl",
+                  "sessions\\rollout-b.jsonl.zst"
+              ],
+    "list":  [
+                 {
+                     "chatId":  "aaaaaaaa-0000-0000-0000-000000000005",
+                     "title":  "aaaaaaaa-0000-0000-0000-000000000005",
+                     "cwd":  "",
+                     "activity":  1700000400000,
+                     "parent":  "aaaaaaaa-0000-0000-0000-000000000001",
+                     "source":  "vscode",
+                     "modelProvider":  "openai",
+                     "rolloutPath":  "C:\\child.jsonl",
+                     "hasRollout":  false
+                 },
+                 {
+                     "chatId":  "aaaaaaaa-0000-0000-0000-000000000002",
+                     "title":  "Exec chat",
+                     "cwd":  "C:\\work\\other",
+                     "activity":  1700000100000,
+                     "parent":  null,
+                     "source":  "exec",
+                     "modelProvider":  "codex_local_access",
+                     "rolloutPath":  "{root}\\sessions\\rollout-b.jsonl.zst",
+                     "hasRollout":  true
+                 },
+                 {
+                     "chatId":  "aaaaaaaa-0000-0000-0000-000000000001",
+                     "title":  "Named chat",
+                     "cwd":  "C:\\work\\demo",
+                     "activity":  1700000000123,
+                     "parent":  null,
+                     "source":  "vscode",
+                     "modelProvider":  "openai",
+                     "rolloutPath":  "{root}\\sessions\\rollout-a.jsonl",
+                     "hasRollout":  true
+                 }
+             ]
+}

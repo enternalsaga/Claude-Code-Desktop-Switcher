@@ -1,0 +1,38 @@
+[
+    {
+        "text":  "",
+        "provider":  "openai",
+        "openai":  true,
+        "local":  false
+    },
+    {
+        "text":  "model_provider = \"codex_local_access\"",
+        "provider":  "codex_local_access",
+        "openai":  true,
+        "local":  true
+    },
+    {
+        "text":  "  model_provider=\"x\"\n[model_providers.y]",
+        "provider":  "x",
+        "openai":  true,
+        "local":  false
+    },
+    {
+        "text":  "[profiles.a]\nmodel_provider = \"inner\"",
+        "provider":  "openai",
+        "openai":  true,
+        "local":  false
+    },
+    {
+        "text":  "[model_providers.codex_local_access]\nname = \"c\"",
+        "provider":  "openai",
+        "openai":  true,
+        "local":  true
+    },
+    {
+        "text":  "[ model_providers . \"codex_local_access\" ]",
+        "provider":  "openai",
+        "openai":  true,
+        "local":  true
+    }
+]

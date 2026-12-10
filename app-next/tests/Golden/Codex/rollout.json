@@ -1,0 +1,21 @@
+{
+    "lines":  [
+                  "{\"type\":\"session_meta\",\"payload\":{\"id\":\"x\"}}",
+                  "{\"type\":\"response_item\",\"timestamp\":\"t1\",\"payload\":{\"type\":\"message\",\"role\":\"developer\",\"content\":[{\"text\":\"rules\"}]}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"text\":\"  \u003cenvironment_context\u003ex\"}]}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"text\":\"# AGENTS.md instructions for x\"}]}}",
+                  "{\"type\":\"response_item\",\"timestamp\":\"t4\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"Fix the login bug. Now.\"},{\"type\":\"input_text\",\"text\":\"second part\"}]}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"reasoning\",\"summary\":[]}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"shell\",\"call_id\":\"c1\",\"arguments\":\"{\\\"command\\\":[\\\"git\\\",\\\"status\\\"]}\"}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call_output\",\"call_id\":\"c1\",\"output\":\"On branch main\"}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"custom_tool_call\",\"name\":\"exec\",\"call_id\":\"c2\",\"input\":\"text(await x)\"}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"custom_tool_call_output\",\"call_id\":\"c2\",\"output\":[{\"text\":\"Script completed\"},{\"text\":\"a.txt\"}]}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"raw\",\"call_id\":\"c3\",\"arguments\":\"not json\"}}",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"other\",\"call_id\":\"c4\",\"arguments\":\"{\\\"n\\\":1}\"}}",
+                  "broken {",
+                  "",
+                  "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Fixed it.\"}]}}"
+              ],
+    "markdown":  "# Handoff: T\n\n- Source harness: codex\n- Working directory: C:\\p\n\n## Recent turns (last 1)\n\n### user\nFix the login bug. Now.\nsecond part\n\n- tool `shell`: git status\n~~~\nOn branch main\n~~~\n- tool `exec`: text(await x)\n~~~\nScript completed\na.txt\n~~~\n- tool `raw`: not json\n- tool `other`: {\"n\":1}\n### assistant\nFixed it.\n\n",
+    "link":  "codex://threads/new?prompt=do%20%22this%22%20%26%20that%20%231\u0026path=C%3A%5Ca%20b"
+}

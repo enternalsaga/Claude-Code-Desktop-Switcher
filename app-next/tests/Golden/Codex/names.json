@@ -1,0 +1,62 @@
+[
+    {
+        "name":  "",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "   ",
+        "problem":  "Name cannot be empty."
+    },
+    {
+        "name":  "a\\b",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  "a:b",
+        "problem":  "Name cannot contain \\ / : * ? \" \u003c \u003e |"
+    },
+    {
+        "name":  ".hidden",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "trail.",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "trail ",
+        "problem":  "Name cannot start with a dot or end with a dot or space."
+    },
+    {
+        "name":  "CON",
+        "problem":  "\u0027CON\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "com1.txt",
+        "problem":  "\u0027com1.txt\u0027 is a reserved name on Windows."
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "problem":  "Name is too long (40 characters max)."
+    },
+    {
+        "name":  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "problem":  null
+    },
+    {
+        "name":  "spike1",
+        "problem":  "Names starting with \u0027spike\u0027 are reserved for test profiles."
+    },
+    {
+        "name":  "Default",
+        "problem":  "A profile named \u0027Default\u0027 already exists."
+    },
+    {
+        "name":  "work",
+        "problem":  "A profile named \u0027work\u0027 already exists."
+    },
+    {
+        "name":  "New one",
+        "problem":  null
+    }
+]
