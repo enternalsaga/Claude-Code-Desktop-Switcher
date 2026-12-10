@@ -7,7 +7,7 @@ namespace Switcher.Tests.Contracts;
 
 public class CutoverTests
 {
-    private const string Exe = @"C:\Apps\Session Manager\Switcher.Host.exe";
+    private const string App = @"C:\Code\app-next\SessionManager.ps1";
     private const string Script = @"-NoProfile -ExecutionPolicy Bypass -File ""C:\Tools\Claude Switcher\ClaudeSwitcher.ps1""";
     private const string ConHost = @"C:\Windows\System32\conhost.exe";
     private const string PowerShell = @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
@@ -21,13 +21,18 @@ public class CutoverTests
         Assert.Null(HostOptions.Parse(["-Launch"]).Launch);
     }
 
-    [Fact]
-    public void A_shortcut_of_the_app_runs_it_directly()
-    {
-        var launcher = new LauncherCommand("s.ps1", @"C:\Windows", Headless: true, Exe);
+    private static string Run(string args) => $@"-NoProfile -ExecutionPolicy Bypass -File ""{App}"" {args}".TrimEnd();
 
-        Assert.Equal((Exe, "-Launch \"Work\"", 1), launcher.Link("-Launch \"Work\""));
-        Assert.Equal($"\"{Exe}\" -Launch \"Account 2\"", launcher.Relaunch("Account 2"));
+    [Fact]
+    public void A_shortcut_of_the_app_runs_its_script()
+    {
+        var headless = new LauncherCommand(App, @"C:\Windows", Headless: true);
+        Assert.Equal((ConHost, $@"--headless ""{PowerShell}"" {Run("-Launch \"Work\"")}", 1), headless.Link("-Launch \"Work\""));
+        Assert.Equal($@"""{ConHost}"" --headless ""{PowerShell}"" {Run("-Launch \"Account 2\"")}", headless.Relaunch("Account 2"));
+
+        var plain = new LauncherCommand(App, @"C:\Windows", Headless: false);
+        Assert.Equal((PowerShell, "-WindowStyle Hidden " + Run("-Launch \"Work\""), 1), plain.Link("-Launch \"Work\""));
+        Assert.Equal((PowerShell, Run(""), 7), plain.Link("", window: true));
     }
 
     [Fact]
@@ -70,26 +75,28 @@ public class CutoverTests
         var other = Link("Notes", PowerShell, @"-File ""C:\Tools\notes.ps1"" -Launch ""Work""");
         var explorer = Link("Claude - Default", @"C:\Windows\explorer.exe", @"shell:AppsFolder\Claude!App");
         var folders = new[] { temp.Path, Path.Combine(temp.Path, "missing") };
-        var launcher = new LauncherCommand("s.ps1", @"C:\Windows", true, Exe);
+        var moved = Link("Claude - Moved", ConHost, $@"--headless ""{PowerShell}"" {Run("-Tray")}");
+        var launcher = new LauncherCommand(App, @"C:\Windows", true);
         var before = File.ReadAllBytes(claude);
 
         var plan = ShortcutRetarget.Run(folders, launcher, apply: false);
 
         Assert.Equal(before, File.ReadAllBytes(claude));
-        Assert.Equal([(add, "would-retarget"), (claude, "would-retarget"), (switcher, "would-retarget"), (tray, "would-retarget")],
+        Assert.Equal([(add, "would-retarget"), (moved, "left"), (claude, "would-retarget"), (switcher, "would-retarget"), (tray, "would-retarget")],
             plan.Select(p => (p.Path, p.Status)).OrderBy(p => Path.GetFileName(p.Path), StringComparer.Ordinal));
 
         var done = ShortcutRetarget.Run(folders, launcher, apply: true);
 
         Assert.Equal(4, done.Count(p => p.Status == "retargeted"));
         var work = ShellLinks.Read(claude);
-        Assert.Equal((Exe, "-Launch \"Account 2\"", @"C:\icons\a.ico,0"), (work.Target, work.Arguments, work.IconLocation));
+        Assert.Equal((ConHost, launcher.Link("-Launch \"Account 2\"").Arguments, @"C:\icons\a.ico,0"), (work.Target, work.Arguments, work.IconLocation));
         Assert.Equal("ClaudeProfileSwitcher.ProfileWork", ShellLinks.GetIdentity(claude));
-        Assert.Equal((Exe, "", 1), (ShellLinks.Read(switcher).Target, ShellLinks.Read(switcher).Arguments, ShellLinks.Read(switcher).ShowCommand));
-        Assert.Equal("-Tray", ShellLinks.Read(tray).Arguments);
+        Assert.Equal((ConHost, launcher.Link("").Arguments, 1), (ShellLinks.Read(switcher).Target, ShellLinks.Read(switcher).Arguments, ShellLinks.Read(switcher).ShowCommand));
+        Assert.Equal(launcher.Link("-Tray").Arguments, ShellLinks.Read(tray).Arguments);
         Assert.Equal(PowerShell, ShellLinks.Read(other).Target, ignoreCase: true);
-        Assert.Equal((Exe, "-AddAccount"), (ShellLinks.Read(add).Target, ShellLinks.Read(add).Arguments));
+        Assert.Equal((ConHost, launcher.Link("-AddAccount").Arguments), (ShellLinks.Read(add).Target, ShellLinks.Read(add).Arguments));
         Assert.EndsWith("explorer.exe", ShellLinks.Read(explorer).Target, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(ShortcutRetarget.Run(folders, launcher, apply: true));
+        // a second run finds them all moved
+        Assert.All(ShortcutRetarget.Run(folders, launcher, apply: true), p => Assert.Equal("left", p.Status));
     }
 }

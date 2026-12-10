@@ -22,7 +22,7 @@ public sealed record CutoverServices(IReadOnlyList<string> Folders, string Start
     }
 }
 
-/// <summary>Moves the old switcher's shortcuts and claude:// handler to this app: first the list, then the change.</summary>
+/// <summary>Moves the old switcher's shortcuts and claude:// handler to SessionManager.ps1: first the list, then the change.</summary>
 public static class CutoverEndpoints
 {
     public static void Register(Dispatcher calls, Func<CutoverServices>? services = null)
@@ -36,9 +36,9 @@ public static class CutoverEndpoints
     {
         if (apply && s.App.Refusal is { } refusal) throw new BridgeException(BridgeError.Invalid, refusal);
         // the list shows even where nothing may be written
-        var exe = s.App.Exe ?? "Switcher.Host.exe";
-        var launcher = new LauncherCommand(Path.Combine(s.Home, "ClaudeSwitcher.ps1"), s.SystemRoot, true, exe);
-        var links = new RouterRegistration(s.Registry, RouterKeys.Windows, s.Home, RouterRegistration.AppCommand(exe), s.LinkHandler);
+        var launcher = new LauncherCommand(s.App.Script ?? "SessionManager.ps1", s.SystemRoot, true);
+        var links = new RouterRegistration(s.Registry, RouterKeys.Windows, s.Home,
+            RouterRegistration.PowerShellCommand(launcher.Script, launcher.SystemRoot, launcher.Headless), s.LinkHandler);
         return new(s.App.Refusal, Cutover.Run(s.Folders, s.StartupFolder, launcher, s.Registry, links, apply));
     }
 }

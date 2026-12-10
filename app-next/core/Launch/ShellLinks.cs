@@ -28,11 +28,11 @@ public static class ShellLinks
     }
 
     /// <summary>Points an existing shortcut elsewhere; everything else in it stays.</summary>
-    public static void Retarget(string path, string target, string arguments) => With(path, 2 /* STGM_READWRITE */, link =>
+    public static void Retarget(string path, string target, string arguments, int showCommand = 1) => With(path, 2 /* STGM_READWRITE */, link =>
     {
         link.SetPath(target);
         link.SetArguments(arguments);
-        link.SetShowCmd(1);
+        link.SetShowCmd(showCommand);
         ((IPersistFile)link).Save(path, true);
         return true;
     });

@@ -4,14 +4,14 @@ namespace Switcher.Core;
 public sealed record CutoverRow(string Kind, string Path, string Status, string? Reason = null);
 
 /// <summary>
-/// Points what runs ClaudeSwitcher.ps1 at the installed app: its shortcuts, the "start with Windows" one among them, and the
+/// Points what runs ClaudeSwitcher.ps1 at SessionManager.ps1: its shortcuts, the "start with Windows" one among them, and the
 /// claude:// handler of the sign-in routing. Without <c>apply</c> nothing is written.
 /// </summary>
 public static class Cutover
 {
     private const string Script = "ClaudeSwitcher.ps1";
 
-    /// <param name="links">The registration with the app's command (<see cref="RouterRegistration.AppCommand"/>).</param>
+    /// <param name="links">The registration with the app's command (of the app's script).</param>
     public static List<CutoverRow> Run(IReadOnlyList<string> folders, string startupFolder, LauncherCommand launcher,
         IUserRegistry registry, RouterRegistration links, bool apply)
     {

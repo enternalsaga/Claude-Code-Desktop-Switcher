@@ -1,0 +1,106 @@
+# Runs Session Manager from this folder: shortcuts, "start with Windows" and the claude:// handler all run this script. It
+# passes its arguments to the host (-Launch, -Tray, -AddAccount, -HandleLink) and builds first only when a source is newer than
+# the last build. No param block and no log of the arguments: a claude:// link comes from a browser and can carry a code.
+$ErrorActionPreference = 'Stop'
+
+# Pure: is a build made at $Built (null: none) newer than everything that goes into it?
+function Test-UpToDate {
+    param([Nullable[datetime]]$Built, [datetime[]]$Sources)
+    if ($null -eq $Built) { return $false }
+    foreach ($time in $Sources) { if ($time -gt $Built) { return $false } }
+    return $true
+}
+
+# The write times of every file and folder (a deleted file shows on its folder), without the build output.
+function Get-SourceTimes {
+    param([string[]]$Folders)
+    $left = New-Object System.Collections.Generic.Stack[System.IO.DirectoryInfo]
+    foreach ($folder in $Folders) { $left.Push((New-Object System.IO.DirectoryInfo $folder)) }
+    while ($left.Count) {
+        $folder = $left.Pop()
+        $folder.LastWriteTimeUtc
+        foreach ($file in $folder.GetFiles()) { $file.LastWriteTimeUtc }
+        foreach ($child in $folder.GetDirectories()) { if ($child.Name -ne 'bin' -and $child.Name -ne 'obj') { $left.Push($child) } }
+    }
+}
+
+# One argument of a command line, so that the host gets exactly the arguments this script got.
+function Format-Argument {
+    param([string]$Value)
+    '"' + (($Value -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
+# dot-sourced (the tests): the functions only
+if ($MyInvocation.InvocationName -eq '.') { return }
+
+try {
+    $exe = Join-Path $PSScriptRoot 'host\bin\Release\net10.0-windows10.0.19041.0\Switcher.Host.exe'
+    # written after a good build, with the time it started: the exe itself keeps its time when only a library changed
+    $stamp = Join-Path $PSScriptRoot 'host\bin\Release\built.stamp'
+    $page = Join-Path $PSScriptRoot 'ui\dist\index.html'
+
+    function Get-WriteTime([string]$File) { if ([IO.File]::Exists($File)) { [IO.File]::GetLastWriteTimeUtc($File) } else { $null } }
+
+    function Test-Built {
+        $sources = Get-SourceTimes (@('host', 'core', 'ui\src') | ForEach-Object { Join-Path $PSScriptRoot $_ })
+        [IO.File]::Exists($exe) -and [IO.File]::Exists($page) -and (Test-UpToDate (Get-WriteTime $stamp) $sources)
+    }
+
+    # a running Session Manager holds its files: the new sources are built at the next start after it quits
+    function Test-Running { @(Get-Process -Name 'Switcher.Host' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count -gt 0 }
+
+    function Invoke-Tool([string]$Name, [scriptblock]$Command) {
+        # a native tool's stderr is not a PowerShell error
+        $ErrorActionPreference = 'Continue'
+        $output = & $Command 2>&1
+        if ($LASTEXITCODE) { throw "$Name failed:`r`n$(($output | Select-Object -Last 15) -join "`r`n")" }
+    }
+
+    if (-not (Test-Built)) {
+        $lock = New-Object System.Threading.Mutex($false, 'Local\SessionManagerBuild')
+        try { $null = $lock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+        try {
+            # another start may have built it while this one waited
+            if (-not (Test-Built) -and -not (Test-Running)) {
+                $started = [DateTime]::UtcNow
+                # the build's cache settings must not reach the apps the host starts
+                $before = [Environment]::GetEnvironmentVariables('Process')
+                . (Join-Path $PSScriptRoot 'env.ps1')
+                try {
+                    $built = Get-WriteTime $page
+                    if (-not (Test-UpToDate $built (Get-SourceTimes (Join-Path $PSScriptRoot 'ui\src')))) {
+                        Push-Location (Join-Path $PSScriptRoot 'ui')
+                        try {
+                            $installed = Get-WriteTime (Join-Path $PWD 'node_modules\.package-lock.json')
+                            if (-not (Test-UpToDate $installed (Get-WriteTime (Join-Path $PWD 'package-lock.json')))) { Invoke-Tool 'npm install' { npm install } }
+                            Invoke-Tool 'npm run build' { npm run build }
+                        } finally { Pop-Location }
+                    }
+                    Invoke-Tool 'dotnet build' { dotnet build (Join-Path $PSScriptRoot 'host\Switcher.Host.csproj') -c Release --disable-build-servers }
+                } finally {
+                    foreach ($name in @([Environment]::GetEnvironmentVariables('Process').Keys)) {
+                        if (-not $before.Contains($name)) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process') }
+                    }
+                    foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, $before[$name], 'Process') }
+                }
+                [IO.File]::WriteAllText($stamp, '')
+                [IO.File]::SetLastWriteTimeUtc($stamp, $started)
+            }
+        } finally { $lock.ReleaseMutex() }
+    }
+
+    $start = New-Object System.Diagnostics.ProcessStartInfo $exe
+    $start.Arguments = (@($args) | ForEach-Object { Format-Argument $_ }) -join ' '
+    $start.UseShellExecute = $false
+    $null = [System.Diagnostics.Process]::Start($start)
+} catch {
+    $message = $_.Exception.Message
+    $log = Join-Path $env:LOCALAPPDATA 'ClaudeProfiles\switcher-error.log'
+    try {
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path $log)
+        Add-Content -LiteralPath $log -Value "[$(Get-Date -Format s)] SessionManager.ps1: $message" -Encoding UTF8
+    } catch { }
+    Add-Type -AssemblyName System.Windows.Forms
+    $null = [System.Windows.Forms.MessageBox]::Show("$message`r`n`r`nDetails written to:`r`n$log", 'Session Manager', 'OK', 'Error')
+    exit 1
+}

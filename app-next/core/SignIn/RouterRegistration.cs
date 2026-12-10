@@ -38,10 +38,7 @@ public sealed class RouterRegistration
 
     public string BackupPath { get; }
 
-    /// <summary>The command of this app, installed.</summary>
-    public static string AppCommand(string exe) => $"\"{exe}\" -HandleLink \"%1\"";
-
-    /// <summary>The command of the PowerShell app: a headless console host, so nothing flashes on screen.</summary>
+    /// <summary>The command of a switcher script (ClaudeSwitcher.ps1, SessionManager.ps1): a headless console host, so nothing flashes on screen.</summary>
     public static string PowerShellCommand(string launcherScript, string systemRoot, bool headless)
     {
         var shell = Path.Combine(systemRoot, @"System32\WindowsPowerShell\v1.0\powershell.exe");

@@ -1,17 +1,18 @@
 namespace Switcher;
 
 /// <summary>
-/// Which program shortcuts, "start with Windows" and the claude:// handler may run. Where the app is installed is not decided
-/// yet: until then it is the running one, except a build in a git worktree, which does not stay.
+/// What shortcuts, "start with Windows" and the claude:// handler run: the app is not installed, it runs from its source folder
+/// through SessionManager.ps1. A git worktree does not stay, so nothing is pointed at one.
 /// </summary>
-/// <param name="Exe">Null when nothing may be written.</param>
+/// <param name="Script">Null when nothing may be written.</param>
 /// <param name="Refusal">Why, for the user.</param>
-public sealed record AppInstallPath(string? Exe, string? Refusal)
+public sealed record AppInstallPath(string? Script, string? Refusal)
 {
-    public static AppInstallPath Resolve() => Resolve(Environment.ProcessPath);
+    public static AppInstallPath Resolve() => Resolve(AppPaths.AppRoot());
 
-    public static AppInstallPath Resolve(string? processPath) =>
-        processPath is null || processPath.Contains(@"\.worktrees\", StringComparison.OrdinalIgnoreCase)
+    /// <param name="appRoot">The app-next folder.</param>
+    public static AppInstallPath Resolve(string appRoot) =>
+        $"{appRoot}\\".Contains(@"\.worktrees\", StringComparison.OrdinalIgnoreCase)
             ? new(null, "Not from a git worktree build: shortcuts and sign-in links would point at a folder that goes away.")
-            : new(processPath, null);
+            : new(Path.Combine(appRoot, "SessionManager.ps1"), null);
 }

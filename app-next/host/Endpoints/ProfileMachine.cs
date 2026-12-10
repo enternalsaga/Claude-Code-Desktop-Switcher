@@ -23,22 +23,29 @@ public sealed record ProfileMachine(
         return new(settings, home, Install, Paths, command, icons);
     }
 
-    /// <summary>Shortcuts and taskbar buttons run this app (<see cref="AppInstallPath"/>).</summary>
+    /// <summary>
+    /// Shortcuts and taskbar buttons run this app through its script (<see cref="AppInstallPath"/>). Where it may not be named,
+    /// the command stays the old switcher's and writing a shortcut is refused.
+    /// </summary>
     public static LauncherCommand HostCommand(string home)
     {
         var app = AppInstallPath.Resolve();
-        return LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")))
-            with { Exe = app.Exe ?? Environment.ProcessPath, Refusal = app.Refusal };
+        var old = OldCommand(home);
+        return app.Script is { } script ? old with { Script = script } : old with { Refusal = app.Refusal };
     }
 
+    private static LauncherCommand OldCommand(string home) =>
+        LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")));
+
     /// <summary>
-    /// What the claude:// handler runs while this app registers it: the app, unless the handler is still the script's, which only
-    /// the cutover changes; the script where the app may not be named.
+    /// What the claude:// handler runs while this app registers it: the app's script, unless the handler is still the old
+    /// switcher's, which only the cutover changes.
     /// </summary>
-    public static string RouterCommand(IUserRegistry registry, LauncherCommand command, string? exe) =>
-        exe is not null && !(registry.GetValue(RouterKeys.Windows.ProgIdCommandKey, "") ?? "").Contains("ClaudeSwitcher.ps1", StringComparison.OrdinalIgnoreCase)
-            ? RouterRegistration.AppCommand(exe)
-            : RouterRegistration.PowerShellCommand(command.Script, command.SystemRoot, command.Headless);
+    public static string RouterCommand(IUserRegistry registry, LauncherCommand command, string oldScript)
+    {
+        var theirs = (registry.GetValue(RouterKeys.Windows.ProgIdCommandKey, "") ?? "").Contains("ClaudeSwitcher.ps1", StringComparison.OrdinalIgnoreCase);
+        return RouterRegistration.PowerShellCommand(theirs ? oldScript : command.Script, command.SystemRoot, command.Headless);
+    }
 
     /// <summary>
     /// Update-SignInRouting as a profile launches: while routing is on, one that is not signed in yet is the one whose sign-in
@@ -59,7 +66,7 @@ public sealed record ProfileMachine(
         var shell = new WindowsClaudeShell();
         var registry = new UserRegistry();
         var registration = new RouterRegistration(registry, RouterKeys.Windows, Home,
-            RouterCommand(registry, Command, AppInstallPath.Resolve().Exe), ShellQueries.LinkHandlerProgId);
+            RouterCommand(registry, Command, OldCommand(Home).Script), ShellQueries.LinkHandlerProgId);
         var host = new LauncherRouteHost(launcher, shell, new IdentityStamper(new WindowsTaskbarWindows(), Icons, Command));
         return new SignInRouter(Settings, Paths(), registration, new PendingSignIn(Home), new RouterLog(Home), host);
     }

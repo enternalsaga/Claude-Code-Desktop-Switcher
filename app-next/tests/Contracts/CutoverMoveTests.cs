@@ -4,7 +4,7 @@ using Switcher.Tests.Core;
 
 namespace Switcher.Tests.Contracts;
 
-/// <summary>S16b: the installed app, the claude:// handler and the Settings cutover, on temp folders and a registry double.</summary>
+/// <summary>S16b and S16c: the app run from its source, the claude:// handler and the Settings cutover, on temp folders and a registry double.</summary>
 public sealed class CutoverMoveTests : IDisposable
 {
     private readonly TempFolder temp = new();
@@ -24,24 +24,23 @@ public sealed class CutoverMoveTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"H:\repo\.worktrees\work\app-next\host\bin\Debug\net10\Switcher.Host.exe", true)]
-    [InlineData(@"H:\repo\.Worktrees\x\Switcher.Host.exe", true)]
-    [InlineData(@"H:\repo\app-next\host\bin\Release\Switcher.Host.exe", false)]
-    public void A_worktree_build_is_no_place_for_a_shortcut(string exe, bool refused)
+    [InlineData(@"H:\repo\.worktrees\work\app-next", true)]
+    [InlineData(@"H:\repo\.Worktrees\x", true)]
+    [InlineData(@"H:\repo\app-next", false)]
+    public void A_worktree_is_no_place_for_a_shortcut(string appRoot, bool refused)
     {
-        var app = AppInstallPath.Resolve(exe);
+        var app = AppInstallPath.Resolve(appRoot);
         Assert.Equal(refused, app.Refusal is not null);
-        Assert.Equal(refused ? null : exe, app.Exe);
+        Assert.Equal(refused ? null : appRoot + @"\SessionManager.ps1", app.Script);
     }
 
     [Fact]
     public void A_refused_command_writes_no_shortcut_but_still_names_the_script_for_a_window()
     {
-        var command = new LauncherCommand(@"C:\s\ClaudeSwitcher.ps1", @"C:\Windows", true, @"H:\a\bin\Debug\x.exe", "Install first.");
+        var command = new LauncherCommand(@"C:\s\ClaudeSwitcher.ps1", @"C:\Windows", true, "Install first.");
         Assert.Equal("Install first.", Assert.Throws<IOException>(() => command.Link("-Tray")).Message);
         var relaunch = command.Relaunch("default");
         Assert.Contains("ClaudeSwitcher.ps1", relaunch);
-        Assert.DoesNotContain("x.exe", relaunch);
         Assert.Throws<IOException>(() => ShortcutRetarget.Run([temp.Path], command, apply: true));
         Assert.Empty(ShortcutRetarget.Run([temp.Path], command, apply: false));
     }
@@ -49,12 +48,13 @@ public sealed class CutoverMoveTests : IDisposable
     [Fact]
     public void The_router_command_leaves_the_move_to_the_cutover()
     {
-        var command = new LauncherCommand(@"C:\s\ClaudeSwitcher.ps1", @"C:\Windows", true);
-        const string exe = @"H:\app\Switcher.Host.exe";
-        Assert.Contains("ClaudeSwitcher.ps1", ProfileMachine.RouterCommand(registry, command, null));
-        Assert.Equal($"\"{exe}\" -HandleLink \"%1\"", ProfileMachine.RouterCommand(registry, command, exe));
-        registry.SetValue(Keys.ProgIdCommandKey, "", RouterRegistration.PowerShellCommand(command.Script, command.SystemRoot, true));
-        Assert.Contains("ClaudeSwitcher.ps1", ProfileMachine.RouterCommand(registry, command, exe));
+        const string old = @"C:\s\ClaudeSwitcher.ps1";
+        var command = new LauncherCommand(@"H:\app-next\SessionManager.ps1", @"C:\Windows", true);
+        var ours = RouterRegistration.PowerShellCommand(command.Script, command.SystemRoot, true);
+        Assert.Equal(ours, ProfileMachine.RouterCommand(registry, command, old));
+        Assert.EndsWith(@"-File ""H:\app-next\SessionManager.ps1"" -HandleLink ""%1""", ours);
+        registry.SetValue(Keys.ProgIdCommandKey, "", RouterRegistration.PowerShellCommand(old, command.SystemRoot, false));
+        Assert.Contains("ClaudeSwitcher.ps1", ProfileMachine.RouterCommand(registry, command, old));
     }
 
     [Fact]
@@ -71,15 +71,15 @@ public sealed class CutoverMoveTests : IDisposable
         new RouterRegistration(registry, Keys, home, script, () => null).Register();
 
         var calls = new Dispatcher(new WriteGate(() => false), _ => { });
-        var app = AppInstallPath.Resolve(@"H:\.worktrees\x.exe");
+        var app = AppInstallPath.Resolve(@"H:\.worktrees\app-next");
         CutoverEndpoints.Register(calls, () => new([desktop, startup], startup, home, @"C:\Windows", registry, () => null, app));
         var blocked = (await Ask(calls, "cutover.plan"))!;
         Assert.NotNull(blocked.Blocked);
         Assert.Equal(["startup", "links"], blocked.Rows.Select(r => r.Kind));
         Assert.Null(await Ask(calls, "cutover.apply"));
 
-        const string exe = @"H:\app\Switcher.Host.exe";
-        app = AppInstallPath.Resolve(exe);
+        app = AppInstallPath.Resolve(@"H:\repo\app-next");
+        var ours = new LauncherCommand(app.Script!, @"C:\Windows", true);
         var plan = (await Ask(calls, "cutover.plan"))!;
         Assert.Null(plan.Blocked);
         Assert.All(plan.Rows, r => Assert.Equal("move", r.Status));
@@ -87,11 +87,10 @@ public sealed class CutoverMoveTests : IDisposable
 
         var done = (await Ask(calls, "cutover.apply"))!;
         Assert.All(done.Rows, r => Assert.Equal("moved", r.Status));
-        Assert.Equal((exe, "-Tray"), (ShellLinks.Read(link).Target, ShellLinks.Read(link).Arguments));
-        Assert.Equal(RouterRegistration.AppCommand(exe), registry.GetValue(Keys.SchemeCommandKey, ""));
-        Assert.Equal(RouterRegistration.AppCommand(exe), registry.GetValue(Keys.ProgIdCommandKey, ""));
-        var left = Assert.Single((await Ask(calls, "cutover.plan"))!.Rows);
-        Assert.Equal(("links", "left"), (left.Kind, left.Status));
+        Assert.Equal(ours.Link("-Tray").Arguments, ShellLinks.Read(link).Arguments);
+        Assert.Equal(RouterRegistration.PowerShellCommand(ours.Script, ours.SystemRoot, true), registry.GetValue(Keys.SchemeCommandKey, ""));
+        Assert.Equal(RouterRegistration.PowerShellCommand(ours.Script, ours.SystemRoot, true), registry.GetValue(Keys.ProgIdCommandKey, ""));
+        Assert.All((await Ask(calls, "cutover.plan"))!.Rows, r => Assert.Equal("left", r.Status));
     }
 
     [Theory]
