@@ -1,13 +1,50 @@
 // Measures the running dev window over the Chrome DevTools Protocol. Start it first:  .\dev.ps1 -CdpPort 9333 -NoDevTools
 //   node tools/measure.mjs <port> <dev.log> [load|ui|csharp|rude]
 // 'ui', 'csharp' and 'rude' edit source files and put them back.
+// Warm starts of the built app, no dev server (run check.ps1 first). Each run starts the host, reads its timings and stops it:
+//   node tools/measure.mjs start [runs]
+import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const [port = '9333', logFile, what = 'load'] = process.argv.slice(2);
 const root = new URL('..', import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let socket, nextId = 1;
 const pending = new Map();
+
+async function startOnce() {
+  const exe = fileURLToPath(new URL('host/bin/Debug/net10.0-windows/Switcher.Host.exe', root));
+  const child = spawn(exe, ['--no-devtools'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 60000);
+    const done = () => { clearTimeout(timer); resolve(); };
+    const read = (chunk) => { out += chunk; if (/after process start|start failed/.test(out)) done(); };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.on('exit', done);
+  });
+  child.kill(); // only the process started above
+  const ms = (re) => Number(out.match(re)?.[1]);
+  const times = { windowMs: ms(/window shown after (\d+) ms/), webviewMs: ms(/webview ready after (\d+) ms/), pageMs: ms(/page shown after (\d+) ms/),rowsMs: ms(/(\d+) ms after process start/) };
+  if (Number.isNaN(times.rowsMs)) throw new Error(`no timings from the host:\n${out}`);
+  return times;
+}
+
+if (port === 'start') {
+  const runs = [];
+  for (let i = 0; i < Number(logFile ?? 5); i++) {
+    runs.push(await startOnce());
+    console.log(JSON.stringify(runs.at(-1)));
+    await sleep(2000);
+  }
+  for (const key of Object.keys(runs[0])) {
+    const sorted = runs.map((r) => r[key]).sort((a, b) => a - b);
+    console.log(key, { min: sorted[0], median: sorted[Math.floor(sorted.length / 2)], max: sorted.at(-1) });
+  }
+  process.exit(0);
+}
 
 async function connect() {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();

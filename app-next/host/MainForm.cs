@@ -9,6 +9,7 @@ public sealed class MainForm : Form
 {
     private const string DistHost = "app.switcher.local";
     private readonly WebView2 web = new() { Dock = DockStyle.Fill };
+    private readonly SplashCard splash = new() { Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
     private readonly HostOptions options;
     private readonly Stopwatch started;
 
@@ -16,11 +17,35 @@ public sealed class MainForm : Form
     {
         this.options = options;
         this.started = started;
+        SuspendLayout();
         Text = "Claude Switcher (spike)";
+        // sizes here are for 96 DPI: WinForms scales them to the DPI of the monitor, and again when the window moves
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(1000, 720);
+        MinimumSize = new Size(720, 480);
         StartPosition = FormStartPosition.CenterScreen;
+        // the card lies over the web view; it is not docked, because two docked controls would share the space
+        splash.Bounds = new Rectangle(Point.Empty, ClientSize);
+        Controls.Add(splash);
         Controls.Add(web);
-        Load += async (_, _) => await StartAsync();
+        ResumeLayout(false);
+        Load += (_, _) => FitToScreen();
+        Shown += async (_, _) =>
+        {
+            splash.Refresh(); // paint the card before WebView2 starts to work on this thread
+            Console.WriteLine($"host: window shown after {started.ElapsedMilliseconds} ms, {DeviceDpi} DPI, client {ClientSize.Width}x{ClientSize.Height}");
+            await StartAsync();
+        };
+    }
+
+    /// <summary>At 150 % and more the default size can be larger than the monitor: keep the whole window on it.</summary>
+    private void FitToScreen()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+        Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+        Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -52,6 +77,12 @@ public sealed class MainForm : Form
             var bridge = new Bridge(core, new Uri(url), this);
             new Api(bridge, started, this).Register();
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
+            core.NavigationCompleted += (_, _) =>
+            {
+                if (!splash.Visible) return; // also after a failed load, so that the browser's error page can be read
+                splash.Visible = false;
+                Console.WriteLine($"host: page shown after {started.ElapsedMilliseconds} ms");
+            };
             core.Navigate(url);
             if (options.DevTools) core.OpenDevToolsWindow();
             Console.WriteLine($"host: webview ready after {started.ElapsedMilliseconds} ms, loading {url}");
