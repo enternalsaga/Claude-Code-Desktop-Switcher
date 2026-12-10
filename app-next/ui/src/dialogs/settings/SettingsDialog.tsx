@@ -1,8 +1,10 @@
-// The Settings dialog, read only for now: what the app and the old switcher have set. The write half comes with UI-8.
+// The Settings dialog: what the app and the old switcher have set. Each change is written at once.
 import { useEffect, useState } from 'preact/hooks';
-import { BridgeFailure, call, type SettingsView } from '../../bridge';
+import { call, type SettingsView } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
-import { statusText } from '../../shell/statusText';
+import { Refusal } from '../profile/ProfileDialogs';
+import { PickHint, RoutingQuestion } from '../profile/routing';
+import { failureText } from '../profile/store';
 import { settingsOpen } from './store';
 import './settings.css';
 
@@ -10,19 +12,33 @@ const later = 'Available in a later version';
 
 const drive = (s: SettingsView) => (s.driveKind === 'custom' ? s.drive : s.driveKind === 'google' ? `Google Drive folder “${s.drive}”` : 'Not set up');
 
-const Switch = ({ label, on }: { label: string; on: boolean }) => (
+const Switch = ({ label, on, change }: { label: string; on: boolean; change: (on: boolean) => void }) => (
   <label class="opt">
-    <input type="checkbox" checked={on} disabled />
+    <input
+      type="checkbox"
+      checked={on}
+      onChange={(e) => {
+        const to = e.currentTarget.checked;
+        e.currentTarget.checked = on; // the tick follows what was written, not the click
+        change(to);
+      }}
+    />
     <span>{label}</span>
   </label>
 );
 
-function Body({ s }: { s: SettingsView }) {
+interface Changes {
+  tray: (on: boolean) => void;
+  startup: (on: boolean) => void;
+  signIns: (on: boolean) => void;
+}
+
+function Body({ s, change }: { s: SettingsView; change: Changes }) {
   return (
     <>
-      <Switch label="Keep running in the tray" on={s.on.keepInTray} />
-      <Switch label="Start with Windows" on={s.on.startWithWindows} />
-      <Switch label="Send sign-ins to the right account" on={s.on.signInRouting} />
+      <Switch label="Keep running in the tray" on={s.on.keepInTray} change={change.tray} />
+      <Switch label="Start with Windows" on={s.on.startWithWindows} change={change.startup} />
+      <Switch label="Send sign-ins to the right account" on={s.on.signInRouting} change={change.signIns} />
       <dl class="set">
         <dt>MCP bridge</dt>
         <dd class="mut">{later}</dd>
@@ -47,22 +63,49 @@ function Body({ s }: { s: SettingsView }) {
 
 function Open() {
   const [view, setView] = useState<SettingsView | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let open = true;
-    call('settings.read').then(
-      (r) => open && setView(r),
-      (e) => open && setError(e instanceof BridgeFailure ? statusText(e.code, { message: e.message }).text : String(e)),
-    );
-    return () => {
-      open = false;
-    };
-  }, []);
+  const [failed, setFailed] = useState<{ text: string; retry: () => void } | null>(null);
+  const [note, setNote] = useState('');
+  const [routing, setRouting] = useState<'ask' | 'pick' | null>(null);
+
+  const attempt = async (write: () => Promise<void>) => {
+    setFailed(null);
+    setNote('');
+    try {
+      await write();
+    } catch (e) {
+      setFailed({ text: failureText(e), retry: () => void attempt(write) });
+    }
+  };
+  const read = async () => setView(await call('settings.read'));
+  useEffect(() => void attempt(read), []);
+
+  const set = (change: { keepInTray?: boolean; startWithWindows?: boolean }) =>
+    void attempt(async () => setView(await call('settings.set', { keepInTray: null, startWithWindows: null, ...change })));
+  const route = (on: boolean) =>
+    void attempt(async () => {
+      const r = await call('routing.set', { on });
+      await read();
+      if (r.pickNeeded) setRouting('pick');
+      else if (on) setNote('Sign-in routing is on. Browser sign-ins now go to the account that asked for them.');
+      else setNote(['Sign-in routing is off. Browser sign-ins go to your original account again.', ...r.done].join(' · '));
+    });
+
   const close = () => (settingsOpen.value = false);
+  if (routing === 'ask')
+    return (
+      <RoutingQuestion
+        onAnswer={(yes) => {
+          setRouting(null);
+          if (yes) route(true);
+        }}
+        onClose={() => setRouting(null)}
+      />
+    );
+  if (routing === 'pick') return <PickHint onClose={() => setRouting(null)} />;
   return (
     <Dialog
       title="Settings"
-      summary={`Changing settings: ${later.toLowerCase()}`}
+      summary="Changes are saved at once"
       onClose={close}
       actions={
         <button type="button" class="btn pri" onClick={close}>
@@ -70,7 +113,13 @@ function Open() {
         </button>
       }
     >
-      {view ? <Body s={view} /> : <p class="mut">{error || 'Reading settings…'}</p>}
+      {failed && <Refusal text={failed.text} retry={failed.retry} />}
+      {note && <p role="status">{note}</p>}
+      {view ? (
+        <Body s={view} change={{ tray: (on) => set({ keepInTray: on }), startup: (on) => set({ startWithWindows: on }), signIns: (on) => (on ? setRouting('ask') : route(false)) }} />
+      ) : (
+        !failed && <p class="mut">Reading settings…</p>
+      )}
     </Dialog>
   );
 }

@@ -13,6 +13,9 @@ public static class ChatOpsEndpoints
 
     public static void Register(Dispatcher calls) => Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)));
 
+    /// <summary>The record repair of this computer, with the same profiles and running check as the pipeline.</summary>
+    public static ChatRepair Repair() => Machine.Here().Repair();
+
     private static ReopenLauncher Reopen(ProfileRunServices s) => new(s.Launcher, s.List, s.Started);
 
     /// <summary>The pipeline is asked for on each call, so that a changed install or setting is seen.</summary>
@@ -46,14 +49,26 @@ public static class ChatOpsEndpoints
 
         public ChatPipeline Pipeline(IProfileLauncher launcher)
         {
+            var (profiles, claudeHome, writer, state) = Parts();
+            return new ChatPipeline(profiles, claudeHome, writer, state, launcher,
+                ArchiveFolder(Settings.Get("Storage.ArchiveTarget")), message => Console.WriteLine($"chats: {message}"));
+        }
+
+        public ChatRepair Repair()
+        {
+            var (profiles, claudeHome, writer, state) = Parts();
+            return new ChatRepair(profiles, claudeHome, writer, state, message => Console.WriteLine($"chats: {message}"));
+        }
+
+        private (Func<IReadOnlyList<ChatProfile>> Profiles, string ClaudeHome, SafeWriter Writer, IProfileState State) Parts()
+        {
             var paths = new ProfilePaths(Folders.LocalAppData, Install.DefaultProfilePath, Install.IsMsix);
             var list = new ProfilesList(paths, Settings, () => new Dictionary<string, int>());
             var processes = new WmiProcessSource();
             var state = new ProfileState(new ProfileGuard(new RunningMap(processes)),
                 RunningMap.DesktopExePattern(Install.Exe, Install.IsMsix), paths.DefaultProfilePath, new GracefulQuit(processes));
             var claudeHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-            return new ChatPipeline(() => ChatProfile.From(list, paths), claudeHome, new SafeWriter(Home), state, launcher,
-                ArchiveFolder(Settings.Get("Storage.ArchiveTarget")), message => Console.WriteLine($"chats: {message}"));
+            return (() => ChatProfile.From(list, paths), claudeHome, new SafeWriter(Home), state);
         }
     }
 }

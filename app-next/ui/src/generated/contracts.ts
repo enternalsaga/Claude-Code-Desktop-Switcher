@@ -144,6 +144,11 @@ export interface MissingList {
   chats: MissingChat[];
 }
 
+export interface MissingRepairRequest {
+  profileId: string;
+  paths: string[];
+}
+
 export interface PathRoot {
   name: string;
   path: string;
@@ -151,6 +156,22 @@ export interface PathRoot {
 
 export interface PingResult {
   reply: string;
+}
+
+export interface ProfileAddRequest {
+  sendSignIns?: boolean | null;
+}
+
+export interface ProfileAddResult {
+  status: string;
+  id: string | null;
+  name: string | null;
+  reason: string | null;
+  pickNeeded: boolean;
+}
+
+export interface ProfileDeleteRequest {
+  profileId: string;
 }
 
 export interface ProfileLaunchRequest {
@@ -176,6 +197,11 @@ export interface ProfileQuota {
   note: string;
 }
 
+export interface ProfileRenameRequest {
+  profileId: string;
+  name: string;
+}
+
 export interface ProfileRestartRequest {
   profileId: string;
 }
@@ -183,6 +209,10 @@ export interface ProfileRestartRequest {
 export interface ProfileRunResult {
   status: string;
   reason: string | null;
+}
+
+export interface ProfileShortcutsRequest {
+  profileId: string;
 }
 
 export interface ProfileStopResult {
@@ -208,6 +238,11 @@ export interface ProfileSummary {
   isDefault: boolean;
 }
 
+export interface ProfileWriteResult {
+  status: string;
+  reason: string | null;
+}
+
 export interface ProfilesUpdates {
   from: string | null;
   to: string | null;
@@ -221,6 +256,39 @@ export interface QuotaAllResult {
 export interface QuotaWindow {
   usedPercent: number;
   resetsAt: string | null;
+}
+
+export interface RepairResult {
+  rows: RepairRow[];
+  refused: string;
+}
+
+export interface RepairRow {
+  id: string;
+  path: string;
+  action: string;
+  status: string;
+  reason: string;
+  newChatId: string | null;
+}
+
+export interface RoutingOpened {
+  opened: boolean;
+}
+
+export interface RoutingResult {
+  on: boolean;
+  pickNeeded: boolean;
+  done: string[];
+}
+
+export interface RoutingSetRequest {
+  on: boolean;
+}
+
+export interface SettingsSetRequest {
+  keepInTray?: boolean | null;
+  startWithWindows?: boolean | null;
 }
 
 export interface SettingsSwitches {
@@ -254,17 +322,25 @@ export interface Methods {
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'missing.find': { params: MissingFindRequest; result: JobStarted; job: MissingList };
+  'missing.repair': { params: MissingRepairRequest; result: JobStarted; job: RepairResult };
   'ping': { params: undefined; result: PingResult };
+  'profile.add': { params: ProfileAddRequest; result: ProfileAddResult };
+  'profile.delete': { params: ProfileDeleteRequest; result: ProfileWriteResult };
   'profile.launch': { params: ProfileLaunchRequest; result: ProfileRunResult };
   'profile.openFolder': { params: ProfileOpenFolderRequest; result: ProfileRunResult };
   'profile.quit': { params: ProfileQuitRequest; result: ProfileRunResult };
+  'profile.rename': { params: ProfileRenameRequest; result: ProfileWriteResult };
   'profile.restart': { params: ProfileRestartRequest; result: ProfileRunResult };
+  'profile.shortcuts': { params: ProfileShortcutsRequest; result: ProfileWriteResult };
   'profile.stopStuck': { params: ProfileStopStuckRequest; result: ProfileStopResult };
   'profile.stuck': { params: ProfileStuckRequest; result: JobStarted; job: ProfileStuckResult };
   'profiles.list': { params: undefined; result: ProfileSummary[] };
   'profiles.updates': { params: undefined; result: ProfilesUpdates };
   'quota.all': { params: undefined; result: QuotaAllResult };
+  'routing.openDefaultApps': { params: undefined; result: RoutingOpened };
+  'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
+  'settings.set': { params: SettingsSetRequest; result: SettingsView };
   'ui.rendered': { params: UiRenderedRequest; result: UiRendered };
 }
 

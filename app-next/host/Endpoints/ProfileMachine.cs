@@ -1,0 +1,47 @@
+using Switcher.Core;
+
+namespace Switcher;
+
+/// <summary>Where this user's switcher lives, and the parts both the profile writes and the sign-in routing are made of.</summary>
+public sealed record ProfileMachine(
+    SettingsStore Settings, string Home, Func<InstallInfo?> Install, Func<ProfilePaths> Paths, LauncherCommand Command, ProfileIcons Icons)
+{
+    public static ProfileMachine Current(SettingsStore settings)
+    {
+        var folders = InstallFolders.Current();
+        var home = Path.Combine(folders.LocalAppData, "ClaudeProfiles", ".switcher");
+        var detection = new InstallDetection(new WindowsClaudeSystem(), folders);
+        InstallInfo? Install() => detection.Resolve(settings, allowCache: true);
+        ProfilePaths Paths()
+        {
+            var install = Install();
+            return new(folders.LocalAppData, install?.DefaultProfilePath ?? Path.Combine(folders.AppData, "Claude"), install?.IsMsix ?? false);
+        }
+        var command = LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")));
+        var icons = new ProfileIcons(Path.Combine(home, "icons"), () => Install()?.Exe ?? "",
+            id => TaskbarIdentity.BadgeColor(settings, id, ProfilesList.Local().Get(skipStatus: true).Select(p => p.Id)));
+        return new(settings, home, Install, Paths, command, icons);
+    }
+
+    /// <summary>
+    /// Update-SignInRouting as a profile launches: while routing is on, one that is not signed in yet is the one whose sign-in
+    /// to expect, and the claude:// handler is taken back once Claude has started and rewritten it.
+    /// </summary>
+    public static void BeforeLaunch(SignInRouter router, ProfilePaths paths, string id)
+    {
+        if (!router.IsOn()) return;
+        var isDefault = id.Equals(ProfilePaths.DefaultName, StringComparison.OrdinalIgnoreCase);
+        router.BeforeLaunch(new RouteProfile(id, id, isDefault, paths.ProfilePath(id), null));
+        _ = router.RetakeAsync();
+    }
+
+    /// <summary>The sign-in router of S8 on the real registry, with the command the PowerShell app registers.</summary>
+    public SignInRouter Router(ProfileLauncher launcher)
+    {
+        var shell = new WindowsClaudeShell();
+        var registration = new RouterRegistration(new UserRegistry(), RouterKeys.Windows, Home,
+            RouterRegistration.PowerShellCommand(Command.Script, Command.SystemRoot, Command.Headless), ShellQueries.LinkHandlerProgId);
+        var host = new LauncherRouteHost(launcher, shell, new IdentityStamper(new WindowsTaskbarWindows(), Icons, Command));
+        return new SignInRouter(Settings, Paths(), registration, new PendingSignIn(Home), new RouterLog(Home), host);
+    }
+}

@@ -10,7 +10,7 @@ public sealed class SignInTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private sealed class MemoryRegistry : IUserRegistry
+    internal sealed class MemoryRegistry : IUserRegistry
     {
         public Dictionary<string, Dictionary<string, string>> Keys { get; } = new(StringComparer.OrdinalIgnoreCase);
 

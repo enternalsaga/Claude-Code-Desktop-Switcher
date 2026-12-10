@@ -1,5 +1,6 @@
 // Profiles of every harness with run dot and quota, then the pages. Collapses to a 44 px rail.
 import type { ProfileQuota, QuotaWindow } from '../bridge';
+import { addAccount } from '../dialogs/profile/store';
 import { Icon, type IconName } from '../components/Icon';
 import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
 import { clock } from './time';
@@ -132,7 +133,7 @@ export function Sidebar() {
             {/* Codex and Antigravity profiles come with their services */}
             {h.id !== 'claude' && !list.length && <span class="none">{later}</span>}
             {h.id === 'claude' && (
-              <button type="button" class="add" aria-disabled="true" title={later}>
+              <button type="button" class="add" onClick={addAccount}>
                 <Icon name="plus" />
                 Add account
               </button>

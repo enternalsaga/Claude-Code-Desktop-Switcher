@@ -7,7 +7,7 @@ using Switcher.Core;
 namespace Switcher;
 
 /// <summary>
-/// The tray icon of the window: its menu, close-to-tray and Exit. Everything here only reads; Launch goes through the bridge
+/// The tray icon of the window: its menu, close-to-tray and Exit. Whatever writes or launches goes through the bridge
 /// dispatcher, so the write gate decides it exactly as it does for the page. Asking Windows for the open accounts, finding
 /// Claude and reading its icon happen off the UI thread: the menu is filled from what the last pass found.
 /// </summary>
@@ -16,6 +16,7 @@ public sealed class TrayHost : IDisposable
     private readonly Form form;
     private readonly Func<Dispatcher?> calls;
     private readonly NotifyIcon notify;
+    private readonly TrayActions actions;
     private readonly SettingsStore settings;
     private readonly ProfileIcons? icons;
     private readonly Dictionary<string, Image?> images = new(); // only the one running pass touches it
@@ -37,6 +38,9 @@ public sealed class TrayHost : IDisposable
         var detection = new InstallDetection(new WindowsClaudeSystem(), folders);
         icons = new ProfileIcons(Path.Combine(root, ".switcher", "icons"), () => detection.Resolve(settings, allowCache: true)?.Exe ?? "", Colour);
 
+        actions = new TrayActions(Send,
+            text => MessageBox.Show(text, "Session Manager", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
+            (text, warn) => notify!.ShowBalloonTip(5000, "Session Manager", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info));
         // the stock icon until Claude's own is read: that would delay the window
         notify = new NotifyIcon { Icon = SystemIcons.Application, Text = "Session Manager", ContextMenuStrip = new ContextMenuStrip(), Visible = true };
         notify.ContextMenuStrip.Opening += (_, e) =>
@@ -155,12 +159,24 @@ public sealed class TrayHost : IDisposable
             form.Close();
         }
         else if (item.Command == TrayCommand.Launch) await Launch(item.Profile!);
+        else
+        {
+            if (item.Command == TrayCommand.AddAccount) await actions.AddAccountAsync();
+            else if (item.Command == TrayCommand.StartWithWindows) await actions.StartWithWindowsAsync(!item.Checked);
+            else if (item.Command == TrayCommand.SignIns) await actions.SignInsAsync(!item.Checked);
+            // what was just changed shows the next time the menu opens
+            Interlocked.Exchange(ref readAt, 0);
+            Refresh();
+        }
     }
+
+    private async Task<string?> Send(string method, object parameters) => calls() is { } dispatcher
+        ? await dispatcher.DispatchAsync(JsonSerializer.Serialize(new { id = 0, method, @params = parameters }))
+        : null;
 
     private async Task Launch(ProfileListItem profile)
     {
-        if (calls() is not { } dispatcher) return;
-        var reply = await dispatcher.DispatchAsync(JsonSerializer.Serialize(new { id = 0, method = "profile.launch", @params = new { profileId = profile.Id } }));
+        var reply = await Send("profile.launch", new { profileId = profile.Id });
         if (Failure(reply) is { } message) notify.ShowBalloonTip(5000, profile.Name, message, ToolTipIcon.Warning);
     }
 

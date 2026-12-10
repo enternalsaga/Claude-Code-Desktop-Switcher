@@ -16,7 +16,7 @@ public sealed class TraySettingsTests : IDisposable
     }
 
     [Fact]
-    public void TheMenuFollowsTheOldTrayAndKeepsWritesDisabled()
+    public void TheMenuFollowsTheOldTray()
     {
         var profiles = new[]
         {
@@ -31,14 +31,14 @@ public sealed class TraySettingsTests : IDisposable
 
         Assert.Equal(["Default", "R&&D", "Add account...", "Chats and Drive...", "Open Session Manager", "Start with Windows",
             "Send sign-ins to the right account", "Exit"], rows.Select(r => r.Text));
-        Assert.Equal(["Add account...", "Start with Windows", "Send sign-ins to the right account"], rows.Where(r => !r.Enabled).Select(r => r.Text));
+        Assert.All(rows, r => Assert.True(r.Enabled));
         Assert.True(rows[5].Checked);
         Assert.Equal("open", rows[1].ShortcutKeyDisplayString);
         Assert.True(rows[1].Font.Bold);
         rows[1].PerformClick();
-        rows[2].PerformClick(); // disabled: nothing runs
+        rows[2].PerformClick();
         rows[^1].PerformClick();
-        Assert.Equal([TrayCommand.Launch, TrayCommand.Exit], ran);
+        Assert.Equal([TrayCommand.Launch, TrayCommand.AddAccount, TrayCommand.Exit], ran);
     }
 
     [Fact]
@@ -46,6 +46,30 @@ public sealed class TraySettingsTests : IDisposable
     {
         Assert.Null(TrayHost.Failure("""{"id":0,"ok":true,"result":{}}"""));
         Assert.Equal("no", TrayHost.Failure("""{"id":0,"ok":false,"error":{"code":"invalid","message":"no"}}"""));
+    }
+
+    [Fact]
+    public async Task AddAccountAsksTheRoutingQuestionAndARefusalIsTold()
+    {
+        var sent = new List<string>();
+        var told = new List<string>();
+        var replies = new Queue<string>(
+        [
+            """{"ok":true,"result":{"status":"ask-routing","pickNeeded":false}}""",
+            """{"ok":true,"result":{"status":"added","name":"Account 2","pickNeeded":false}}""",
+            """{"ok":false,"error":{"code":"old-switcher-running","message":"close it"}}""",
+        ]);
+        var actions = new TrayActions((method, parameters) =>
+        {
+            sent.Add($"{method} {System.Text.Json.JsonSerializer.Serialize(parameters)}");
+            return Task.FromResult<string?>(replies.Dequeue());
+        }, _ => false, (text, warn) => told.Add($"{warn} {text}"));
+
+        await actions.AddAccountAsync();
+        await actions.StartWithWindowsAsync(true);
+
+        Assert.Equal(["profile.add {}", """profile.add {"sendSignIns":false}""", """settings.set {"startWithWindows":true}"""], sent);
+        Assert.Equal(["False Sign in to 'Account 2' in the new Claude window.", "True close it"], told);
     }
 
     [Fact]

@@ -1,10 +1,12 @@
-// "Why is a chat missing?" (sc06 step 1): the transcripts the profile does not list, and what a repair would do. Reads only.
+// "Why is a chat missing?" (sc06): the transcripts the profile does not list, what a repair would do, and the repair.
 import { useEffect, useState } from 'preact/hooks';
-import { BridgeFailure, runJob, type MissingChat } from '../../bridge';
+import { BridgeFailure, runJob, type MissingChat, type RepairResult } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
+import { refreshChats } from '../../pages/chats/store';
 import { statusText } from '../../shell/statusText';
+import { Refusal } from '../profile/ProfileDialogs';
 import { missingFor } from './store';
 import './missing.css';
 
@@ -24,6 +26,8 @@ const when = (iso: string) => new Date(iso).toLocaleString('sv-SE', { dateStyle:
 const reason = (c: MissingChat) => reasons[c.reason] ?? c.reason;
 const title = (c: MissingChat) => c.title || '(no title)';
 
+const failure = (e: unknown) => (e instanceof BridgeFailure ? statusText(e.code, { message: e.message }).text : String(e));
+
 type Scan = { chats?: MissingChat[]; error?: string; done: number; total: number; text: string };
 
 function useScan(profileId: string) {
@@ -35,10 +39,7 @@ function useScan(profileId: string) {
     const job = runJob('missing.find', { profileId }, (p) => open && setScan({ done: p.done, total: p.total, text: p.text }));
     job.result.then(
       (r) => open && setScan({ chats: r.chats, done: 0, total: 0, text: '' }),
-      (e) => {
-        const text = e instanceof BridgeFailure ? statusText(e.code, { message: e.message }).text : String(e);
-        if (open) setScan({ error: text, done: 0, total: 0, text: '' });
-      },
+      (e) => open && setScan({ error: failure(e), done: 0, total: 0, text: '' }),
     );
     return () => {
       open = false;
@@ -46,6 +47,22 @@ function useScan(profileId: string) {
     };
   }, [profileId, attempt]);
   return { ...scan, retry: () => setAttempt(attempt + 1) };
+}
+
+function WillDo({ fixable, status }: { fixable: boolean; status?: string }) {
+  if (status === 'done')
+    return (
+      <span class="ds ok">
+        <Icon name="check" />
+        Repaired
+      </span>
+    );
+  return (
+    <span class="ds skip">
+      <Glyph d={fixable ? wrench : 'M4 8h8'} />
+      {fixable ? 'Create chat record' : '—'}
+    </span>
+  );
 }
 
 function Steps({ at }: { at: number }) {
@@ -64,11 +81,43 @@ function Steps({ at }: { at: number }) {
   );
 }
 
+/** One repair of the ticked transcripts; the host reads and checks them again before writing. */
+function useRepair(profileId: string, name: string) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<RepairResult>();
+  const [refused, setRefused] = useState('');
+  const run = async (paths: string[]) => {
+    setBusy(true);
+    setRefused('');
+    try {
+      const r = await runJob('missing.repair', { profileId, paths }).result;
+      if (r.refused === 'profile-running') setRefused(`Close ${name} first. It is running.`);
+      else if (r.refused) setRefused(`${name} has no chat folder yet. Open a chat there once, then retry.`);
+      else {
+        setResult(r);
+        void refreshChats(profileId);
+      }
+    } catch (e) {
+      setRefused(failure(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, result, refused, run };
+}
+
 function Open({ profileId, name }: { profileId: string; name: string }) {
   const { chats, error, done, total, text, retry } = useScan(profileId);
   const [preview, setPreview] = useState(false);
   const close = () => (missingFor.value = null);
+  const { busy, result, refused, run } = useRepair(profileId, name);
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const fixable = chats?.filter((c) => c.fixable).length ?? 0;
+  const picked = chats?.filter((c) => c.fixable && !off.has(c.path)).map((c) => c.path) ?? [];
+  const toggle = (path: string) => setOff(new Set(off.has(path) ? [...off].filter((p) => p !== path) : [...off, path]));
+  const row = (path: string) => result?.rows.find((r) => r.path === path);
+  const repaired = result?.rows.filter((r) => r.status === 'done').length ?? 0;
+  const failed = result?.rows.find((r) => r.status === 'failed');
   const copyList = () => void navigator.clipboard.writeText((chats ?? []).map((c) => [title(c), when(c.lastActivity), reason(c), c.path].join('\t')).join('\r\n'));
 
   const cols = `30px minmax(0,1fr) 128px 150px${preview ? ' 160px' : ''}`;
@@ -76,7 +125,7 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
     <Dialog
       title={`Why is a chat missing? · Claude · ${name}`}
       onClose={close}
-      summary={chats && `${chats.length} found · ${fixable} can be repaired`}
+      summary={chats && (result ? `${repaired} repaired · ${chats.length - repaired} left` : `${chats.length} found · ${fixable} can be repaired`)}
       actions={
         <>
           <button type="button" class="ib bd" aria-label="Copy list" title="Copy list" disabled={!chats?.length} onClick={copyList}>
@@ -85,18 +134,37 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
           <button type="button" class="ib bd" aria-label="Close" title="Close" onClick={close}>
             <Icon name="x" />
           </button>
-          <button type="button" class={`btn${preview ? '' : ' pri'}`} disabled={!chats?.length} onClick={() => setPreview(true)}>
-            <Glyph d={eye} />
-            Preview
-          </button>
-          <button type="button" class="btn" disabled title="Available in a later version">
-            <Glyph d={wrench} />
-            Repair
-          </button>
+          {!result && (
+            <>
+              <button type="button" class={`btn${preview ? '' : ' pri'}`} disabled={!chats?.length} onClick={() => setPreview(true)}>
+                <Glyph d={eye} />
+                Preview
+              </button>
+              <button type="button" class={`btn${preview ? ' pri' : ''}`} disabled={!preview || busy || !picked.length} onClick={() => void run(picked)}>
+                <Glyph d={wrench} />
+                Repair
+              </button>
+            </>
+          )}
         </>
       }
     >
-      <Steps at={preview ? 1 : 0} />
+      <Steps at={result ? 3 : preview ? 1 : 0} />
+      {refused && <Refusal text={refused} retry={() => void run(picked)} />}
+      {result && !failed && (
+        <div class="msg ok" role="status">
+          <Icon name="check" />
+          <span class="tx">
+            {repaired} chats repaired. They are back in the list of {name}.
+          </span>
+        </div>
+      )}
+      {failed && (
+        <div class="msg err" role="alert">
+          <Icon name="warn" />
+          <span class="tx">Nothing was repaired: {failed.reason}</span>
+        </div>
+      )}
       {error && (
         <div class="msg err" role="alert">
           <Icon name="warn" />
@@ -114,11 +182,11 @@ function Open({ profileId, name }: { profileId: string; name: string }) {
             class={c.fixable ? undefined : 'mu'}
             title={c.path}
             cells={[
-              <input type="checkbox" class="cx" checked={c.fixable} disabled aria-label={`Repair ${title(c)}`} />,
+              <input type="checkbox" class="cx" checked={c.fixable && !off.has(c.path)} disabled={!c.fixable || busy || !!result} onChange={() => toggle(c.path)} aria-label={`Repair ${title(c)}`} />,
               title(c),
               <span class="tm">{when(c.lastActivity)}</span>,
               reason(c),
-              ...(preview ? [<span class="ds skip">{c.fixable ? <Glyph d={wrench} /> : <Glyph d="M4 8h8" />}{c.fixable ? 'Create chat record' : '—'}</span>] : []),
+              ...(preview ? [<WillDo fixable={c.fixable && !off.has(c.path)} status={row(c.path)?.status} />] : []),
             ]}
           />
         ))}

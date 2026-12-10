@@ -43,8 +43,11 @@ public sealed record ProfileRunServices(
         var icons = new ProfileIcons(Path.Combine(home, "icons"), () => Install()?.Exe ?? "",
             id => TaskbarIdentity.BadgeColor(settings, id, ProfilesList.Local().Get(skipStatus: true).Select(p => p.Id)));
         var startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs");
-        var hooks = new LaunchHooks(StartMenuShortcut: (profile, install) => new ProfileShortcuts(icons, command, install, home).Ensure(profile, startMenu));
-        var launcher = new ProfileLauncher(detection, settings, folders.LocalAppData, new WindowsClaudeShell(), processes, quit,
+        var machine = ProfileMachine.Current(settings);
+        ProfileLauncher? launcher = null;
+        var hooks = new LaunchHooks(SignInRouting: id => ProfileMachine.BeforeLaunch(machine.Router(launcher!), machine.Paths(), id),
+            StartMenuShortcut: (profile, install) => new ProfileShortcuts(icons, command, install, home).Ensure(profile, startMenu));
+        launcher = new ProfileLauncher(detection, settings, folders.LocalAppData, new WindowsClaudeShell(), processes, quit,
             Path.Combine(root, "switcher-error.log"), hooks);
         var stamper = new IdentityStamper(new WindowsTaskbarWindows(), icons, command);
         var defaultPath = Install()?.DefaultProfilePath ?? Path.Combine(folders.AppData, "Claude");
