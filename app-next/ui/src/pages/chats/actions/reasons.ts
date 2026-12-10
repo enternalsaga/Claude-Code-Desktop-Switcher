@@ -12,7 +12,7 @@ const reasons: Record<string, string> = {
   'summary-unavailable': 'Summary is not available yet',
   'need-two-chats': 'A merge needs two chats',
   // until the new app has its Storage settings (P5), the folder is chosen in the old one
-  'needs-archive-target': "No archive folder is chosen: set one in the old switcher's Storage view",
+  'needs-archive-target': 'No archive folder is chosen: set one with Change… on the Storage page',
   'no-transcript': 'No transcript on this computer',
   working: 'The chat is working right now',
   'merge-incomplete': 'Another chat of this merge cannot be merged',

@@ -260,6 +260,15 @@ export interface PathRoot {
   path: string;
 }
 
+export interface PickFolderRequest {
+  title: string;
+  initial: string | null;
+}
+
+export interface PickedFolder {
+  path: string | null;
+}
+
 export interface PingResult {
   reply: string;
 }
@@ -410,6 +419,36 @@ export interface SettingsView {
   folderRoots: PathRoot[];
 }
 
+export interface StorageActionItem {
+  key: string;
+  title: string;
+}
+
+export interface StorageApplyRequest {
+  action: string;
+  keys: string[];
+  include: string[];
+}
+
+export interface StorageApplyView {
+  results: StorageResultItem[];
+  cancelled: boolean;
+}
+
+export interface StorageArchivedApplyRequest {
+  action: string;
+  source: string;
+  key: string;
+  archivedAt: string;
+}
+
+export interface StorageArchivedPlanRequest {
+  action: string;
+  source: string;
+  key: string;
+  archivedAt: string;
+}
+
 export interface StorageArchivedRow {
   key: string;
   title: string;
@@ -425,6 +464,27 @@ export interface StorageArchivedView {
   notes: string[];
 }
 
+export interface StorageBlockedItem {
+  key: string;
+  title: string;
+  reason: string;
+}
+
+export interface StoragePlanRequest {
+  action: string;
+  keys: string[];
+  include: string[];
+}
+
+export interface StoragePlanView {
+  rows: StorageActionItem[];
+  blocked: StorageBlockedItem[];
+  title: string;
+  text: string;
+  ok: string;
+  needsTarget: boolean;
+}
+
 export interface StorageProfileRow {
   name: string;
   harness: string;
@@ -432,6 +492,13 @@ export interface StorageProfileRow {
   bytes: number;
   shared: number | null;
   appData: number | null;
+}
+
+export interface StorageResultItem {
+  key: string;
+  title: string;
+  status: string;
+  reason: string;
 }
 
 export interface StorageRow {
@@ -444,6 +511,27 @@ export interface StorageRow {
   when: string;
   folder: string;
   state: string;
+}
+
+export interface StorageSummaryOpenRequest {
+  source: string;
+  key: string;
+  archivedAt: string;
+}
+
+export interface StorageSummaryOpened {
+  opened: boolean;
+}
+
+export interface StorageTargetOptions {
+  kind: string | null;
+  path: string;
+  drive: boolean;
+}
+
+export interface StorageTargetSetRequest {
+  kind: string;
+  path: string;
 }
 
 export interface StorageTargetView {
@@ -622,6 +710,7 @@ export interface Methods {
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
+  'dialog.pickFolder': { params: PickFolderRequest; result: PickedFolder };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };
   'mcp.apply': { params: McpApplyRequest; result: JobStarted; job: McpRows };
@@ -646,9 +735,16 @@ export interface Methods {
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
   'settings.set': { params: SettingsSetRequest; result: SettingsView };
+  'storage.apply': { params: StorageApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.archived': { params: undefined; result: JobStarted; job: StorageArchivedView };
+  'storage.archived.apply': { params: StorageArchivedApplyRequest; result: JobStarted; job: StorageApplyView };
+  'storage.archived.plan': { params: StorageArchivedPlanRequest; result: JobStarted; job: StoragePlanView };
+  'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.scan': { params: undefined; result: JobStarted; job: StorageView };
+  'storage.summary.open': { params: StorageSummaryOpenRequest; result: StorageSummaryOpened };
   'storage.target': { params: undefined; result: StorageTargetView };
+  'storage.target.options': { params: undefined; result: StorageTargetOptions };
+  'storage.target.set': { params: StorageTargetSetRequest; result: StorageTargetView };
   'sync.pull.apply': { params: SyncPullApplyRequest; result: JobStarted; job: SyncResult };
   'sync.pull.plan': { params: SyncPullPlanRequest; result: JobStarted; job: SyncPullView };
   'sync.push.apply': { params: SyncPushApplyRequest; result: JobStarted; job: SyncResult };

@@ -91,7 +91,7 @@ public sealed class MainForm : Form
 
             var bridge = new Bridge(core, new Uri(url), this);
             calls = bridge.Calls;
-            Registry.Register(bridge.Calls, new HostContext(started, () => Handle));
+            Registry.Register(bridge.Calls, new HostContext(started, () => Handle, DialogEndpoints.FolderPicker(this)));
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
             core.NavigationCompleted += (_, _) =>
             {

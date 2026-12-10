@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Switcher;
 
 /// <summary>What the endpoints need from the window. Nothing here is touched while registering, so tests need no window.</summary>
-public sealed record HostContext(Stopwatch Started, Func<nint> WindowHandle);
+public sealed record HostContext(Stopwatch Started, Func<nint> WindowHandle, Func<string, string?, Task<string?>>? PickFolder = null);
 
 /// <summary>Every handler is registered here, one line per endpoint file.</summary>
 public static class Registry
@@ -24,5 +24,7 @@ public static class Registry
         CodexEndpoints.Register(calls);
         AntigravityEndpoints.Register(calls);
         McpEndpoints.Register(calls);
+        StorageWriteEndpoints.Register(calls);
+        DialogEndpoints.Register(calls, host.PickFolder ?? ((_, _) => Task.FromResult<string?>(null)));
     }
 }

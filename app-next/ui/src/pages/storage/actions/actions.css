@@ -1,0 +1,6 @@
+.sttext{white-space:pre-wrap;margin:0;max-height:320px;overflow:auto}
+.stopt{display:flex;align-items:center;gap:8px;margin:6px 0}
+.stfolder{display:flex;gap:8px;margin:0 0 6px}
+.stpath{flex:1;min-width:0;height:26px;border:1px solid var(--ctl);border-radius:3px;background:var(--panel);padding:0 8px;color:var(--ink)}
+#storage-archived .lr{cursor:pointer}
+.stopt input{accent-color:var(--accent-fill)}

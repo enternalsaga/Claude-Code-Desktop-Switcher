@@ -8,10 +8,11 @@ import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
   startScan, target, tickable, ticked, toggle, toggleInclude,
 } from './store';
+import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
+import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
-const later = 'Available in a later version';
 const MB = 1024 * 1024;
 
 export function size(bytes: number) {
@@ -126,8 +127,14 @@ function Archived({ filter }: { filter: Filter }) {
       head={['Title', 'Harness', <span class="num">Size</span>, <span class="num">Saved</span>, 'Archived', 'Where', 'Status']}>
       {rows.map((r) => (
         <Row
-          key={`${r.source}/${r.key}/${r.archivedAt}`}
+          key={rowId(r)}
           title={r.key}
+          class={selected.value && rowId(selected.value) === rowId(r) ? 'tk' : undefined}
+          tabIndex={0}
+          onClick={() => (selected.value = r)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') selected.value = r;
+          }}
           cells={[
             r.title,
             harnessName[r.harness] ?? r.harness,
@@ -168,10 +175,7 @@ export function StoragePage() {
         <span class="meta">
           Archive to <span class="tm stto">{target.value === undefined ? '…' : target.value ?? 'not chosen yet'}</span>
         </span>
-        <button type="button" class="btn" aria-disabled="true" title={later}>
-          <Icon name="folder" />
-          Change…
-        </button>
+        <ChangeTarget />
         <button type="button" class="btn" disabled={scanning.value} onClick={() => void startScan()}>
           <Icon name="refresh" />
           Scan
@@ -213,29 +217,16 @@ export function StoragePage() {
         {!old && (
           <>
             <span class="cnt">Selected: {chosen.length} sessions, {size(chosen.reduce((sum, r) => sum + r.bytes, 0))}</span>
-            <button type="button" class="btn pri" disabled title={later}>
-              <Icon name="archive" />
-              Archive…
-            </button>
-            <button type="button" class="btn" disabled title={later}>
-              <Icon name="scissors" />
-              Trim…
-            </button>
-            <button type="button" class="btn" disabled title={later}>
-              <Icon name="lines" />
-              Summarize…
-            </button>
-            <button type="button" class="btn" aria-pressed={includeRecent.value} onClick={toggleInclude}>
-              <Icon name="plusc" />
-              Include anyway
-            </button>
-            <button type="button" class="btn dng stend" disabled title={later}>
-              <Icon name="trash" />
-              Delete…
-            </button>
+            <LiveActions>
+              <button type="button" class="btn" aria-pressed={includeRecent.value} onClick={toggleInclude}>
+                <Icon name="plusc" />
+                Include anyway
+              </button>
+            </LiveActions>
           </>
         )}
-        <div class={`seg${old ? ' stend' : ''}`} role="group" aria-label="Sessions shown">
+        {old && <ArchivedActions />}
+        <div class="seg" role="group" aria-label="Sessions shown">
           <button type="button" aria-pressed={!old} onClick={() => show(false)}>
             Live
           </button>
@@ -249,8 +240,10 @@ export function StoragePage() {
           {scanning.value ? `Scanning…${at ? ` ${at.done} of ${at.total}` : ''}`
             : old ? (archived.value ? `${archived.value.rows.length} archived sessions` : '')
             : view ? `${shown} sessions shown · ${view.sessions.length} in total` : ''}
+          {notice.value && ` · ${notice.value}`}
         </span>
       </div>
+      <ActionDialogs />
     </>
   );
 }

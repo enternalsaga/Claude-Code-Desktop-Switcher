@@ -26,7 +26,8 @@ public sealed record StorageArchivedRow(string Key, string Title, string Harness
 public sealed record StorageArchivedView(IReadOnlyList<StorageArchivedRow> Rows, IReadOnlyList<string> Notes);
 
 /// <summary>One place archives are listed from. <paramref name="Source"/> names a row of it.</summary>
-public sealed record StorageArchiveList(string Name, Func<ArchiveRow, string> Source, Func<IReadOnlyList<ArchiveRow>> Rows);
+public sealed record StorageArchiveList(string Name, Func<ArchiveRow, string> Source, Func<IReadOnlyList<ArchiveRow>> Rows,
+    Func<IArchiveStore>? Store = null);
 
 /// <summary>What the Storage calls work with; tests hand in temp folders.</summary>
 public sealed record StorageContext(Func<StorageRoots> Roots, string CachePath, Func<ArchiveTargetSetting?> Target,
@@ -101,7 +102,7 @@ public static class StorageEndpoints
         return new(rows.OrderByDescending(r => r.ArchivedAt, StringComparer.OrdinalIgnoreCase).ToList(), notes);
     }
 
-    private static StorageContext Here()
+    internal static StorageContext Here()
     {
         var folders = InstallFolders.Current();
         var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -131,18 +132,21 @@ public static class StorageEndpoints
         var sync = new SyncSettings(settings, new DriveFsSystem());
         if (ArchiveTargetSetting.Get(settings) is { Kind: "local" } target)
             yield return new("Local archives", _ => "local",
-                () => new LocalArchiveStore(target.Path, "").List());
+                () => new LocalArchiveStore(target.Path, "").List(),
+                () => new LocalArchiveStore(target.Path, sync.Machine().Id));
 
         var root = sync.Root().Path;
         if (root is null || !File.Exists(Path.Combine(root, "sync.json")) || !File.Exists(Path.Combine(home, "sync-key.bin"))) yield break;
-        var thisMachine = "";
-        yield return new("Drive archives", r => r.MachineId.Equals(thisMachine, StringComparison.OrdinalIgnoreCase) ? "drive" : r.MachineName ?? r.MachineId, () =>
+        DriveArchiveStore Open()
         {
             var store = new SyncStore(root, sync, home);
             var kdf = store.ReadKdf() ?? throw new SyncException("sync-not-set-up: there is no sync.json in the sync folder.");
             var key = SyncKeyCache.Get(kdf, Path.Combine(home, "sync-key.bin")) ?? throw new SyncException("The key of the sync folder does not open it.");
-            thisMachine = sync.Machine().Id;
-            return new DriveArchiveStore(root, thisMachine, key, store.MachineNames).List(allMachines: true);
-        });
+            return new DriveArchiveStore(root, sync.Machine().Id, key, store.MachineNames);
+        }
+
+        yield return new("Drive archives",
+            r => r.MachineId.Equals(sync.Machine().Id, StringComparison.OrdinalIgnoreCase) ? "drive" : r.MachineName ?? r.MachineId,
+            () => Open().List(allMachines: true), Open);
     }
 }
