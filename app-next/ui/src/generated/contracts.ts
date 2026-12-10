@@ -6,6 +6,28 @@ export interface AppInfo {
   writesBlocked: boolean;
 }
 
+export interface BatchPlan {
+  steps: ChatStep[];
+  rows: BatchRow[];
+  willRestart: string[];
+}
+
+export interface BatchResult {
+  rows: BatchRow[];
+  restarted: string[];
+  notReopened: string[];
+}
+
+export interface BatchRow {
+  stepId: string;
+  kind: string;
+  chatId: string;
+  profileId: string;
+  status: string;
+  reason: string;
+  result: string | null;
+}
+
 export interface BridgeError {
   code: string;
   message: string;
@@ -25,6 +47,23 @@ export interface ChatRow {
   depth: number;
   hasChildren: boolean;
   project: string;
+  activity: number | null;
+}
+
+export interface ChatStep {
+  stepId: string;
+  kind: string;
+  chatIds: string[];
+  profileId: string | null;
+  targetProfileId: string | null;
+  targetParentId: string | null;
+  parentId: string | null;
+  mode: string | null;
+  title: string | null;
+}
+
+export interface ChatsApplyRequest {
+  plan: BatchPlan;
 }
 
 export interface ChatsListRequest {
@@ -36,6 +75,10 @@ export interface ChatsListResult {
   projects: ChatProject[];
   loadedAt: string | null;
   fromCache: boolean;
+}
+
+export interface ChatsPlanRequest {
+  steps: ChatStep[];
 }
 
 export interface ChatsRefreshRequest {
@@ -187,6 +230,8 @@ export interface UiRenderedRequest {
 export interface Methods {
   'app.info': { params: undefined; result: AppInfo };
   'chats.list': { params: ChatsListRequest; result: ChatsListResult };
+  'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
+  'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
   'locks.who': { params: LocksWhoRequest; result: LockHolders };

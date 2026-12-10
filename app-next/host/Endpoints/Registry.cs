@@ -14,6 +14,7 @@ public static class Registry
         AppEndpoints.Register(calls, host);
         MissingEndpoints.Register(calls);
         ChatsEndpoints.Register(calls);
+        ChatOpsEndpoints.Register(calls);
         QuotaEndpoints.Register(calls);
         ProfileEndpoints.Register(calls);
     }

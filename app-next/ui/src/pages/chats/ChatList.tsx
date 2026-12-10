@@ -2,6 +2,8 @@
 import type { ChatRow } from '../../bridge';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
+import { startDrag } from './actions/dnd';
+import { copied, markOf, staged } from './actions/staging';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
@@ -10,16 +12,19 @@ const head = ['', 'Title', 'Last active', 'Drive', 'Move to'];
 
 function ChatLine({ profileId, chat, ticked }: { profileId: string; chat: ChatRow; ticked: Set<string> }) {
   const on = ticked.has(chat.id);
+  const mark = markOf(staged.value, copied.value, profileId, chat.id);
   return (
     <Row
-      class={on ? 'tk' : undefined}
+      class={on ? 'tk' : mark.startsWith('✓') ? 'cp' : mark ? 'sg' : undefined}
+      draggable
+      onDragStart={(e) => startDrag(e, profileId, chat.id)}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
         <span class="tm">{chat.when}</span>,
-        // Drive and Move to are filled by the lanes that bring sync and moving
+        // Drive is filled by the lane that brings sync
         '',
-        '',
+        <span class="mt" title={mark}>{mark}</span>,
       ]}
     />
   );

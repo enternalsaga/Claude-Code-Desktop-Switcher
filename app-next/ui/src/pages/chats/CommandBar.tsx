@@ -1,7 +1,12 @@
-// Under the list: what can be done with the ticked chats. Everything that writes waits for the lanes that write.
+// Under the list: what can be done with the ticked chats. Move, Set parent and Merge only stage; Apply is on the strip.
 import { Icon, type IconName } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { mergeFor } from '../../dialogs/merge/MergeDialog';
 import { harnesses, profiles, type ShellProfile } from '../../shell/store';
+import { launch } from '../profile/actions';
+import { busy } from './actions/apply';
+import { parentFor } from './actions/ParentDialog';
+import { stageMove, stageParent } from './actions/staging';
 import { update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
@@ -33,17 +38,9 @@ function targetEntries(profile: ShellProfile, target: ShellProfile | undefined):
 
 const off = (label: string, icon: IconName): MenuEntry => ({ label, icon, disabled: later });
 
-const more: MenuEntry[] = [
-  off('Make top level', 'top'),
-  off('Tick with child sessions', 'ticks'),
-  off('Move whole project…', 'move'),
-  'separator',
-  off('Continue here', 'play'),
-  off('Resume in terminal', 'term'),
-  off('Fork in terminal', 'fork'),
-  'separator',
-  off('Choose folder…', 'folder'),
-];
+// what needs a ticked chat says so
+const needs = (label: string, icon: IconName, on: boolean, onSelect: () => void): MenuEntry =>
+  ({ label, icon, disabled: on ? undefined : 'Tick a chat first', onSelect });
 
 function Off({ label, icon, text = label }: { label: string; icon: IconName; text?: string }) {
   return (
@@ -54,15 +51,51 @@ function Off({ label, icon, text = label }: { label: string; icon: IconName; tex
   );
 }
 
+function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why?: string; onClick: () => void }) {
+  return (
+    <button type="button" class="btn" aria-disabled={!!why} title={why} onClick={() => !why && onClick()}>
+      <Icon name={icon} />
+      {label}
+    </button>
+  );
+}
+
 export function CommandBar({ profile, state }: { profile: ShellProfile; state: ProfileChats }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
   const harness = harnesses.find((h) => h.id === profile.harness)!.label;
+  const claude = profile.harness === 'claude';
+  const rows = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id));
+  const refs = rows.map((c) => ({ id: c.id, title: c.title }));
+  const clear = () => update(profile.id, { ticked: new Set() });
+  const canMove = claude && n > 0 && !!target && target.harness === 'claude' && !busy();
+
+  const move = () => {
+    if (!canMove) return;
+    stageMove(profile.id, target.id, refs);
+    clear();
+  };
+  const topLevel = () => {
+    stageParent(profile.id, refs, null);
+    clear();
+  };
+  const more: MenuEntry[] = [
+    needs('Make top level', 'top', claude && n > 0, topLevel),
+    off('Tick with child sessions', 'ticks'),
+    off('Move whole project…', 'move'),
+    'separator',
+    { label: 'Continue here', icon: 'play', disabled: claude ? undefined : later, onSelect: () => void launch(profile) },
+    off('Resume in terminal', 'term'),
+    off('Fork in terminal', 'fork'),
+    'separator',
+    off('Choose folder…', 'folder'),
+  ];
+
   return (
     <div class="bar">
       {n > 0 && <span class="cnt">{n} ticked</span>}
       <span class="split">
-        <button type="button" class="btn" aria-disabled="true" title={later}>
+        <button type="button" class="btn" aria-disabled={!canMove} title={canMove ? 'Stage a copy; Apply writes it' : 'Tick a chat first'} onClick={move}>
           <Icon name="arrowRight" />
           Move {n > 0 && `${n} `}to <b>{target ? `${harness} · ${target.name}` : '…'}</b>
         </button>
@@ -72,12 +105,12 @@ export function CommandBar({ profile, state }: { profile: ShellProfile; state: P
       </span>
       <Off label="Push to Drive" text="Push" icon="push" />
       <Off label="Pull from Drive" text="Pull" icon="pull" />
-      {n > 0 && (
+      {n > 0 && claude && (
         <>
           <span class="sep" />
           <Off label="Archive…" icon="archive" />
-          <Off label="Set parent…" icon="tree" />
-          <Off label="Merge" icon="merge" />
+          <Act label="Set parent…" icon="tree" onClick={() => (parentFor.value = { profileId: profile.id, chats: refs, data: state.data! })} />
+          <Act label="Merge" icon="merge" why={n < 2 ? 'Tick two chats or more' : undefined} onClick={() => (mergeFor.value = { profileId: profile.id, chats: rows, data: state.data! })} />
         </>
       )}
       <span class="ml">

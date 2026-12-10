@@ -26,7 +26,8 @@ internal sealed class ChatPipelineFixture : IDisposable, IProfileState, IProfile
     public HashSet<string> WillNotQuit { get; } = [];
     public List<string> Events { get; } = [];
 
-    public ChatPipeline Make(string? archive) => new(Profiles, Home, new SafeWriter(Path.Combine(Temp.Path, "switcher")), this, this, archive);
+    public ChatPipeline Make(string? archive, IProfileLauncher? launcher = null) =>
+        new(Profiles, Home, new SafeWriter(Path.Combine(Temp.Path, "switcher")), this, launcher ?? this, archive);
 
     public string Root(string profile) => Path.Combine(Temp.Path, profile, "claude-code-sessions");
     public string Store(string profile) => Path.Combine(Root(profile), $"account-{profile}", $"org-{profile}");

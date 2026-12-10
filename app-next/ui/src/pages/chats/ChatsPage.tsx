@@ -1,6 +1,11 @@
-// The chats page of a profile (scenes sc01-sc03, sc05, P27, P28), read only.
+// The chats page of a profile (scenes sc01-sc05, sc20-sc24, P27, P28).
 import { useEffect } from 'preact/hooks';
+import { MergeDialog } from '../../dialogs/merge/MergeDialog';
 import { loadedAt, loading, profiles, selected } from '../../shell/store';
+import { listenForDrops } from './actions/dnd';
+import { ParentDialog } from './actions/ParentDialog';
+import { PreviewDialog } from './actions/PreviewDialog';
+import { Strip } from './actions/Strip';
 import { ChatList } from './ChatList';
 import { CommandBar } from './CommandBar';
 import { ProfileHeader } from '../profile/ProfileHeader';
@@ -25,6 +30,7 @@ export function ChatsPage() {
   useEffect(() => {
     if (profile) void openChats(profile.id);
   }, [profile?.id, at]);
+  useEffect(listenForDrops, []);
 
   if (!profile) {
     return (
@@ -44,11 +50,15 @@ export function ChatsPage() {
     <>
       <ProfileHeader profile={profile} />
       <Toolbar profileId={profile.id} state={state} />
+      <Strip />
       <ChatList profileId={profile.id} name={profile.name} state={state} view={view} />
       <CommandBar profile={profile} state={state} />
       <div class="ss" role="status">
         <span class="sst">{status(state, view)}</span>
       </div>
+      <PreviewDialog />
+      <ParentDialog />
+      <MergeDialog />
     </>
   );
 }

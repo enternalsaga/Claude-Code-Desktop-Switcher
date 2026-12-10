@@ -31,7 +31,7 @@ function Bar({ value }: { value: number | null }) {
 
 function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
   return (
-    <button type="button" class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}`} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)}>
+    <button type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}`} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)}>
       <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
       <span class="nm">
         <span>
@@ -98,7 +98,7 @@ function Rail() {
         <>
           <span class="rsep" aria-hidden="true" />
           {profiles.value.filter((p) => p.harness === h.id).map((p) => (
-            <button key={p.key} type="button" class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)}>
+            <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)}>
               {initials(p.name)}
               <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
             </button>

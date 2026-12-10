@@ -1,0 +1,23 @@
+// Core's reason of a row that is not applied, in words. A reason that is already a sentence is shown as it is.
+const reasons: Record<string, string> = {
+  'no-profile': 'That profile is not there any more',
+  'no-chat-folder': 'That profile has no chat folder yet: open it once',
+  'row-gone': 'The chat is not there any more',
+  'already-listed': 'Already listed there',
+  merged: 'Merged by an earlier step',
+  'parent-gone': 'The chosen parent is not there any more',
+  unchanged: 'Already there',
+  'moves-with-parent': 'Moves with its parent',
+  'summary-unavailable': 'Summary is not available yet',
+  'need-two-chats': 'A merge needs two chats',
+  // until the new app has its Storage settings (P5), the folder is chosen in the old one
+  'needs-archive-target': 'Set an archive folder in Storage (old switcher)',
+  'no-transcript': 'No transcript on this computer',
+  working: 'The chat is working right now',
+  'merge-incomplete': 'Another chat of this merge cannot be merged',
+  'did-not-quit': 'The profile did not quit',
+  'profile-running': 'The profile is running',
+  'not-in-plan': 'Changed since the preview',
+};
+
+export const reasonText = (reason: string) => reasons[reason] ?? reason;
