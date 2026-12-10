@@ -79,7 +79,9 @@ public sealed class CodexRepair(Func<IReadOnlyList<CodexProfile>> profiles, Safe
         var byId = new Dictionary<string, (FileInfo File, Facts? Facts)>(Same);
         var sessions = new DirectoryInfo(Path.Combine(codexHome, "sessions"));
         if (!sessions.Exists) return byId;
-        foreach (var file in sessions.EnumerateFiles("rollout-*", SearchOption.AllDirectories))
+        // a junction that leads nowhere would otherwise throw and hide every rollout
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in sessions.EnumerateFiles("rollout-*", options))
         {
             ct.ThrowIfCancellationRequested();
             if (!Regex.IsMatch(file.Name, @"\.jsonl(\.zst)?\z", RegexOptions.IgnoreCase)) continue;

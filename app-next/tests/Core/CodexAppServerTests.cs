@@ -109,6 +109,19 @@ public sealed class CodexAppServerTests : IDisposable
         """{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Fix the bug. Please."}]}}""" + "\n";
 
     [Fact]
+    public void A_junction_that_leads_nowhere_does_not_hide_the_other_rollouts()
+    {
+        var home = Home("h");
+        fx.Temp.Write($@"h\sessions\2026\11\11\rollout-2026-11-11T10-00-00-{Cli}.jsonl", Rollout(Cli));
+        var target = Directory.CreateDirectory(fx.At("gone")).FullName;
+        Junction.Create(Path.Combine(home.CodexHome, "sessions", "dead"), target);
+        Directory.Delete(target);
+        var repair = new CodexRepair(() => [home], new SafeWriter(fx.At("switcher")), new ProfileGuard(fx.Map), (_, _) => true);
+
+        Assert.Equal(Cli, Assert.Single(repair.Find(home)).Id);
+    }
+
+    [Fact]
     public void Missing_chats_are_found_and_repaired_without_touching_old_bytes()
     {
         const string NoRow = "aaaaaaaa-0000-0000-0000-000000000001", NoLine = "aaaaaaaa-0000-0000-0000-000000000002",
