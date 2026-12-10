@@ -1,8 +1,8 @@
 # Runs Session Manager from this folder: shortcuts, "start with Windows" and the claude:// handler all run this script. It
 # passes its arguments to the host (-Launch, -Tray, -AddAccount, -HandleLink) and builds first only when a source is newer than
-# the last build. It stays until the host it started exits and returns that exit code (apxn Companion reads it); a start that only
-# hands over to a running Session Manager ends at once. No param block and no log of the arguments: a claude:// link comes from a
-# browser and can carry a code.
+# the last build. It ends as soon as the host has started, so that no shell stays for as long as the app does. With -Wait (apxn
+# Companion) it stays until that host exits and returns its exit code; a start that only hands over to a running Session Manager
+# ends then and there. No param block and no log of the arguments: a claude:// link comes from a browser and can carry a code.
 $ErrorActionPreference = 'Stop'
 
 # Pure: is a build made at $Built (null: none) newer than everything that goes into it?
@@ -117,12 +117,20 @@ try {
         } finally { $lock.ReleaseMutex() }
     }
 
+    # -Wait is the script's own. Never beside -HandleLink: a quote in a crafted link can add arguments, and the host must see
+    # all of them to refuse it.
+    $passed = @($args)
+    $wait = $passed -notcontains '-HandleLink' -and $passed -contains '-Wait'
+    if ($wait) { $passed = @($passed | Where-Object { $_ -ne '-Wait' }) }
+
     $start = New-Object System.Diagnostics.ProcessStartInfo $exe
-    $start.Arguments = (@($args) | ForEach-Object { Format-Argument $_ }) -join ' '
+    $start.Arguments = ($passed | ForEach-Object { Format-Argument $_ }) -join ' '
     $start.UseShellExecute = $false
     $process = [System.Diagnostics.Process]::Start($start)
-    $process.WaitForExit()
-    exit $process.ExitCode
+    if ($wait) {
+        $process.WaitForExit()
+        exit $process.ExitCode
+    }
 } catch {
     $message = $_.Exception.Message
     $log = Join-Path $env:LOCALAPPDATA 'ClaudeProfiles\switcher-error.log'
