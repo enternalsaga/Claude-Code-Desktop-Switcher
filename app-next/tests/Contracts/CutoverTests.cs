@@ -76,34 +76,20 @@ public class CutoverTests
         var plan = ShortcutRetarget.Run(folders, launcher, apply: false);
 
         Assert.Equal(before, File.ReadAllBytes(claude));
-        Assert.Equal([(add, "left"), (claude, "would-retarget"), (switcher, "would-retarget"), (tray, "would-retarget")],
+        Assert.Equal([(add, "would-retarget"), (claude, "would-retarget"), (switcher, "would-retarget"), (tray, "would-retarget")],
             plan.Select(p => (p.Path, p.Status)).OrderBy(p => Path.GetFileName(p.Path), StringComparer.Ordinal));
 
         var done = ShortcutRetarget.Run(folders, launcher, apply: true);
 
-        Assert.Equal(3, done.Count(p => p.Status == "retargeted"));
+        Assert.Equal(4, done.Count(p => p.Status == "retargeted"));
         var work = ShellLinks.Read(claude);
         Assert.Equal((Exe, "-Launch \"Account 2\"", @"C:\icons\a.ico,0"), (work.Target, work.Arguments, work.IconLocation));
         Assert.Equal("ClaudeProfileSwitcher.ProfileWork", ShellLinks.GetIdentity(claude));
         Assert.Equal((Exe, "", 1), (ShellLinks.Read(switcher).Target, ShellLinks.Read(switcher).Arguments, ShellLinks.Read(switcher).ShowCommand));
         Assert.Equal("-Tray", ShellLinks.Read(tray).Arguments);
         Assert.Equal(PowerShell, ShellLinks.Read(other).Target, ignoreCase: true);
-        Assert.Contains("-AddAccount", ShellLinks.Read(add).Arguments);
+        Assert.Equal((Exe, "-AddAccount"), (ShellLinks.Read(add).Target, ShellLinks.Read(add).Arguments));
         Assert.EndsWith("explorer.exe", ShellLinks.Read(explorer).Target, StringComparison.OrdinalIgnoreCase);
-        // a second run finds only what it left
-        Assert.Equal("left", Assert.Single(ShortcutRetarget.Run(folders, launcher, apply: true)).Status);
-    }
-
-    [Fact]
-    public async Task Retargeting_is_a_write_and_listing_is_not()
-    {
-        using var temp = new TempFolder();
-        var calls = new Dispatcher(new WriteGate(() => true), _ => { });
-        ShortcutEndpoints.Register(calls, () => new ShortcutServices([temp.Path], new LauncherCommand("s.ps1", @"C:\Windows", true, Exe)));
-        async Task<JsonElement> Send(string method) => JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(
-            new { id = 1, method, @params = new { } })))!).RootElement;
-
-        Assert.True((await Send("shortcuts.retarget.plan")).GetProperty("ok").GetBoolean());
-        Assert.Equal("old-switcher-running", (await Send("shortcuts.retarget.apply")).GetProperty("error").GetProperty("code").GetString());
+        Assert.Empty(ShortcutRetarget.Run(folders, launcher, apply: true));
     }
 }

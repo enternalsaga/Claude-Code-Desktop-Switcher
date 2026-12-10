@@ -15,6 +15,8 @@ public sealed class ProfileShortcuts(ProfileIcons icons, LauncherCommand launche
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs"),
     ];
 
+    public bool CanWrite => launcher.Refusal is null;
+
     /// <summary>"Claude - &lt;name&gt;.lnk". A profile other than Default carries its taskbar identity too.</summary>
     public string Profile(ProfileListItem profile, string directory)
     {

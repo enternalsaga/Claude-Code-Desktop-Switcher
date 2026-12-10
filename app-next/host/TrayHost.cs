@@ -72,6 +72,9 @@ public sealed class TrayHost : IDisposable
 
     private void Show() => Show(form);
 
+    /// <summary>The "Add account" row of the menu.</summary>
+    public async void AddAccount() => await actions.AddAccountAsync();
+
     public void Dispose()
     {
         notify.Visible = false;

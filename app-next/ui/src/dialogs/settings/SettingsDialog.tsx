@@ -6,6 +6,7 @@ import { McpBridge } from '../../pages/chats/harness/McpBridge';
 import { Refusal } from '../profile/ProfileDialogs';
 import { PickHint, RoutingQuestion } from '../profile/routing';
 import { failureText } from '../profile/store';
+import { CutoverAction, CutoverDialog } from './Cutover';
 import { settingsOpen } from './store';
 import './settings.css';
 
@@ -30,6 +31,7 @@ interface Changes {
   tray: (on: boolean) => void;
   startup: (on: boolean) => void;
   signIns: (on: boolean) => void;
+  move: () => void;
 }
 
 function Body({ s, change }: { s: SettingsView; change: Changes }) {
@@ -58,6 +60,7 @@ function Body({ s, change }: { s: SettingsView; change: Changes }) {
           )}
         </dd>
       </dl>
+      <CutoverAction open={change.move} />
     </>
   );
 }
@@ -67,6 +70,7 @@ function Open() {
   const [failed, setFailed] = useState<{ text: string; retry: () => void } | null>(null);
   const [note, setNote] = useState('');
   const [routing, setRouting] = useState<'ask' | 'pick' | null>(null);
+  const [moving, setMoving] = useState(false);
 
   const attempt = async (write: () => Promise<void>) => {
     setFailed(null);
@@ -103,6 +107,7 @@ function Open() {
       />
     );
   if (routing === 'pick') return <PickHint onClose={() => setRouting(null)} />;
+  if (moving) return <CutoverDialog onClose={() => setMoving(false)} />;
   return (
     <Dialog
       title="Settings"
@@ -117,7 +122,7 @@ function Open() {
       {failed && <Refusal text={failed.text} retry={failed.retry} />}
       {note && <p role="status">{note}</p>}
       {view ? (
-        <Body s={view} change={{ tray: (on) => set({ keepInTray: on }), startup: (on) => set({ startWithWindows: on }), signIns: (on) => (on ? setRouting('ask') : route(false)) }} />
+        <Body s={view} change={{ tray: (on) => set({ keepInTray: on }), startup: (on) => set({ startWithWindows: on }), signIns: (on) => (on ? setRouting('ask') : route(false)), move: () => setMoving(true) }} />
       ) : (
         !failed && <p class="mut">Reading settings…</p>
       )}

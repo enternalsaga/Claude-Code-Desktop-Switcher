@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 
 namespace Switcher.Core;
@@ -64,9 +65,9 @@ public static class TaskbarIdentity
 /// <summary>
 /// What shortcuts and pinned taskbar buttons run. With <paramref name="Exe"/> that is the app itself; without it the switcher
 /// script (Get-LauncherScript, Set-LauncherTarget), where <paramref name="Headless"/> means a headless console host runs
-/// PowerShell, so no window flashes. The sign-in routing takes <paramref name="Script"/> either way.
+/// PowerShell, so no window flashes. With <paramref name="Refusal"/> no shortcut is written: <see cref="Link"/> throws it.
 /// </summary>
-public sealed record LauncherCommand(string Script, string SystemRoot, bool Headless, string? Exe = null)
+public sealed record LauncherCommand(string Script, string SystemRoot, bool Headless, string? Exe = null, string? Refusal = null)
 {
     private string PowerShell => Path.Combine(SystemRoot, @"System32\WindowsPowerShell\v1.0\powershell.exe");
     private string ConHost => Path.Combine(SystemRoot, @"System32\conhost.exe");
@@ -86,6 +87,7 @@ public sealed record LauncherCommand(string Script, string SystemRoot, bool Head
     /// </summary>
     public (string Target, string Arguments, int ShowCommand) Link(string scriptArgs, bool window = false)
     {
+        if (Refusal is not null) throw new IOException(Refusal);
         if (Exe is not null) return (Exe, scriptArgs, 1);
         var command = $"-NoProfile -ExecutionPolicy Bypass -File \"{Script}\" {scriptArgs}".TrimEnd();
         if (Headless) return (ConHost, $"--headless \"{PowerShell}\" {command}", 1);
@@ -95,7 +97,8 @@ public sealed record LauncherCommand(string Script, string SystemRoot, bool Head
     /// <summary>What a pinned taskbar button of the profile runs.</summary>
     public string Relaunch(string id)
     {
-        var (target, arguments, _) = Link($"-Launch \"{id}\"");
+        // a window's relaunch command is not a shortcut: where one is refused, the script is named
+        var (target, arguments, _) = (Refusal is null ? this : this with { Exe = null, Refusal = null }).Link($"-Launch \"{id}\"");
         return $"\"{target}\" {arguments}";
     }
 }

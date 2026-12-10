@@ -29,6 +29,8 @@ public sealed class LauncherProfileShortcuts(ProfileShortcuts shortcuts, IReadOn
     public IReadOnlyList<string> Remove(string label) => ProfileShortcuts.Remove(label, directories);
 
     public void Create(ProfileListItem profile, string directory) => shortcuts.Profile(profile, directory);
+
+    public bool CanCreate => shortcuts.CanWrite;
 }
 
 /// <summary>

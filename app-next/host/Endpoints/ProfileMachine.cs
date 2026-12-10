@@ -23,9 +23,22 @@ public sealed record ProfileMachine(
         return new(settings, home, Install, Paths, command, icons);
     }
 
-    /// <summary>Shortcuts and taskbar buttons run this app; the claude:// handler still runs the script.</summary>
-    public static LauncherCommand HostCommand(string home) =>
-        LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1"))) with { Exe = Environment.ProcessPath };
+    /// <summary>Shortcuts and taskbar buttons run this app (<see cref="AppInstallPath"/>).</summary>
+    public static LauncherCommand HostCommand(string home)
+    {
+        var app = AppInstallPath.Resolve();
+        return LauncherCommand.For(home, Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), "..", "ClaudeSwitcher.ps1")))
+            with { Exe = app.Exe ?? Environment.ProcessPath, Refusal = app.Refusal };
+    }
+
+    /// <summary>
+    /// What the claude:// handler runs while this app registers it: the app, unless the handler is still the script's, which only
+    /// the cutover changes; the script where the app may not be named.
+    /// </summary>
+    public static string RouterCommand(IUserRegistry registry, LauncherCommand command, string? exe) =>
+        exe is not null && !(registry.GetValue(RouterKeys.Windows.ProgIdCommandKey, "") ?? "").Contains("ClaudeSwitcher.ps1", StringComparison.OrdinalIgnoreCase)
+            ? RouterRegistration.AppCommand(exe)
+            : RouterRegistration.PowerShellCommand(command.Script, command.SystemRoot, command.Headless);
 
     /// <summary>
     /// Update-SignInRouting as a profile launches: while routing is on, one that is not signed in yet is the one whose sign-in
@@ -40,12 +53,13 @@ public sealed record ProfileMachine(
         return router.RetakeAsync();
     }
 
-    /// <summary>The sign-in router of S8 on the real registry, with the command the PowerShell app registers.</summary>
+    /// <summary>The sign-in router of S8 on the real registry.</summary>
     public SignInRouter Router(ProfileLauncher launcher)
     {
         var shell = new WindowsClaudeShell();
-        var registration = new RouterRegistration(new UserRegistry(), RouterKeys.Windows, Home,
-            RouterRegistration.PowerShellCommand(Command.Script, Command.SystemRoot, Command.Headless), ShellQueries.LinkHandlerProgId);
+        var registry = new UserRegistry();
+        var registration = new RouterRegistration(registry, RouterKeys.Windows, Home,
+            RouterCommand(registry, Command, AppInstallPath.Resolve().Exe), ShellQueries.LinkHandlerProgId);
         var host = new LauncherRouteHost(launcher, shell, new IdentityStamper(new WindowsTaskbarWindows(), Icons, Command));
         return new SignInRouter(Settings, Paths(), registration, new PendingSignIn(Home), new RouterLog(Home), host);
     }

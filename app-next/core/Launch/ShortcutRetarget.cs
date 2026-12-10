@@ -14,13 +14,14 @@ public static class ShortcutRetarget
 {
     // what Set-LauncherTarget writes, plain or through a headless console host
     private static readonly Regex Old = new(@"-File\s+""[^""]*\\ClaudeSwitcher\.ps1""\s*(?<rest>.*)$", RegexOptions.IgnoreCase);
-    private static readonly Regex Known = new(@"^(-Tray|-Launch\s+""[^""]+"")?$", RegexOptions.IgnoreCase);
+    private static readonly Regex Known = new(@"^(-Tray|-AddAccount|-Launch\s+""[^""]+"")?$", RegexOptions.IgnoreCase);
 
     /// <summary>The shortcuts of the script in those folders (not in their subfolders). Without <paramref name="apply"/> nothing
     /// is written.</summary>
     public static List<RetargetedShortcut> Run(IEnumerable<string> directories, LauncherCommand launcher, bool apply)
     {
         if (launcher.Exe is null) throw new ArgumentException("There is no app to point the shortcuts at.", nameof(launcher));
+        if (apply && launcher.Refusal is not null) throw new IOException(launcher.Refusal);
         var found = new List<RetargetedShortcut>();
         foreach (var file in directories.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.lnk")))
         {

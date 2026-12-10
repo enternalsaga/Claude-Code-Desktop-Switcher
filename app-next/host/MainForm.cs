@@ -13,7 +13,8 @@ public sealed class MainForm : Form
     private readonly HostOptions options;
     private readonly Stopwatch started;
     private Dispatcher? calls;
-    private bool startHidden, starting, pageShown;
+    private bool startHidden, starting, pageShown, addAccount;
+    private readonly TrayHost tray;
 
     public MainForm(HostOptions options, Stopwatch started)
     {
@@ -34,7 +35,7 @@ public sealed class MainForm : Form
         Controls.Add(web);
         ActiveControl = web; // otherwise the form tabs into the page on show, which rings its first button
         ResumeLayout(false);
-        TrayHost.Attach(this, () => calls);
+        tray = TrayHost.Attach(this, () => calls);
         Load += (_, _) => FitToScreen();
         Shown += async (_, _) =>
         {
@@ -42,6 +43,13 @@ public sealed class MainForm : Form
             Console.WriteLine($"host: window shown after {started.ElapsedMilliseconds} ms, {DeviceDpi} DPI, client {ClientSize.Width}x{ClientSize.Height}");
             await StartAsync();
         };
+    }
+
+    /// <summary>Adds a Claude account as the tray does, once the page's bridge is there.</summary>
+    public void AddAccount()
+    {
+        if (calls is null) addAccount = true;
+        else tray.AddAccount();
     }
 
     /// <summary>
@@ -112,6 +120,11 @@ public sealed class MainForm : Form
             var bridge = new Bridge(core, new Uri(url), this);
             calls = bridge.Calls;
             Registry.Register(bridge.Calls, new HostContext(started, () => Handle, DialogEndpoints.FolderPicker(this)));
+            if (addAccount)
+            {
+                addAccount = false;
+                tray.AddAccount();
+            }
             core.Settings.AreDevToolsEnabled = options.DevUrl is not null;
             core.NavigationCompleted += (_, _) =>
             {

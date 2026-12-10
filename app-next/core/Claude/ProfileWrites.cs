@@ -16,6 +16,9 @@ public interface IProfileShortcuts
     IReadOnlyList<string> Remove(string label);
 
     void Create(ProfileListItem profile, string directory);
+
+    /// <summary>False where <see cref="Create"/> would refuse: nothing is taken away that cannot be put back.</summary>
+    bool CanCreate => true;
 }
 
 /// <summary>
@@ -115,7 +118,7 @@ public sealed partial class ProfileWrites(ProfilePaths paths, SettingsStore sett
     // the folder keeps its name (Electron keeps absolute paths inside it): only the label changes
     private ProfileChange Rename(ProfileChange change)
     {
-        var removed = shortcuts?.Remove(Find(change.Id)!.Name) ?? [];
+        var removed = shortcuts is { CanCreate: true } ? shortcuts.Remove(Find(change.Id)!.Name) : [];
         SetLabel(change.Id, change.Name);
         var renamed = Find(change.Id)!;
         // shortcuts are named after the label, so put back any just taken away

@@ -25,7 +25,7 @@ public static class Registry
         AntigravityEndpoints.Register(calls);
         McpEndpoints.Register(calls);
         StorageWriteEndpoints.Register(calls);
-        ShortcutEndpoints.Register(calls);
+        CutoverEndpoints.Register(calls);
         DialogEndpoints.Register(calls, host.PickFolder ?? ((_, _) => Task.FromResult<string?>(null)));
         MirrorEndpoints.Register(calls);
     }

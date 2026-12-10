@@ -4,3 +4,5 @@
 .dlg dl.set dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .dlg .set .mono{font-family:var(--fm);font-size:12px}
 .dlg .mut{color:var(--muted)}
+.dlg .cut{margin-top:10px}
+.dlg .cut .mut{margin-top:4px}

@@ -129,6 +129,18 @@ export interface CodexShortcutsRequest {
   profileId: string;
 }
 
+export interface CutoverResult {
+  blocked: string | null;
+  rows: CutoverRow[];
+}
+
+export interface CutoverRow {
+  kind: string;
+  path: string;
+  status: string;
+  reason: string | null;
+}
+
 export interface DriveChoice {
   index: number;
   label: string;
@@ -457,12 +469,6 @@ export interface RepairRow {
   newChatId: string | null;
 }
 
-export interface RetargetedShortcut {
-  path: string;
-  status: string;
-  reason: string | null;
-}
-
 export interface RoutingOpened {
   opened: boolean;
 }
@@ -493,10 +499,6 @@ export interface SettingsView {
   driveKind: string;
   drive: string | null;
   folderRoots: PathRoot[];
-}
-
-export interface ShortcutRetargetResult {
-  shortcuts: RetargetedShortcut[];
 }
 
 export interface StorageActionItem {
@@ -790,6 +792,8 @@ export interface Methods {
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
+  'cutover.apply': { params: undefined; result: CutoverResult };
+  'cutover.plan': { params: undefined; result: CutoverResult };
   'dialog.pickFolder': { params: PickFolderRequest; result: PickedFolder };
   'harness.handoff': { params: HarnessHandoffRequest; result: ProfileRunResult };
   'job.cancel': { params: JobCancelRequest; result: JobCancelResult };
@@ -823,8 +827,6 @@ export interface Methods {
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
   'settings.set': { params: SettingsSetRequest; result: SettingsView };
-  'shortcuts.retarget.apply': { params: undefined; result: ShortcutRetargetResult };
-  'shortcuts.retarget.plan': { params: undefined; result: ShortcutRetargetResult };
   'storage.apply': { params: StorageApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.archived': { params: undefined; result: JobStarted; job: StorageArchivedView };
   'storage.archived.apply': { params: StorageArchivedApplyRequest; result: JobStarted; job: StorageApplyView };
