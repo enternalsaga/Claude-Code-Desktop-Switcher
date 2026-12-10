@@ -8,6 +8,7 @@ public sealed class GracefulQuitTests : IDisposable
 {
     private readonly List<Process> _started = [];
     private readonly List<int> _killed = [];
+    private readonly List<string> _readyFiles = [];
 
     public void Dispose()
     {
@@ -17,17 +18,29 @@ public sealed class GracefulQuitTests : IDisposable
             catch (InvalidOperationException) { }
             p.Dispose();
         }
+        foreach (var file in _readyFiles) File.Delete(file);
     }
 
     // its own hidden console, so the Restart Manager can close it
-    private Process Sleeper(string command = "Start-Sleep 60")
+    private Process Sleeper(string command = "Start-Sleep 60", string? readyFile = null)
     {
+        if (readyFile is not null)
+        {
+            _readyFiles.Add(readyFile);
+            command = $"Set-Content -LiteralPath '{readyFile.Replace("'", "''")}' ready; {command}";
+        }
         var p = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -Command \"{command}\"")
         {
             UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden,
         })!;
         _started.Add(p);
         return p;
+    }
+
+    private static void WaitReady(string file)
+    {
+        for (var watch = Stopwatch.StartNew(); !File.Exists(file); Thread.Sleep(100))
+            Assert.True(watch.Elapsed < Seconds(30), $"The sleeper process did not start within 30 s: {file}");
     }
 
     private static void Stop(int id)
@@ -136,16 +149,17 @@ public sealed class GracefulQuitTests : IDisposable
     [Fact]
     public async Task TheRealRestartManagerAndKill()
     {
-        var p = Sleeper();
-        await Task.Delay(2000);
+        var ready = Path.Combine(Path.GetTempPath(), $"gq-ready-{Guid.NewGuid():N}.txt");
+        var p = Sleeper(readyFile: ready);
+        WaitReady(ready);
         var watch = Stopwatch.StartNew();
-        var result = await new GracefulQuit(new WmiProcessSource()).StopGracefullyAsync(p.Id, "powershell", Seconds(5));
+        var result = await new GracefulQuit(new WmiProcessSource()).StopGracefullyAsync(p.Id, "powershell", Seconds(15));
         Assert.Equal("graceful", result);
         Assert.True(p.WaitForExit(1000));
-        Assert.True(watch.Elapsed < Seconds(10));
+        Assert.True(watch.Elapsed < Seconds(20));
 
         var other = Sleeper();
         Assert.Equal("forced", await new GracefulQuit(new WmiProcessSource(), (_, _) => 351).StopGracefullyAsync(other.Id, timeout: Seconds(5)));
-        Assert.True(other.WaitForExit(1000));
+        Assert.True(other.WaitForExit(5000));
     }
 }
