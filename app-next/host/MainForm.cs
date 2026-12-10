@@ -18,7 +18,7 @@ public sealed class MainForm : Form
         this.options = options;
         this.started = started;
         SuspendLayout();
-        Text = "Profile Switcher";
+        Text = "Session Manager";
         // sizes here are for 96 DPI: WinForms scales them to the DPI of the monitor, and again when the window moves
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;

@@ -46,7 +46,7 @@ Not a cold-boot number: the OS file cache was warm for every start.
 ## Checks
 - Real data, read only: 551 records for Default, the same count as the record file names on disk; Default quota (5h empty, 7d 71 %) matches `Read-ClaudeUsageHistory`.
 - Restart Manager: Default's `lockfile` is reported held by `Claude` (pid). `RmShutdown` is not declared.
-- Window AppUserModelID reads back as `enternalsaga.ClaudeSwitcher.Next`.
+- Window AppUserModelID reads back as `enternalsaga.ClaudeSwitcher.Next` (since the rename to Session Manager on 2026-12-10: `enternalsaga.SessionManager`).
 - `dotnet build` 0 warnings, `dotnet test` 3/3, `npm run build` green.
 
 ## Disk

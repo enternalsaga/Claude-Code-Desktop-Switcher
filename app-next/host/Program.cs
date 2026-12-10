@@ -4,7 +4,7 @@ namespace Switcher;
 
 internal static class Program
 {
-    public const string AppUserModelId = "enternalsaga.ClaudeSwitcher.Next";
+    public const string AppUserModelId = "enternalsaga.SessionManager";
 
     [STAThread]
     private static void Main(string[] args)

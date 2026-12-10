@@ -44,9 +44,9 @@ internal sealed class SplashCard : Control
         using var ink = new SolidBrush(Ink);
         using var muted = new SolidBrush(Muted);
         using var app = new SolidBrush(App);
-        g.DrawString("Switcher", word, ink, 12, 26);
+        g.DrawString("Sessions", word, ink, 12, 26);
         g.FillRectangle(app, 22, 184, 9, 9);
-        g.DrawString("CLAUDE SWITCHER", name, ink, 36, 181);
+        g.DrawString("SESSION MANAGER", name, ink, 36, 181);
         g.DrawString("Starting…", sub, muted, 20, 202);
     }
 }
