@@ -10,16 +10,18 @@ import { profileName, staged } from './staging';
 
 function titleOf(row: BatchRow): string {
   const s = staged.value;
-  const own = [...s.moves, ...s.parents, ...s.merges.flatMap((m) => m.chats)].find((c) => c.id === row.chatId);
+  const own = [...s.moves, ...s.parents, ...s.merges.flatMap((m) => m.chats), ...s.archives].find((c) => c.id === row.chatId);
   if (own) return own.title;
   // a child that follows a merge is not staged itself
   return Object.values(chats.value).flatMap((p) => p.data?.chats ?? []).find((c) => c.id === row.chatId)?.title ?? row.chatId;
 }
 
-function changeOf(row: BatchRow): string {
+function changeOf(row: BatchRow, newer: boolean): string {
   const s = staged.value;
   if (row.kind === 'move') return `Copy to ${profileName(row.profileId)}`;
+  if (row.kind === 'merge' && newer && row.result) return row.chatId === row.result ? 'Keep: the newest of the merge' : 'Merge into the newer: archive';
   if (row.kind === 'merge') return `Merge in ${profileName(row.profileId)}`;
+  if (row.kind === 'archive') return `Archive from ${profileName(row.profileId)}`;
   if (row.kind === 'reattach') return 'Move under the merged chat';
   const parent = s.parents.find((p) => p.id === row.chatId);
   return parent?.parentId ? `Put under ‘${parent.parentTitle}’` : 'Make top level';
@@ -55,10 +57,16 @@ export function PreviewDialog() {
           <Row
             key={`${row.stepId}|${row.kind}|${row.chatId}`}
             class={ready(row) ? undefined : 'mu'}
-            cells={[titleOf(row), changeOf(row), <span title={reasonText(row.reason)}>{ready(row) ? 'Ready' : reasonText(row.reason)}</span>]}
+            cells={[titleOf(row), changeOf(row, now.plan.steps.some((x) => x.stepId === row.stepId && x.mode === 'newer')), <span title={reasonText(row.reason)}>{ready(row) ? 'Ready' : reasonText(row.reason)}</span>]}
           />
         ))}
       </ListView>
+      {rows.some((r) => r.reason === 'needs-archive-target') && (
+        <div class="msg inf">
+          <Icon name="warn" />
+          <span class="tx">{reasonText('needs-archive-target')}.</span>
+        </div>
+      )}
       {willRestart.map((id) => (
         <div class="msg inf">
           <Icon name="warn" />

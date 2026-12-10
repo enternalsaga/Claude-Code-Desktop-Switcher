@@ -1,24 +1,26 @@
-// "Merge chats" (sc21, sc26): preview and "Stage merge". Core joins the transcripts (append) oldest first; the other two ways
-// of the mockup wait for their services.
+// "Merge chats" (sc21, sc26): preview and "Stage merge". Into the newer keeps the newest chat and archives the others;
+// Append joins the transcripts into a new chat, oldest first. Summary waits for its service.
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
-import { profileName, stageMerge } from '../../pages/chats/actions/staging';
+import { profileName, stageMerge, type MergeMode } from '../../pages/chats/actions/staging';
 import { update } from '../../pages/chats/store';
 import { profiles } from '../../shell/store';
 
-export const mergeFor = signal<{ profileId: string; chats: ChatRow[]; data: ChatsListResult } | null>(null);
+export const mergeFor = signal<{ profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult } | null>(null);
 
-const modes = [
-  ['Into the newer', false],
-  ['Content · Append', true],
-  ['Content · Summary', false],
-] as const;
+const modes: [label: string, mode: MergeMode | null][] = [
+  ['Into the newer', 'newer'],
+  ['Content · Append', 'append'],
+  ['Content · Summary', null],
+];
 
-function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[]; data: ChatsListResult }) {
+function Open({ profileId, mode: first, chats, data }: { profileId: string; mode: MergeMode; chats: ChatRow[]; data: ChatsListResult }) {
+  const [mode, setMode] = useState(first);
+  const newer = mode === 'newer';
   const oldestFirst = [...chats].sort((a, b) => (a.activity ?? 0) - (b.activity ?? 0));
   const newest = oldestFirst[oldestFirst.length - 1];
   const [title, setTitle] = useState(`${newest.title} (merged)`);
@@ -35,16 +37,16 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
   const running = profiles.value.some((p) => p.harness === 'claude' && p.id === profileId && p.running);
 
   const stage = () => {
-    stageMerge({ profileId, chats: oldestFirst.map((c) => ({ id: c.id, title: c.title })), title: title.trim() });
+    stageMerge({ profileId, mode, chats: oldestFirst.map((c) => ({ id: c.id, title: c.title })), title: newer ? '' : title.trim() });
     update(profileId, { ticked: new Set() });
     close();
   };
 
   const facts = [
-    ['Archived', `${chats.length} chats → Storage > Archived, can be restored`],
-    ['Child sessions', children.length ? `${children.length} (${children.map((t) => `‘${t}’`).join(', ')}) move under the new chat` : 'none'],
+    ['Archived', `${newer ? chats.length - 1 : chats.length} chat${newer && chats.length === 2 ? '' : 's'} → Storage > Archived, can be restored`],
+    ['Child sessions', children.length ? `${children.length} (${children.map((t) => `‘${t}’`).join(', ')}) move under the ${newer ? 'kept' : 'new'} chat` : 'none'],
     ['Runs', 'at Apply, after the moves and re-parents'],
-    ['Backups', 'every replaced file first · a failed write takes everything back'],
+    ['Backups', newer ? 'every archived chat is in the archive before its record goes' : 'every replaced file first · a failed write takes everything back'],
   ];
 
   return (
@@ -52,7 +54,7 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
       title={`Merge ${chats.length} chats · ${profileName(profileId)}`}
       wide
       onClose={close}
-      summary={`${chats.length} chats · Append`}
+      summary={`${chats.length} chats · ${newer ? 'Into the newer' : 'Append'}`}
       actions={
         <>
           <button type="button" class="ib bd" aria-label="Cancel" title="Cancel" onClick={close}>
@@ -66,8 +68,8 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
       }
     >
       <div class="seg" role="radiogroup" aria-label="How to merge" style={{ alignSelf: 'flex-start' }}>
-        {modes.map(([label, on]) => (
-          <button type="button" role="radio" aria-checked={on} aria-pressed={on} disabled={!on} title={on ? undefined : 'Available in a later version'}>
+        {modes.map(([label, value]) => (
+          <button type="button" role="radio" aria-checked={value === mode} aria-pressed={value === mode} disabled={!value} title={value ? undefined : 'Available in a later version'} onClick={() => value && setMode(value)}>
             {label}
           </button>
         ))}
@@ -80,8 +82,8 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
               c.title,
               <span class="tm">{c.when}</span>,
               <span class="ds skip">
-                <Icon name="archive" />
-                Joined {i + 1} of {chats.length} · archive
+                <Icon name={newer && c === newest ? 'check' : 'archive'} />
+                {newer ? (c === newest ? 'Kept' : 'Archive') : `Joined ${i + 1} of ${chats.length} · archive`}
               </span>,
             ]}
           />
@@ -90,7 +92,9 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
       <dl class="kv">
         <dt>Resulting chat</dt>
         <dd>
-          <input type="text" class="ttl-in" aria-label="Title of the new chat" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+          {newer ? `‘${newest.title}’, unchanged` : (
+            <input type="text" class="ttl-in" aria-label="Title of the new chat" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
+          )}
         </dd>
         {facts.map(([name, value]) => (
           <>
@@ -99,10 +103,12 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRow[];
           </>
         ))}
       </dl>
-      <div class="msg inf">
-        <Icon name="warn" />
-        <span class="tx">Unofficial format. Claude compacts the long result; history a chat had already compacted stays only in the archive.</span>
-      </div>
+      {!newer && (
+        <div class="msg inf">
+          <Icon name="warn" />
+          <span class="tx">Unofficial format. Claude compacts the long result; history a chat had already compacted stays only in the archive.</span>
+        </div>
+      )}
       {running && (
         <div class="msg inf">
           <Icon name="warn" />

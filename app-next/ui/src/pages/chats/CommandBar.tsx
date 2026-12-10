@@ -1,4 +1,4 @@
-// Under the list: what can be done with the ticked chats. Move, Set parent and Merge only stage; Apply is on the strip.
+// Under the list: what can be done with the ticked chats. Move, Set parent, Merge and Archive only stage; Apply is on the strip.
 import { Icon, type IconName } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { mergeFor } from '../../dialogs/merge/MergeDialog';
@@ -6,7 +6,7 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
 import { parentFor } from './actions/ParentDialog';
-import { stageMove, stageParent } from './actions/staging';
+import { stageArchive, stageMove, stageParent, type MergeMode } from './actions/staging';
 import { update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
@@ -75,6 +75,15 @@ export function CommandBar({ profile, state }: { profile: ShellProfile; state: P
     stageMove(profile.id, target.id, refs);
     clear();
   };
+  const archive = () => {
+    stageArchive(profile.id, refs);
+    clear();
+  };
+  const openMerge = (mode: MergeMode) => (mergeFor.value = { profileId: profile.id, mode, chats: rows, data: state.data! });
+  const merges: MenuEntry[] = [
+    { label: 'Into the newer', icon: 'merge', onSelect: () => openMerge('newer') },
+    { label: 'Content…', icon: 'layers', onSelect: () => openMerge('append') },
+  ];
   const topLevel = () => {
     stageParent(profile.id, refs, null);
     clear();
@@ -108,9 +117,17 @@ export function CommandBar({ profile, state }: { profile: ShellProfile; state: P
       {n > 0 && claude && (
         <>
           <span class="sep" />
-          <Off label="Archive…" icon="archive" />
+          <Act label="Archive…" icon="archive" onClick={archive} />
           <Act label="Set parent…" icon="tree" onClick={() => (parentFor.value = { profileId: profile.id, chats: refs, data: state.data! })} />
-          <Act label="Merge" icon="merge" why={n < 2 ? 'Tick two chats or more' : undefined} onClick={() => (mergeFor.value = { profileId: profile.id, chats: rows, data: state.data! })} />
+          {n < 2 ? (
+            <Act label="Merge" icon="merge" why="Tick two chats or more" onClick={() => {}} />
+          ) : (
+            <MenuButton label="Merge" class="btn" up entries={merges}>
+              <Icon name="merge" />
+              Merge
+              <Icon name="chevD" />
+            </MenuButton>
+          )}
         </>
       )}
       <span class="ml">

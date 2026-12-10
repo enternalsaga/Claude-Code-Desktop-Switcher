@@ -53,10 +53,11 @@ function remaining(s: Staged, approved: BatchPlan, rows: BatchRow[]): Staged {
     moves: s.moves.filter((m) => !planned.moves.includes(m) || has('move', m.id, m.from)),
     parents: s.parents.filter((p) => !planned.parents.includes(p) || has('reparent', p.id, p.profileId)),
     merges: s.merges.filter((m) => !planned.merges.includes(m) || m.chats.some((c) => has('merge', c.id, m.profileId))),
+    archives: s.archives.filter((a) => !planned.archives.includes(a) || has('archive', a.id, a.profileId)),
   };
 }
 
-const verbs: Record<string, string> = { move: 'copied', reparent: 're-parented', merge: 'merged' };
+const verbs: Record<string, string> = { move: 'copied', reparent: 're-parented', merge: 'merged', archive: 'archived' };
 
 function summary(result: BatchResult): { ok: boolean; text: string } {
   const own = result.rows.filter((r) => r.kind in verbs);
