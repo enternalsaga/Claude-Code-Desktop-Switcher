@@ -5,12 +5,14 @@ import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { openMissing } from '../../dialogs/missing/store';
 import { addAccount, addShortcuts, deleteProfile, renameProfile } from '../../dialogs/profile/store';
 import { startUpdatePoll, stopStuck, stuck } from '../../shell/notices/profileNotices';
-import { harnesses, type ShellProfile } from '../../shell/store';
+import { harnesses, reading, refreshQuota, type ShellProfile } from '../../shell/store';
 import { addCodexShortcuts, codexAdding } from '../chats/harness/CodexAccount';
 import { launchHarness } from '../chats/harness/profiles';
 import { busy, launch, openFolder, quit, restart } from './actions';
 
 const missing = (p: ShellProfile): MenuEntry => ({ label: 'Why is a chat missing?', icon: 'search', onSelect: () => openMissing(p) });
+
+const quotaEntry = (p: ShellProfile): MenuEntry => ({ label: 'Refresh quota', icon: 'refresh', disabled: reading.value.has(p.key) ? 'Reading the quota' : undefined, onSelect: () => void refreshQuota(p) });
 
 // only what the harness has: Antigravity has nothing here but Launch
 export function profileMenu(p: ShellProfile): MenuEntry[] {
@@ -19,6 +21,7 @@ export function profileMenu(p: ShellProfile): MenuEntry[] {
       { label: 'Add account', icon: 'plus', onSelect: () => (codexAdding.value = true) },
       { label: 'Rename…', icon: 'pencil', keys: 'F2', onSelect: () => renameProfile(p) },
       { label: 'Add shortcuts', icon: 'shortcut', onSelect: () => void addCodexShortcuts(p) },
+      quotaEntry(p),
       'separator',
       missing(p),
     ];
@@ -30,6 +33,7 @@ export function profileMenu(p: ShellProfile): MenuEntry[] {
     { label: 'Rename…', icon: 'pencil', keys: 'F2', onSelect: () => renameProfile(p) },
     { label: 'Add shortcuts', icon: 'shortcut', onSelect: () => void addShortcuts(p) },
     { label: 'Open folder', icon: 'folder', onSelect: () => openFolder(p) },
+    quotaEntry(p),
     'separator',
     { label: 'Quit', icon: 'x', disabled: needsRunning, onSelect: () => void quit(p) },
     { label: 'Restart', icon: 'refresh', disabled: needsRunning, onSelect: () => void restart(p) },

@@ -1,6 +1,8 @@
 // The state of the shell. Pages draw from these signals at once; reads from the host refresh them behind.
 import { signal } from '@preact/signals';
-import { BridgeFailure, call, type ProfileQuota } from '../bridge';
+import { BridgeFailure, call, on, type ProfileQuota } from '../bridge';
+import { staleNotice } from './quota';
+import { clock } from './time';
 import { harnessProfiles } from '../pages/chats/harness/profiles';
 import { statusText } from './statusText';
 
@@ -51,9 +53,43 @@ export function hideNotice(id: string) {
   if (notices.value.some((n) => n.id === id)) notices.value = notices.value.filter((n) => n.id !== id);
 }
 
-function report(error: unknown) {
+function report(error: unknown, id = 'load') {
   const text = error instanceof BridgeFailure ? statusText(error.code, { message: error.message }).text : String(error);
-  showNotice({ id: 'load', kind: 'warn', text, dismiss: () => hideNotice('load') });
+  showNotice({ id, kind: 'warn', text, dismiss: () => hideNotice(id) });
+}
+
+/** The profiles whose quota "Refresh quota" is reading now: their bars show it. */
+export const reading = signal<ReadonlySet<string>>(new Set());
+
+// never over a newer reading: the host can push one before it has answered the click
+function setQuota(key: string, quota: ProfileQuota) {
+  profiles.value = profiles.value.map((p) => (p.key === key && (quota.capturedAt ?? '') >= (p.quota?.capturedAt ?? '') ? { ...p, quota } : p));
+}
+
+const quotaNotice = (key: string) => `quota-${key}`;
+
+// Claude recorded a new reading after the click
+on('quota.changed', ({ profileKey, quota }) => {
+  setQuota(profileKey, quota);
+  hideNotice(quotaNotice(profileKey));
+});
+
+export async function refreshQuota(p: ShellProfile) {
+  if (reading.value.has(p.key)) return;
+  const id = quotaNotice(p.key);
+  hideNotice(id);
+  reading.value = new Set([...reading.value, p.key]);
+  try {
+    const { quota, trayHint, running } = await call('quota.refresh', { profileKey: p.key });
+    setQuota(p.key, quota);
+    const newer = profiles.value.find((x) => x.key === p.key)?.quota?.capturedAt !== quota.capturedAt;
+    if (trayHint && !newer)
+      showNotice({ id, kind: 'info', text: staleNotice(p.name, running, quota.capturedAt ? clock(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
+  } catch (error) {
+    report(error, id);
+  } finally {
+    reading.value = new Set([...reading.value].filter((key) => key !== p.key));
+  }
 }
 
 /** The old switcher can start or stop at any time: asked again at each refresh and when the window gets the focus. */

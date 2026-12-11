@@ -10,7 +10,7 @@ import { launchHarness } from '../pages/chats/harness/profiles';
 import { drive, needsAction } from '../pages/drive/store';
 import { busy, launch } from '../pages/profile/actions';
 import { profileMenu } from '../pages/profile/ProfileHeader';
-import { harnesses, page, profiles, rail, selected, type Page, type ShellProfile } from './store';
+import { harnesses, page, profiles, rail, reading, selected, type Page, type ShellProfile } from './store';
 import { barLabel, barLevel, percent } from './quota';
 import { clock } from './time';
 
@@ -68,8 +68,9 @@ function Bar({ window, value }: { window: '5h' | 'wk'; value: number | null }) {
 }
 
 function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
+  const busyBars = reading.value.has(p.key);
   return (
-    <button type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}`} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
+    <button type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`pr${isOn(p) ? ' on' : ''}${p.quota?.stale ? ' stale' : ''}${busyBars ? ' reading' : ''}`} aria-busy={busyBars || undefined} aria-current={isOn(p) ? 'page' : undefined} title={title(harness, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
       <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
       <span class="nm">
         <span>

@@ -33,11 +33,19 @@ public sealed partial class QuotaService
         return dirs;
     }
 
+    /// <summary>The usage history of a Claude profile: the one that is there, else where it would appear. Null without a folder.</summary>
+    public static string? ClaudeHistoryFile(QuotaProfile? profile)
+    {
+        var dirs = (profile?.UsageDirs ?? []).Where(d => d.Length > 0).ToList();
+        var there = dirs.Select(d => Path.Combine(d, History)).FirstOrDefault(File.Exists);
+        return there ?? (dirs.FirstOrDefault(Directory.Exists) is { } folder ? Path.Combine(folder, History) : null);
+    }
+
     private ProfileQuota ReadClaude(QuotaProfile? profile, string id, DateTime nowUtc)
     {
         const string nothing = "Claude has not recorded usage yet";
-        var file = (profile?.UsageDirs ?? []).Where(d => d.Length > 0).Select(d => Path.Combine(d, History)).FirstOrDefault(File.Exists);
-        if (file is null) return None("claude", id, nothing);
+        var file = ClaudeHistoryFile(profile);
+        if (file is null || !File.Exists(file)) return None("claude", id, nothing);
 
         UsageHistory? history;
         try { history = Cached(file, path => ParseUsageHistory(ReadText(path))); }

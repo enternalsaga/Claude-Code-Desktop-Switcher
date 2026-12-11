@@ -481,6 +481,21 @@ export interface QuotaAllResult {
   quotas: ProfileQuota[];
 }
 
+export interface QuotaChangedEvent {
+  profileKey: string;
+  quota: ProfileQuota;
+}
+
+export interface QuotaRefreshRequest {
+  profileKey: string;
+}
+
+export interface QuotaRefreshResult {
+  quota: ProfileQuota;
+  trayHint: boolean;
+  running: boolean;
+}
+
 export interface QuotaWindow {
   usedPercent: number;
   resetsAt: string | null;
@@ -863,6 +878,7 @@ export interface Methods {
   'profiles.list': { params: undefined; result: ProfileSummary[] };
   'profiles.updates': { params: undefined; result: ProfilesUpdates };
   'quota.all': { params: undefined; result: QuotaAllResult };
+  'quota.refresh': { params: QuotaRefreshRequest; result: QuotaRefreshResult };
   'routing.openDefaultApps': { params: undefined; result: RoutingOpened };
   'routing.set': { params: RoutingSetRequest; result: RoutingResult };
   'settings.read': { params: undefined; result: SettingsView };
@@ -893,4 +909,5 @@ export interface Methods {
 export interface Events {
   'job.done': JobDoneEvent;
   'job.progress': JobProgressEvent;
+  'quota.changed': QuotaChangedEvent;
 }

@@ -23,6 +23,9 @@
 /* a stale reading: an outline for the track and a faded fill; the label keeps its contrast */
 .pr.stale .qb span:not(.unk){background:transparent;box-shadow:inset 0 0 0 1px var(--track)}
 .pr.stale .qb i{opacity:.55}
+.pr.reading .qb{animation:qb-read .6s ease-in-out infinite alternate}
+@keyframes qb-read{to{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.pr.reading .qb{animation:none;opacity:.4}}
 .add{display:flex;align-items:center;gap:6px;padding:2px 12px 6px 32px;color:var(--muted)}
 .add:hover{color:var(--ink)}
 .hr{height:1px;background:var(--line);margin:4px 12px;flex:none}
