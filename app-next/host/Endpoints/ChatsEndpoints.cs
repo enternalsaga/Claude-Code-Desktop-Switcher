@@ -58,15 +58,20 @@ public sealed class ChatSnapshot
 public static class ChatsEndpoints
 {
     private static readonly ConcurrentDictionary<string, ChatSnapshot> Read = new(StringComparer.OrdinalIgnoreCase);
+    // what the sizes need of every profile's records, read once a run; starts from what the last Storage scan kept
+    private static readonly Lazy<ScanCache> Records = new(() => ScanCache.Load(StorageEndpoints.Here().CachePath));
 
     public static void Register(Dispatcher calls)
     {
         calls.Handle<ChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<ChatsRefreshRequest, ChatsListResult>((r, progress, cancel) => Task.FromResult(Refresh(r.ProfileId, progress, cancel)));
-        calls.Handle<ChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => Sizes(Read, r.ProfileId, chats => StorageInventory.ClaudeSizes(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects"),
-            chats.Where(c => !string.IsNullOrEmpty(c.Cli)).Select(c => (c.ChatId, c.Cli!))))));
+        calls.Handle<ChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => Sizes(Read, r.ProfileId, chats =>
+        {
+            var roots = StorageEndpoints.Here().Roots();
+            return StorageInventory.ClaudeSizes(roots.ClaudeProjects, chats.Where(c => !string.IsNullOrEmpty(c.Cli)).Select(c => (c.ChatId, c.Cli!)),
+                roots.ClaudeProfiles, Records.Value);
+        })));
     }
 
     /// <summary>The sizes of the chats of a profile's list; none while it has not been read.</summary>

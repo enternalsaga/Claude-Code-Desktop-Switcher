@@ -53,7 +53,7 @@ public static partial class StorageInventory
         }
         foreach (var r in refs)
         {
-            var id = r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);
+            var id = Current(r);
             if (!by.TryGetValue(id, out var b)) by[id] = b = new Builder("claude", id);
             b.Parts.Add(new StoragePart("profile-meta", r.File.FullName, "file", r.File.Length, r.File.LastWriteTimeUtc.Ticks, r.ProfileId));
             b.Profile(r.ProfileId, r.ProfileName);
@@ -79,24 +79,29 @@ public static partial class StorageInventory
         }).ToList();
     }
 
+    private static string Current(ProfileRef r) => r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);
+
     // An earlier transcript that is the current one of no record goes to the chat that listed it last. One that another
     // record still shows stays a row of its own, so removing one chat never takes what another one opens.
+    private static IEnumerable<(string Chat, string Earlier)> EarlierOf(List<ProfileRef> refs)
+    {
+        var current = refs.Select(Current).ToHashSet(Same);
+        var taken = new HashSet<string>(Same);
+        foreach (var r in refs.OrderByDescending(r => r.Meta.Activity ?? Milliseconds(r.File.LastWriteTimeUtc.Ticks)))
+            foreach (var id in r.Meta.Prior ?? [])
+                if (!current.Contains(id) && taken.Add(id)) yield return (Current(r), id);
+    }
+
     private static void JoinPrior(Dictionary<string, Builder> by, List<ProfileRef> refs)
     {
-        static string Current(ProfileRef r) => r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);
-        var current = refs.Select(Current).ToHashSet(Same);
-        foreach (var r in refs.OrderByDescending(r => r.Meta.Activity ?? Milliseconds(r.File.LastWriteTimeUtc.Ticks)))
+        foreach (var (cli, id) in EarlierOf(refs))
         {
-            if (!by.TryGetValue(Current(r), out var chat)) continue;
-            foreach (var id in r.Meta.Prior ?? [])
-            {
-                if (current.Contains(id) || !by.Remove(id, out var earlier)) continue;
-                chat.Parts.AddRange(earlier.Parts.Select(p => p with { Role = "prior-" + p.Role }));
-                chat.AltTitle ??= earlier.AltTitle;
-                chat.Cwd ??= earlier.Cwd;
-                chat.Activity = Math.Max(chat.Activity, earlier.Activity);
-                if (earlier.Flags.DbUnreadable) chat.Flags = chat.Flags with { DbUnreadable = true };
-            }
+            if (!by.TryGetValue(cli, out var chat) || !by.Remove(id, out var earlier)) continue;
+            chat.Parts.AddRange(earlier.Parts.Select(p => p with { Role = "prior-" + p.Role }));
+            chat.AltTitle ??= earlier.AltTitle;
+            chat.Cwd ??= earlier.Cwd;
+            chat.Activity = Math.Max(chat.Activity, earlier.Activity);
+            if (earlier.Flags.DbUnreadable) chat.Flags = chat.Flags with { DbUnreadable = true };
         }
     }
 
