@@ -56,10 +56,10 @@ public static partial class StorageInventory
     }
 
     // the conversation files of an Antigravity data folder by conversation id
-    private static Dictionary<string, List<(FileInfo File, string Role)>> Conversations(string home)
+    private static Dictionary<string, List<(FileInfo File, string Role)>> Conversations(string home, Func<string, IReadOnlyList<FileSystemInfo>>? entries = null)
     {
         var byId = new Dictionary<string, List<(FileInfo File, string Role)>>(Same);
-        foreach (var file in DirMeasure.Entries(Path.Combine(home, "conversations")).OfType<FileInfo>())
+        foreach (var file in (entries ?? DirMeasure.Entries)(Path.Combine(home, "conversations")).OfType<FileInfo>())
         {
             var m = Regex.Match(file.Name, @"\A(.+?)\.(db|pb)(-wal|-shm)?\z", RegexOptions.IgnoreCase);
             if (!m.Success) continue;

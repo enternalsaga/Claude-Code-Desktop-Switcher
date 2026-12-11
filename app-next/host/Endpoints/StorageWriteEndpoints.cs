@@ -45,11 +45,13 @@ public sealed record StorageWriteContext(
 {
     /// <summary>What Clear asks codex.exe to do, for a chat whose files it does not edit itself.</summary>
     public Func<ICodexReset?> CodexReset { get; init; } = () => null;
+
+    public HeldScan Held { get; init; } = new();
 }
 
 /// <summary>
-/// Archive, delete, trim, summarize and restore. A plan only reads. Apply measures the sessions again, asks which apps run
-/// now and lets Core check each session with StorageGuard before it touches it.
+/// Archive, delete, trim, summarize and restore. A plan only reads. Apply looks at the picked sessions again, asks which apps
+/// run now and lets Core check each session with StorageGuard before it touches it.
 /// </summary>
 public static class StorageWriteEndpoints
 {
@@ -59,7 +61,7 @@ public static class StorageWriteEndpoints
     {
         calls.Handle<StorageTargetOptionsRequest, StorageTargetOptions>(_ => Task.Run(() => Options(context())));
         calls.Handle<StorageTargetSetRequest, StorageTargetView>(r => Run(() => SetTarget(context(), r)));
-        calls.HandleJob<StoragePlanRequest, StoragePlanView>((r, progress, cancel) => Run(() => Plan(context(), r, progress, cancel)));
+        calls.HandleJob<StoragePlanRequest, StoragePlanView>((r, _, cancel) => Run(() => Plan(context(), r, cancel)));
         calls.HandleJob<StorageApplyRequest, StorageApplyView>((r, progress, cancel) => Run(() => Apply(context(), r, progress, cancel)));
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));
         calls.HandleJob<StorageArchivedApplyRequest, StorageApplyView>((r, progress, cancel) => Run(() => ArchivedApply(context(), r, progress, cancel)));
@@ -90,13 +92,16 @@ public static class StorageWriteEndpoints
 
     // ---- the live sessions -------------------------------------------------------------------------------------------------
 
-    private static List<StorageSession> Pick(StorageWriteContext c, IReadOnlyList<string> keys, IProgress<CoreProgress> progress, CancellationToken cancel)
+    private sealed record Picked(IReadOnlyList<StorageSession> Sessions, IReadOnlyList<StorageRefusal> Refused, IReadOnlyList<string> Gone, bool Stopped);
+
+    // UI-39: from the held scan, never a new walk of every folder. As in the PowerShell app, which acted on its scan; unlike
+    // it, the picked sessions and what the profile records say of them are looked at again, and a difference refuses the row.
+    private static Picked Pick(StorageWriteContext c, IReadOnlyList<string> keys, CancellationToken cancel)
     {
-        var cache = ScanCache.Load(c.CachePath);
-        var scan = StorageInventory.Get(c.Roots(), cache, progress, cancel);
-        cancel.ThrowIfCancellationRequested();
-        var wanted = keys.ToHashSet(StringComparer.Ordinal);
-        return scan.Sessions.Where(s => wanted.Contains(s.Key)).ToList();
+        var held = c.Held.Last ?? throw new StorageException("Scan first.");
+        var now = StorageInventory.Recheck(c.Roots(), held, keys, ScanCache.Load(c.CachePath), cancel);
+        var known = now.Sessions.Select(s => s.Key).Concat(now.Refused.Select(r => r.Session.Key));
+        return new(now.Sessions, now.Refused, keys.Except(known).ToList(), held.Cancelled);
     }
 
     private static bool InPlace(StorageSession s) => s.Harness is "claude" or "codex" && !s.Is.Subagent;
@@ -125,10 +130,11 @@ public static class StorageWriteEndpoints
         return "";
     }
 
-    private static StoragePlanView Plan(StorageWriteContext c, StoragePlanRequest r, IProgress<CoreProgress> progress, CancellationToken cancel)
+    private static StoragePlanView Plan(StorageWriteContext c, StoragePlanRequest r, CancellationToken cancel)
     {
         if (r.Action is not ("archive" or "delete" or "trim" or "summarize" or "clear")) throw new StorageException("unknown action");
-        var sessions = Pick(c, r.Keys, progress, cancel);
+        var picked = Pick(c, r.Keys, cancel);
+        var sessions = picked.Sessions;
         var target = ArchiveTargetSetting.Get(c.Settings);
         var options = new StorageGuardOptions(c.Running(), IncludeRecent: r.Include);
         var machine = c.Machine();
@@ -150,11 +156,13 @@ public static class StorageWriteEndpoints
             if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why));
             else safe.Add(s);
         }
-        blocked.AddRange(r.Keys.Except(sessions.Select(s => s.Key)).Select(k => new StorageBlockedItem(k, k, "This session is no longer there. Scan again.")));
+        blocked.AddRange(picked.Refused.Select(x => new StorageBlockedItem(x.Session.Key, x.Session.Title, x.Reason)));
+        blocked.AddRange(picked.Gone.Select(k => new StorageBlockedItem(k, k, StorageInventory.NoLongerThere)));
         var (title, ok, text) = r.Action == "clear" ? ConfirmClear(safe, safe.Select(s => cleared[s.Key]).ToList()) : Confirm(c, r.Action, safe, tools, target);
         if (cacheOnly > 0)
             text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: " +
                     "they are deleted for good and do not go to the Recycle Bin.";
+        if (picked.Stopped && safe.Count > 0) text += "\n\nThe sizes come from a scan that was stopped.";
         // for clear the page lists the rows itself, the refused ones included
         if (blocked.Count > 0 && r.Action != "clear")
             text += "\n\nLeft out:\n" + string.Join('\n', blocked.Take(8).Select(b => $"- {b.Title}: {b.Reason}")) +
@@ -248,18 +256,19 @@ public static class StorageWriteEndpoints
     private static StorageApplyView Apply(StorageWriteContext c, StorageApplyRequest r, IProgress<CoreProgress> progress, CancellationToken cancel)
     {
         if (r.Action is not ("archive" or "delete" or "trim" or "summarize" or "clear")) throw new StorageException("unknown action");
-        var picked = Pick(c, r.Keys, progress, cancel);
+        var picked = Pick(c, r.Keys, cancel);
         var target = r.Action is "delete" or "clear" ? null : c.Target() ?? throw new StorageException("Choose where archives go first.");
         var tools = r.Action == "summarize" ? c.Tools() : [];
         var results = new List<StorageResultItem>();
         var sessions = new List<StorageSession>();
         var gate = new StorageClearer(c.Roots(), c.Machine());
-        foreach (var s in picked)
+        foreach (var s in picked.Sessions)
         {
             if (Block(s, r.Action, target?.Kind, tools.Count > 0, gate) is { Length: > 0 } why) results.Add(new(s.Key, s.Title, "skipped", why));
             else sessions.Add(s);
         }
-        results.AddRange(r.Keys.Except(picked.Select(s => s.Key)).Select(k => new StorageResultItem(k, k, "skipped", "This session is no longer there.")));
+        results.AddRange(picked.Refused.Select(x => new StorageResultItem(x.Session.Key, x.Session.Title, "skipped", x.Reason)));
+        results.AddRange(picked.Gone.Select(k => new StorageResultItem(k, k, "skipped", StorageInventory.NoLongerThere)));
 
         var titles = sessions.ToDictionary(s => s.Key, s => s.Title);
         StorageResultItem Item(string key, bool ok, bool skipped, string reason, IReadOnlyList<string> warnings) =>
@@ -299,7 +308,15 @@ public static class StorageWriteEndpoints
             }
         }
         finally { (machine.CodexRpc?.Target as IDisposable)?.Dispose(); }
+        Follow(c, r.Action, results.Where(x => x.Status == "done").Select(x => x.Key).ToList());
         return new(results, cancel.IsCancellationRequested);
+    }
+
+    // what we changed ourselves is not a change to refuse next time; a refused row waits for the user's Scan
+    private static void Follow(StorageWriteContext c, string action, List<string> done)
+    {
+        if (action is "archive" or "delete") c.Held.Change(scan => StorageInventory.Remove(scan, done));
+        else c.Held.Change(scan => StorageInventory.Remeasure(c.Roots(), scan, done));
     }
 
     // ---- the archives ------------------------------------------------------------------------------------------------------
@@ -466,7 +483,7 @@ public static class StorageWriteEndpoints
                 ? new DriveArchiveStore(d.Root, sync.Machine().Id, d.Key).PathMap(machine, sync.PathRoots())
                 : new Dictionary<string, string>(),
             path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose())
-        { CodexReset = () => new CodexExeReset(CodexExe) };
+        { CodexReset = () => new CodexExeReset(CodexExe), Held = HeldScan.Shared };
     }
 }
 

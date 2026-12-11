@@ -25,6 +25,7 @@ public sealed class StorageWriteEndpointsTests : IDisposable
     private bool oldRunning;
     private readonly bool driveReady = false;
     private string otherMachine = "";
+    private readonly HeldScan held = new();
 
     public StorageWriteEndpointsTests()
     {
@@ -35,7 +36,7 @@ public sealed class StorageWriteEndpointsTests : IDisposable
         settings = new SettingsStore(Path.Combine(temp.Path, "settings.json"));
         calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
         StorageWriteEndpoints.Register(calls, () => new StorageWriteContext(
-            () => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [], [], []),
+            Roots,
             Path.Combine(temp.Path, "switcher", "storage-cache.json"), Path.Combine(temp.Path, "switcher", "work"), settings,
             () => new StorageMachine(_ => false, _ => new StorageVolume(DriveType.Fixed, false, 0, 100_000),
                 path => { recycled.Add(path); File.Delete(path); }, Clock: () => now),
@@ -43,7 +44,7 @@ public sealed class StorageWriteEndpointsTests : IDisposable
             () => ArchiveTargetSetting.Get(settings) is { } t ? new StorageStore(new LocalArchiveStore(t.Path, "this", () => now), "this", t.Kind) : null,
             Archives, () => driveReady, () => ["claude"],
             (_, prompt, _, _) => { prompts.Add(prompt); return "## Summary\nShort."; },
-            _ => new Dictionary<string, string>(), opened.Add));
+            _ => new Dictionary<string, string>(), opened.Add) { Held = held });
     }
 
     public void Dispose() => temp.Dispose();
@@ -54,6 +55,11 @@ public sealed class StorageWriteEndpointsTests : IDisposable
         yield return new("Local archives", _ => otherMachine.Length > 0 ? otherMachine : "local",
             () => new LocalArchiveStore(t.Path, "this").List(), () => new LocalArchiveStore(t.Path, "this"));
     }
+
+    private StorageRoots Roots() => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [], [], []);
+
+    // what the page's Scan button leaves behind for the actions
+    private void Scan(bool stopped = false) => held.Keep(StorageInventory.Get(Roots()) with { Cancelled = stopped });
 
     private async Task<JsonElement> Send(string method, object parameters) => JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(
         new { id = 1, method, @params = parameters })))!).RootElement;
@@ -72,9 +78,19 @@ public sealed class StorageWriteEndpointsTests : IDisposable
         throw new TimeoutException("no job.done");
     }
 
-    private Task<JsonElement> Plan(string action, params string[] include) => Job("storage.plan", new { action, keys = new[] { Key }, include });
+    private Task<JsonElement> Plan(string action, params string[] include)
+    {
+        Scan();
+        return Job("storage.plan", new { action, keys = new[] { Key }, include });
+    }
 
-    private async Task<(string Status, string Reason)> Apply(string action, params string[] include)
+    private Task<(string Status, string Reason)> Apply(string action, params string[] include)
+    {
+        Scan();
+        return ApplyHeld(action, include);
+    }
+
+    private async Task<(string Status, string Reason)> ApplyHeld(string action, params string[] include)
     {
         var result = Assert.Single((await Job("storage.apply", new { action, keys = new[] { Key }, include })).GetProperty("results").EnumerateArray());
         return (result.GetProperty("status").GetString()!, result.GetProperty("reason").GetString()!);
@@ -204,10 +220,80 @@ public sealed class StorageWriteEndpointsTests : IDisposable
     [Fact]
     public async Task AnUnknownKeyIsSkippedNotGuessed()
     {
+        Scan();
         var result = await Job("storage.apply", new { action = "delete", keys = new[] { "claude:gone" }, include = None });
 
         Assert.Equal("skipped", result.GetProperty("results")[0].GetProperty("status").GetString());
         Assert.True(File.Exists(transcript));
+    }
+
+    [Theory]
+    [InlineData("storage.plan")]
+    [InlineData("storage.apply")]
+    public async Task WithoutAScanNothingIsLookedForAndTheUserIsAskedToScan(string method)
+    {
+        await Send(method, new { action = "delete", keys = new[] { Key }, include = None });
+
+        while (posted.TryTake(out var message, TimeSpan.FromSeconds(30)))
+            if (message.GetProperty("event").GetString() == "job.done")
+            {
+                var data = message.GetProperty("data");
+                Assert.False(data.GetProperty("ok").GetBoolean());
+                Assert.Contains("Scan first", data.ToString());
+                Assert.True(File.Exists(transcript));
+                return;
+            }
+        Assert.Fail("no job.done");
+    }
+
+    // a session made after the scan: a walk of every folder would find it, the held scan does not have it
+    [Theory]
+    [InlineData("clear")]
+    [InlineData("delete")]
+    [InlineData("archive")]
+    [InlineData("trim")]
+    public async Task APlanTakesTheRowFromTheHeldScan(string action)
+    {
+        const string Later = "99999999-2222-3333-4444-555555555555";
+        Scan();
+        temp.Write($@"claude\projects\D--p\{Later}.jsonl", "{}\n");
+
+        var plan = await Job("storage.plan", new { action, keys = new[] { Key, "claude:" + Later }, include = None });
+
+        var blocked = plan.GetProperty("blocked").EnumerateArray().ToDictionary(b => b.GetProperty("key").GetString()!, b => b.GetProperty("reason").GetString()!);
+        Assert.Equal(StorageInventory.NoLongerThere, blocked["claude:" + Later]);
+        Assert.NotEqual(StorageInventory.NoLongerThere, blocked.GetValueOrDefault(Key));
+        Assert.NotEqual(StorageInventory.ChangedSinceScan, blocked.GetValueOrDefault(Key));
+    }
+
+    [Fact]
+    public async Task ARowThatChangedSinceTheScanIsRefusedAndKept()
+    {
+        Scan();
+        File.AppendAllText(transcript, "{}\n");
+
+        Assert.Equal(("skipped", StorageInventory.ChangedSinceScan), await ApplyHeld("delete", Key));
+        Assert.True(File.Exists(transcript));
+        // not measured again for the user: that is the next Scan's
+        Assert.Equal(("skipped", StorageInventory.ChangedSinceScan), await ApplyHeld("delete", Key));
+    }
+
+    [Fact]
+    public async Task ARemovedRowLeavesTheHeldScan()
+    {
+        Assert.Equal("done", (await Apply("delete")).Status);
+
+        Assert.Empty(held.Last!.Sessions);
+    }
+
+    [Fact]
+    public async Task ThePlanSaysWhenItsScanWasStopped()
+    {
+        Scan(stopped: true);
+
+        var plan = await Job("storage.plan", new { action = "delete", keys = new[] { Key }, include = None });
+
+        Assert.Contains("from a scan that was stopped", plan.GetProperty("text").GetString());
     }
 
     [Theory]

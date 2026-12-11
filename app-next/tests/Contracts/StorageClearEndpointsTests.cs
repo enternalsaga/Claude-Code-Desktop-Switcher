@@ -22,22 +22,28 @@ public sealed class StorageClearEndpointsTests : IDisposable
     private bool oldRunning;
     private readonly DateTimeOffset now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
 
+    private readonly HeldScan held = new();
+    // off: the actions go on with what is held, as the page does between two scans
+    private bool rescan = true;
+
+    private StorageRoots Roots() => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [],
+        [new CodexProfile("fx", "Fixture", false, Path.Combine(temp.Path, "codex"), null, null)],
+        [new StorageHome("ag", "Agy", Path.Combine(temp.Path, "agy"))])
+        with { ClaudeProfiles = [new("Work", "Work", Path.Combine(temp.Path, "profile"), false)] };
+
     public StorageClearEndpointsTests()
     {
         calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
         var settings = new SettingsStore(Path.Combine(temp.Path, "settings.json"));
         StorageWriteEndpoints.Register(calls, () => new StorageWriteContext(
-            () => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [],
-                [new CodexProfile("fx", "Fixture", false, Path.Combine(temp.Path, "codex"), null, null)],
-                [new StorageHome("ag", "Agy", Path.Combine(temp.Path, "agy"))])
-                with { ClaudeProfiles = [new("Work", "Work", Path.Combine(temp.Path, "profile"), false)] },
+            Roots,
             Path.Combine(temp.Path, "switcher", "storage-cache.json"), Path.Combine(temp.Path, "switcher", "work"), settings,
             () => new StorageMachine(_ => false, _ => new StorageVolume(DriveType.Fixed, false, 0, 100_000),
                 path => { recycled.Add(path); File.Delete(path); }, Clock: () => now),
             () => running,
             () => ArchiveTargetSetting.Get(settings) is { } t ? new StorageStore(new LocalArchiveStore(t.Path, "this", () => now), "this", t.Kind) : null,
             () => [], () => false, () => ["claude"],
-            (_, _, _, _) => "", _ => new Dictionary<string, string>(), _ => { }) { CodexReset = () => reset });
+            (_, _, _, _) => "", _ => new Dictionary<string, string>(), _ => { }) { CodexReset = () => reset, Held = held });
     }
 
     public void Dispose() => temp.Dispose();
@@ -71,6 +77,7 @@ public sealed class StorageClearEndpointsTests : IDisposable
 
     private async Task<JsonElement> Job(string method, object parameters)
     {
+        if (rescan) held.Keep(StorageInventory.Get(Roots()));
         var reply = JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(new { id = 1, method, @params = parameters })))!).RootElement;
         Assert.True(reply.GetProperty("ok").GetBoolean(), reply.ToString());
         while (posted.TryTake(out var message, TimeSpan.FromSeconds(30)))
@@ -98,6 +105,19 @@ public sealed class StorageClearEndpointsTests : IDisposable
         var plan = await Job("storage.plan", new { action, keys = new[] { Claude }, include = None });
 
         Assert.Contains("1 chat has earlier transcripts from being resumed: they are left as they are.", Text(plan, "text"));
+    }
+
+    [Fact]
+    public async Task AChatClearedIsDeletedNextWithoutANewScan()
+    {
+        var transcript = ClaudeChat();
+        Assert.Equal("done", (await Apply(Claude)).Status);
+        rescan = false;
+
+        var result = await Job("storage.apply", new { action = "delete", keys = new[] { Claude }, include = new[] { Claude } });
+
+        Assert.True("done" == result.GetProperty("results")[0].GetProperty("status").GetString(), result.ToString());
+        Assert.False(File.Exists(transcript));
     }
 
     private Task<JsonElement> Plan(params string[] keys) => Job("storage.plan", new { action = "clear", keys, include = None });

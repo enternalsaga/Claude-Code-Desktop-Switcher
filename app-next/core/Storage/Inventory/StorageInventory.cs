@@ -13,7 +13,7 @@ public sealed record StorageTotal(int Sessions, long Bytes);
 
 public sealed record StorageInventoryResult(IReadOnlyList<StorageSession> Sessions, IReadOnlyList<StorageProfileFolder> Profiles,
     IReadOnlyDictionary<string, StorageTotal> ByHarness, long Bytes, int Files, int Reads, double Seconds, DateTimeOffset ScannedAt,
-    bool Cancelled, IReadOnlyList<string> Warnings);
+    bool Cancelled, IReadOnlyList<string> Warnings, IReadOnlyDictionary<string, IReadOnlyList<string>>? Earlier = null);
 
 /// <summary>
 /// Every session of Claude, Codex and Antigravity with its parts and sizes (Storage.Inventory.ps1). Read-only. A scan blocks:
@@ -27,6 +27,9 @@ public static partial class StorageInventory
     private sealed record Scan(ScanCache Cache, IProgress<CoreProgress>? Progress, List<string> Warnings, CancellationToken Ct)
     {
         private int done, total;
+
+        /// <summary>By transcript id of a Claude chat: the earlier ids its records list.</summary>
+        public Dictionary<string, IReadOnlyList<string>> Earlier { get; } = new(Same);
 
         public void Expect(string label, int more)
         {
@@ -118,7 +121,7 @@ public static partial class StorageInventory
             h => new StorageTotal(sessions.Count(s => s.Harness == h), sessions.Where(s => s.Harness == h).Sum(s => s.Bytes)));
         return new StorageInventoryResult(sessions, folders, byHarness, sessions.Sum(s => s.Bytes),
             sessions.Sum(s => s.Parts.Sum(p => p.Files)), scan.Cache.Reads, Math.Round(watch.Elapsed.TotalSeconds, 2),
-            DateTimeOffset.Now, cancelled, scan.Warnings);
+            DateTimeOffset.Now, cancelled, scan.Warnings, scan.Earlier);
     }
 
     /// <summary>Is the path that folder or below it (whole folder names, case ignored)?</summary>

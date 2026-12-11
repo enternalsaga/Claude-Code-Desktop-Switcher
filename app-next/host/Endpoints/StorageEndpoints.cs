@@ -29,9 +29,31 @@ public sealed record StorageArchivedView(IReadOnlyList<StorageArchivedRow> Rows,
 public sealed record StorageArchiveList(string Name, Func<ArchiveRow, string> Source, Func<IReadOnlyList<ArchiveRow>> Rows,
     Func<IArchiveStore>? Store = null);
 
+/// <summary>The sessions of the last storage.scan (UI-39): what the page shows, and what its actions start from.</summary>
+public sealed class HeldScan
+{
+    public static readonly HeldScan Shared = new();
+    private readonly object gate = new();
+    private StorageInventoryResult? last;
+
+    public StorageInventoryResult? Last { get { lock (gate) return last; } }
+
+    public void Keep(StorageInventoryResult scan) { lock (gate) last = scan; }
+
+    /// <summary>After an action of ours, on what is held then: a scan that finished meanwhile is not replaced by an older one.</summary>
+    public void Change(Func<StorageInventoryResult, StorageInventoryResult> change)
+    {
+        lock (gate)
+            if (last is not null) last = change(last);
+    }
+}
+
 /// <summary>What the Storage calls work with; tests hand in temp folders.</summary>
 public sealed record StorageContext(Func<StorageRoots> Roots, string CachePath, Func<ArchiveTargetSetting?> Target,
-    Func<IEnumerable<StorageArchiveList>> Archives, Func<DateTimeOffset> Clock);
+    Func<IEnumerable<StorageArchiveList>> Archives, Func<DateTimeOffset> Clock)
+{
+    public HeldScan Held { get; init; } = new();
+}
 
 /// <summary>The Storage page's reads. Nothing is written but the scan cache of the switcher's own folder.</summary>
 public static class StorageEndpoints
@@ -57,6 +79,7 @@ public static class StorageEndpoints
     {
         var cache = ScanCache.Load(c.CachePath);
         var scan = StorageInventory.Get(c.Roots(), cache, progress, cancel);
+        c.Held.Keep(scan);
         var warnings = scan.Warnings.ToList();
         try { cache.Save(c.CachePath); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { warnings.Add($"The scan cache was not saved: {ex.Message}"); }
@@ -124,7 +147,7 @@ public static class StorageEndpoints
         }
 
         return new(Roots, Path.Combine(home, "storage-cache.json"), () => ArchiveTargetSetting.Get(settings),
-            () => ArchiveLists(settings, home),() => DateTimeOffset.UtcNow);
+            () => ArchiveLists(settings, home),() => DateTimeOffset.UtcNow) { Held = HeldScan.Shared };
     }
 
     // the local folder when that is the target, and every machine's archives on Drive when sync is set up here

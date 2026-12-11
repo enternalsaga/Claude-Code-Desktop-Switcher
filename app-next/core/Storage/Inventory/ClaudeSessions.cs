@@ -69,7 +69,12 @@ public static partial class StorageInventory
         // what a record lists, now or before a resume, was made in Desktop; the same rule as the merged chat list
         var listed = refs.SelectMany(r => (r.Meta.Prior ?? []).Prepend(Current(r))).ToHashSet(Same);
         // a record that cannot be read may list any of them as its current one, so then nothing is joined
-        if (!unreadable) JoinPrior(by, refs);
+        if (!unreadable)
+        {
+            JoinPrior(by, refs);
+            // kept for UI-39, ids without a file included
+            foreach (var chat in EarlierOf(refs).GroupBy(e => e.Chat, Same)) scan.Earlier[chat.Key] = chat.Select(e => e.Earlier).ToList();
+        }
         return by.Select(pair =>
         {
             var (id, b) = (pair.Key, pair.Value);
