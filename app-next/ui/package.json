@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test/picks.test.mjs test/sort.test.mjs test/driveTree.test.mjs test/theme.test.mjs test/quota.test.mjs"
+    "test": "node --test test/picks.test.mjs test/sort.test.mjs test/driveTree.test.mjs test/theme.test.mjs test/quota.test.mjs test/storageFilter.test.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.0.0",

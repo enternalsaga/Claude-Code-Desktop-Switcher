@@ -11,11 +11,11 @@ import {
   startScan, target, tickable, ticked, toggle, toggleInclude,
 } from './store';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
+import { type Filter, MB, matches, noFilter, profileOptions } from './filter';
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
-const MB = 1024 * 1024;
 
 export function size(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -26,26 +26,6 @@ const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { date
 
 const stateText = (r: StorageRow) =>
   r.state === 'unreadable' ? 'Unreadable' : r.state !== 'recent' ? 'Idle' : includeRecent.value ? 'Recent (included)' : 'Recent';
-
-interface Filter {
-  harness: string;
-  minMb: number;
-  idleDays: number;
-  state: string;
-  search: string;
-}
-
-function matches(r: StorageRow, f: Filter) {
-  const q = f.search.trim().toLowerCase();
-  return (
-    (!f.harness || r.harness === f.harness) &&
-    r.bytes >= f.minMb * MB &&
-    (!f.state || r.state === f.state) &&
-    // a session with no time passes
-    (!f.idleDays || !r.lastActivity || (Date.now() - r.lastActivity) / 86400000 >= f.idleDays) &&
-    (!q || [r.title, r.folder, r.key].some((text) => text.toLowerCase().includes(q)))
-  );
-}
 
 function Session({ row }: { row: StorageRow }) {
   const on = ticked.value.has(row.key);
@@ -160,13 +140,14 @@ function Archived({ filter }: { filter: Filter }) {
 }
 
 export function StoragePage() {
-  const [filter, setFilter] = useState<Filter>({ harness: '', minMb: 0, idleDays: 0, state: '', search: '' });
+  const [filter, setFilter] = useState<Filter>(noFilter);
   const set = (part: Partial<Filter>) => setFilter((f) => ({ ...f, ...part }));
   useEffect(() => void loadTarget(), []);
   useEffect(() => void loadSorts(), []);
 
   const view = scan.value;
   const old = showArchived.value;
+  const profiles = profileOptions(view?.sessions ?? []);
   const chosen = (view?.sessions ?? []).filter((r) => ticked.value.has(r.key));
   const shown = (view?.sessions ?? []).filter((r) => matches(r, filter)).length;
   const meta = !view ? 'Not scanned yet'
@@ -199,6 +180,7 @@ export function StoragePage() {
         <Select label="Harness" value={filter.harness} options={harnesses} onPick={(harness) => set({ harness })} />
         {!old && (
           <>
+            <Select label="Profile" value={filter.profile} options={[['', 'All'], ...profiles.map((name): [string, string] => [name, name])]} onPick={(profile) => set({ profile })} />
             <Select label="Size ≥" value={String(filter.minMb)} options={[['0', 'Any'], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']]} onPick={(v) => set({ minMb: Number(v) })} />
             <Select label="Idle ≥" value={String(filter.idleDays)} options={[['0', 'Any'], ['7', '1 week'], ['30', '1 month']]} onPick={(v) => set({ idleDays: Number(v) })} />
             <Select label="State" value={filter.state} options={[['', 'Any'], ['idle', 'Idle'], ['recent', 'Recent'], ['unreadable', 'Unreadable']]} onPick={(state) => set({ state })} />
