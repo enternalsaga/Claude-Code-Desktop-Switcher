@@ -47,7 +47,7 @@ public sealed record HandoffServices(Action<string> Copy, Action<string> Open, F
             var agy = AgyServices.Windows();
             var app = agy.Profiles.Get().FirstOrDefault(p => Same(p.Id))
                 ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
-            return new ProfileRunResult(agy.Profiles.Launch(app, agy.ShowWindow, agy.Start));
+            return new ProfileRunResult(agy.App.Start(app));
         });
 }
 

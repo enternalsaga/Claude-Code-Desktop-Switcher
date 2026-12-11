@@ -117,7 +117,8 @@ public static class StorageEndpoints
             // sizes need no processes, so none are asked for
             var none = new Dictionary<string, int>();
             var codex = new CodexProfiles(user, settings, () => none, new ProfileGuard(new RunningMap(new WmiProcessSource())));
-            var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, _ => null, _ => null);
+            var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, settings,
+                _ => new AgyRunning(new Dictionary<string, int>(), false), _ => null);
             return StorageInventory.Roots(claudeHome, ChatProfile.From(new ProfilesList(paths, settings, () => none), paths),
                 codex.Get(), agy.Get().Select(a => new StorageHome(a.Id, a.Name, a.DataDir)).ToList());
         }

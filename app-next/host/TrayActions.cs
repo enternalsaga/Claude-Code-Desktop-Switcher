@@ -75,23 +75,36 @@ public sealed class TrayActions(Func<string, object, Task<string?>> send, Func<s
         if (Text(result, "status") == "failed") tell(Text(result, "reason") ?? $"{account.Name} could not be started.", true);
     }
 
-    public async Task AddCodexAccountAsync()
+    public Task AddCodexAccountAsync() => AddHarnessAccountAsync("codex");
+
+    public async Task AddHarnessAccountAsync(string harness)
     {
-        if (askName?.Invoke("Name for the new Codex account:") is not { } name || name.Trim().Length == 0) return;
-        tell("Follow the sign-in steps that open next. The account is added when the sign-in ends.", false);
-        if (await Call("codex.addAccount", new { name }) is not { } result) return;
+        var (label, codex) = (Label(harness), harness == "codex");
+        if (askName?.Invoke($"Name for the new {label} account:") is not { } name || name.Trim().Length == 0) return;
+        // codex.addAccount answers when its sign-in ended, agy.addAccount as soon as the app was opened for it
+        if (codex) tell("Follow the sign-in steps that open next. The account is added when the sign-in ends.", false);
+        if (await Call($"{harness}.addAccount", new { name }) is not { } result) return;
         var status = Text(result, "status");
-        if (status == "busy") tell("Another Codex sign-in is already running. Finish it first.", true);
+        if (status == "busy") tell(codex ? "Another Codex sign-in is already running. Finish it first."
+            : "Another Antigravity account is being added. Try again.", true);
         else if (status == "cancelled") tell("The sign-in did not finish, so no account was added.", false);
         else if (status == "failed") tell($"Could not add the account: {Text(result, "reason")}", true);
+        else if (status == "started") tell(AgySignIn, false);
     }
 
-    public async Task CodexShortcutAsync(HarnessProfile account)
+    private const string AgySignIn = "Sign in inside the Antigravity window that opens. Its browser window stays open: close it when you are done.";
+
+    public Task CodexShortcutAsync(HarnessProfile account) => HarnessShortcutAsync("codex", account);
+
+    public async Task HarnessShortcutAsync(string harness, HarnessProfile account)
     {
-        if (await Call("codex.shortcuts", new { profileId = account.Id }) is not { } result) return;
-        if (Text(result, "status") == "done") tell($"Added shortcuts for Codex '{account.Name}' on the Desktop and in the Start menu.", false);
+        if (await Call($"{harness}.shortcuts", new { profileId = account.Id }) is not { } result) return;
+        if (Text(result, "status") == "done")
+            tell($"Added shortcuts for {Label(harness)} '{account.Name}' on the Desktop and in the Start menu.", false);
         else tell($"Could not add the shortcut: {Text(result, "reason")}", true);
     }
+
+    private static string Label(string harness) => harness == "codex" ? "Codex" : "Antigravity";
 
     private async Task Pick(JsonNode result)
     {

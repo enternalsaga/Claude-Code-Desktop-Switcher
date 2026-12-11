@@ -124,6 +124,48 @@ public sealed class AntigravityTransferTests : IDisposable
         Assert.False(Directory.Exists(target));
     }
 
+    private AgyProfile Work() => new("Work", "Work", fx.AppExe, "1.2.3", fx.At(@"u\.agy-profiles\Work\home\.gemini\antigravity"), null,
+        "app", false, fx.At(@"u\.agy-profiles\Work\home"), fx.At(@"u\.agy-profiles\Work\electron"));
+
+    [Fact]
+    public void Import_into_an_isolated_profile_asks_only_about_that_profile()
+    {
+        var bundle = Bundle(Chat());
+        var work = Work();
+        fx.Processes.Add(new ProcessInfo(200, 1, $"\"{fx.AppExe}\"", fx.AppExe));
+        Assert.Equal("copied", Import(bundle, work).Status);
+
+        fx.Processes.Add(new ProcessInfo(201, 1, $"Antigravity.exe \"--user-data-dir={work.UserDataDir}\"", fx.AppExe));
+        Assert.Equal("close-first", Import(bundle, work).Status);
+
+        fx.Processes.RemoveAt(1);
+        fx.Processes.Add(new ProcessInfo(202, 1, null, fx.AppExe));
+        Assert.Equal("close-first", Import(bundle, work).Status);
+    }
+
+    [Theory]
+    [InlineData("conversations")]
+    [InlineData(@"brain\" + Id)]
+    public void Import_through_a_junction_in_an_isolated_profile_writes_nothing(string linked)
+    {
+        var bundle = Bundle(Chat());
+        var work = Work();
+        var sentinel = fx.Temp.Write(@"elsewhere\keep.txt", "keep");
+        var link = Path.Combine(work.DataDir, linked);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{fx.At("elsewhere")}\"") { CreateNoWindow = true })!) mklink.WaitForExit();
+        try
+        {
+            var refused = Import(bundle, work);
+
+            Assert.Equal("failed", refused.Status);
+            Assert.Contains("path-refused", refused.Reason);
+            Assert.Equal([sentinel], Directory.GetFiles(fx.At("elsewhere"), "*", SearchOption.AllDirectories));
+            if (linked != "conversations") Assert.False(File.Exists(Path.Combine(work.DataDir, "conversations", Id + ".db")));
+        }
+        finally { Directory.Delete(link); }
+    }
+
     [Fact]
     public void Import_copies_then_replaces_only_an_older_chat()
     {

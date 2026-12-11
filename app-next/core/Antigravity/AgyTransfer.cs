@@ -130,7 +130,7 @@ public static class AgyTransfer
             if (!Regex.IsMatch(id, CodexImport.Uuid)) return new("failed", "Invalid conversation id in bundle");
             var name = $"native/conversations/{id}.db";
             if (!manifest.Files.Any(f => f.Path.Equals(name, StringComparison.OrdinalIgnoreCase))) return new("no-native");
-            if (!guard.TestAntigravity(profile.Exe).Idle) return new("close-first", $"Close {profile.Name} first");
+            if (!guard.TestAntigravity(profile.Exe, profile.UserDataDir).Idle) return new("close-first", $"Close {profile.Name} first");
             var target = Path.Combine(profile.DataDir, "conversations", id + ".db");
             var status = "copied";
             if (File.Exists(target))
@@ -138,6 +138,16 @@ public static class AgyTransfer
                 if (!(long.TryParse(source["lastActivityAt"]?.ToString(), out var activity) && activity > Written(target))) return new("exists");
                 status = "updated";
             }
+            var brain = new DirectoryInfo(Path.Combine(work, "native", "brain", id));
+            // file by file: files only this side has (browser_recordings, newer notes) stay
+            var notes = !brain.Exists ? [] : brain
+                .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
+                .Select(f => (From: f.FullName, To: Path.Combine(profile.DataDir, "brain", id, Path.GetRelativePath(brain.FullName, f.FullName))))
+                .ToList();
+            // an isolated profile: every target is checked before anything is moved or written
+            foreach (var path in new[] { target, target + "-wal", target + "-shm", Path.Combine(profile.DataDir, "brain", id) }
+                         .Concat(notes.Select(n => n.To)))
+                AgyPaths.CheckIsolated(path);
             var moved = new List<(string From, string To)>();
             try
             {
@@ -159,11 +169,7 @@ public static class AgyTransfer
                 PutBack(moved);
                 throw;
             }
-            var brain = new DirectoryInfo(Path.Combine(work, "native", "brain", id));
-            // file by file: files only this side has (browser_recordings, newer notes) stay
-            if (brain.Exists)
-                foreach (var file in brain.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
-                    writer.CopyFrom(Path.Combine(profile.DataDir, "brain", id, Path.GetRelativePath(brain.FullName, file.FullName)), file.FullName, op: "agy-import");
+            foreach (var (from, to) in notes) writer.CopyFrom(to, from, op: "agy-import");
             return new(status);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return new("failed", ex.Message); }

@@ -16,8 +16,15 @@ namespace Switcher;
 [Bridge("codexMissing.repair", Write = true)]
 public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<string> Paths) : IJobRequest<RepairResult>;
 
-/// <summary>A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none (Antigravity).</summary>
-public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota);
+/// <summary>What may be done with an Antigravity row besides launching it.</summary>
+public sealed record HarnessActions(bool Rename, bool Shortcuts, bool Remove);
+
+/// <summary>
+/// A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none (Antigravity).
+/// <paramref name="Can"/> and <paramref name="SignedIn"/> are said for Antigravity only; SignedIn only for an added account.
+/// </summary>
+public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota,
+    HarnessActions? Can = null, bool? SignedIn = null);
 /// <summary><paramref name="Installed"/> is false where the app itself is not on this computer: the tray then leaves it out.</summary>
 public sealed record HarnessProfilesResult(IReadOnlyList<HarnessProfile> Profiles, bool Installed = true);
 

@@ -184,6 +184,28 @@ public sealed class StorageClearerAgyTests : IDisposable
         Assert.Equal([Database], Directory.GetFiles(Path.GetDirectoryName(Database)!));
     }
 
+    [Fact]
+    public void AChatReachedThroughAJunctionInAnIsolatedProfileIsNeitherClearedNorDeleted()
+    {
+        var session = Session();
+        // the same data, reached as the home of an isolated profile through a junction
+        var home = f.In(@"u\.agy-profiles\Work\home");
+        Directory.CreateDirectory(Path.GetDirectoryName(home)!);
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{home}\" \"{Home}\"") { CreateNoWindow = true })!) mklink.WaitForExit();
+        try
+        {
+            var moved = session with { Parts = [new("conversation-db", Path.Combine(home, "conversations", Id + ".db"), "file", 1)] };
+            var roots = f.Roots with { AgyDirs = [new("cli", "CLI", home)] };
+
+            var cleared = Assert.Single(new StorageClearer(roots, Probes()).Clear([moved], new()));
+            Assert.Contains("path-refused", cleared.Reason);
+            var refused = Assert.Throws<StorageException>(() => new StorageRemover(roots, Probes()).Remove(moved, recycle: false));
+            Assert.Contains("path-refused", refused.Message);
+            Assert.Equal(["0", "1"], Query("select idx from steps order by idx"));
+        }
+        finally { Directory.Delete(home); }
+    }
+
     // Opt-in, not part of the check: SWITCHER_AGY_CLEAR = "<agy data folder>|<id of a conversation made for this run>". The
     // conversation must hold the marker, so that no other one can be named by mistake.
     [Fact]

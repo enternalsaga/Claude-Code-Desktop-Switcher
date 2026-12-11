@@ -125,13 +125,13 @@ function Rename({ profile }: { profile: ShellProfile }) {
   const [name, setName] = useState(profile.name);
   const run = async () => {
     if (name === profile.name) return null;
-    const codex = profile.harness === 'codex';
-    const r = await call(codex ? 'codex.rename' : 'profile.rename', { profileId: profile.id, name });
+    const claude = profile.harness === 'claude';
+    const r = await call(claude ? 'profile.rename' : `${profile.harness as 'codex' | 'agy'}.rename`, { profileId: profile.id, name });
     if (r.status === 'refused') return { final: r.reason ?? 'Could not rename.' };
     if (r.status !== 'done') return r.reason ?? 'Could not rename.';
     tell('rename', 'ok', `Renamed '${profile.name}' to '${name}'.`);
-    // a Codex page stays selected: only the lists are read again
-    await (codex ? refresh() : show(profile.id));
+    // a page of another harness stays selected: only the lists are read again
+    await (claude ? show(profile.id) : refresh());
     return null;
   };
   return (
@@ -145,25 +145,30 @@ function Rename({ profile }: { profile: ShellProfile }) {
 }
 
 function Delete({ profile }: { profile: ShellProfile }) {
+  const agy = profile.harness === 'agy';
   const run = async () => {
-    const r = await call('profile.delete', { profileId: profile.id });
+    const r = await call(agy ? 'agy.remove' : 'profile.delete', { profileId: profile.id });
     if (r.status === 'running') return `Close ${profile.name} first. It is running.`;
     if (r.status !== 'done') return r.reason ?? 'Could not delete.';
     tell('delete', 'ok', `Deleted '${profile.name}'.`);
-    await show('Default');
+    if (agy) {
+      await refresh();
+      selected.value = 'agy|app';
+    } else await show('Default');
     return null;
   };
   return (
     <Confirm title="Delete" action="Delete" danger profile={profile} run={run}>
       <p>
-        Delete the “{profile.name}” profile and sign that account out on this computer? Its folder, saved login and shortcuts are removed. Your other profiles are
-        untouched.
+        {agy
+          ? `Delete the “${profile.name}” Antigravity account? Its folder with its chats and saved sign-in on this computer is removed. Your main Antigravity is untouched.`
+          : `Delete the “${profile.name}” profile and sign that account out on this computer? Its folder, saved login and shortcuts are removed. Your other profiles are untouched.`}
       </p>
     </Confirm>
   );
 }
 
-// Ctrl+N anywhere; F2 and Del only on the profile list, where they mean the selected profile (Del: Claude only)
+// Ctrl+N anywhere; F2 and Del only on the profile list, where they mean the selected profile (Del: not Codex)
 function onKey(e: KeyboardEvent) {
   if (profileDialog.value || document.querySelector('dialog[open]')) return;
   if (e.ctrlKey && e.key.toLowerCase() === 'n') {
@@ -173,9 +178,10 @@ function onKey(e: KeyboardEvent) {
   }
   if (!(e.target as Element).closest?.('.pr')) return;
   const p = profiles.value.find((x) => x.key === selected.value);
-  if (!p || p.harness === 'agy') return;
-  if (e.key === 'F2') renameProfile(p);
-  else if (e.key === 'Delete' && p.harness === 'claude' && !p.isOriginal) deleteProfile(p);
+  if (!p) return;
+  const agy = p.harness === 'agy';
+  if (e.key === 'F2' && (!agy || p.can?.rename)) renameProfile(p);
+  else if (e.key === 'Delete' && (p.harness === 'claude' ? !p.isOriginal : agy && p.can?.remove && !p.running)) deleteProfile(p);
 }
 
 export function ProfileDialogs() {

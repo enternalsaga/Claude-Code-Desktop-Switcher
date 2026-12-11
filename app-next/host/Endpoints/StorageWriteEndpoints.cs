@@ -431,8 +431,11 @@ public static class StorageWriteEndpoints
             }
             var codex = new CodexProfiles(user, settings, () => map.Codex(fresh: true), new ProfileGuard(map))
                 .Get().Where(p => p.Pid is not null).Select(p => p.Id).ToList();
-            var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, e => map.Antigravity(e, fresh: true), _ => null)
-                .Get().Where(p => p.Pid is not null).Select(p => p.Id).ToList();
+            // a profile that cannot be checked counts as open
+            var guard = new ProfileGuard(map);
+            var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, settings,
+                    e => map.AntigravityProfiles(e, fresh: true), _ => null)
+                .Get().Where(p => !guard.TestAntigravity(p.Exe, p.UserDataDir).Idle).Select(p => p.Id).ToList();
             IReadOnlyList<string> cli;
             try { cli = ClaudeCliFolders.Find(processes, exe); }
             // not knowing blocks: '*' stands for a CLI whose folder could not be read

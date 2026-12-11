@@ -167,20 +167,28 @@ public sealed class AgyProfiles
         foreach (var path in new[] { folder.FullName, Path.Combine(folder.FullName, "home"), Path.Combine(folder.FullName, "electron") })
             AgyPaths.Check(Root, path);
         AgyPaths.CheckOverlaps(Get(includeTest: true));
+        if (folder.Exists && Held(folder))
+            throw new AgyException($"Some files of '{profile.Name}' are in use. Close the browser window that opened for its sign-in " +
+                "(it keeps running after Antigravity closes), then try again.");
         if (folder.Exists) DeleteTree(folder);
         ProfileLabels.Set(settings!, "antigravity", profile.Id, "");
     }
 
-    /// <summary>
-    /// focused when its window could be brought forward, else started: with no arguments and no environment of ours, as the
-    /// user would start it. For the two apps only.
-    /// </summary>
-    public string Launch(AgyProfile profile, Func<int, bool> showWindow, Action<string> start)
+    // asked before anything is deleted, so that a profile is never half removed; links are not followed
+    private static bool Held(DirectoryInfo folder)
     {
-        if (!profile.IsDefault) throw new AgyException("An isolated profile is not started this way.");
-        if (main(profile.Exe) is { } pid && showWindow(pid)) return "focused";
-        start(profile.Exe);
-        return "started";
+        foreach (var entry in folder.GetFileSystemInfos())
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            if (entry is DirectoryInfo inner)
+            {
+                if (Held(inner)) return true;
+                continue;
+            }
+            try { using var open = new FileStream(entry.FullName, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+        }
+        return false;
     }
 
     // a link is removed and never followed; Directory.Delete(recursive) fails on a junction inside the tree

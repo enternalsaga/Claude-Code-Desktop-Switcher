@@ -36,17 +36,18 @@ public static class TrayMenu
         new("Exit", TrayCommand.Exit),
     ];
 
-    // as Add-HarnessTrayItems: only Codex can add an account or a shortcut
+    // as Add-HarnessTrayItems: Codex, and the Antigravity app where it is installed, can add an account or a shortcut
     private static TrayItem Submenu(TrayHarness h)
     {
         if (h.Profiles is not { } accounts) return new($"{h.Label} (error)") { Enabled = false };
         TrayItem Row(HarnessProfile a, TrayCommand command) => new(a.Name, command) { Harness = h.Id, Account = a };
         var rows = accounts.Select(a => Row(a, TrayCommand.HarnessLaunch)).ToList();
-        if (h.Id == "codex")
+        var shortcuts = h.Id == "codex" ? accounts : accounts.Where(a => a.Can?.Shortcuts == true).ToList();
+        if (h.Id == "codex" || shortcuts.Count > 0)
         {
             rows.Add(new(null));
             rows.Add(new($"Add {h.Label} account...", TrayCommand.HarnessAddAccount) { Harness = h.Id });
-            rows.Add(new("Add shortcut") { Children = accounts.Select(a => Row(a, TrayCommand.HarnessShortcut)).ToList() });
+            rows.Add(new("Add shortcut") { Children = shortcuts.Select(a => Row(a, TrayCommand.HarnessShortcut)).ToList() });
         }
         return new(h.Label) { Children = rows };
     }

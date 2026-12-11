@@ -94,6 +94,13 @@ public static partial class StorageGuard
     [GeneratedRegex(@"\A(?:[A-Za-z]:\\|\\\\)")]
     private static partial Regex Absolute();
 
+    /// <summary>A path in an isolated Antigravity profile must not pass through a junction or link.</summary>
+    internal static void AssertIsolated(string path, string refused)
+    {
+        try { AgyPaths.CheckIsolated(path); }
+        catch (AgyException ex) { throw new StorageException($"{refused}: {ex.Message}"); }
+    }
+
     /// <summary>A full path without a .. segment that lies below one of the roots, not a root itself.</summary>
     public static bool PathAllowed(string? path, IEnumerable<string?> roots)
     {

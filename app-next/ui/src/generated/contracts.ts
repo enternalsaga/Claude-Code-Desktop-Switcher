@@ -1,5 +1,9 @@
 // Generated from the C# records by app-next/tests/Contracts. Do not edit: see ContractTypesTests.cs.
 
+export interface AgyAddAccountRequest {
+  name: string;
+}
+
 export interface AgyChatsListRequest {
   profileId: string;
 }
@@ -13,6 +17,19 @@ export interface AgyChatsSizesRequest {
 }
 
 export interface AgyLaunchRequest {
+  profileId: string;
+}
+
+export interface AgyRemoveRequest {
+  profileId: string;
+}
+
+export interface AgyRenameRequest {
+  profileId: string;
+  name: string;
+}
+
+export interface AgyShortcutsRequest {
   profileId: string;
 }
 
@@ -198,6 +215,12 @@ export interface FileHolder {
   name: string;
 }
 
+export interface HarnessActions {
+  rename: boolean;
+  shortcuts: boolean;
+  remove: boolean;
+}
+
 export interface HarnessHandoffRequest {
   harness: string;
   profileId: string;
@@ -211,6 +234,8 @@ export interface HarnessProfile {
   isOriginal: boolean;
   running: boolean;
   quota: ProfileQuota | null;
+  can: HarnessActions | null;
+  signedIn: boolean | null;
 }
 
 export interface HarnessProfilesResult {
@@ -826,8 +851,12 @@ export interface UiRenderedRequest {
 }
 
 export interface Methods {
+  'agy.addAccount': { params: AgyAddAccountRequest; result: ProfileRunResult };
   'agy.launch': { params: AgyLaunchRequest; result: ProfileRunResult };
   'agy.profiles': { params: undefined; result: HarnessProfilesResult };
+  'agy.remove': { params: AgyRemoveRequest; result: ProfileWriteResult };
+  'agy.rename': { params: AgyRenameRequest; result: ProfileWriteResult };
+  'agy.shortcuts': { params: AgyShortcutsRequest; result: ProfileWriteResult };
   'agyChats.list': { params: AgyChatsListRequest; result: ChatsListResult };
   'agyChats.refresh': { params: AgyChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'agyChats.sizes': { params: AgyChatsSizesRequest; result: ChatSizesResult };

@@ -170,8 +170,8 @@ public sealed class TrayHost : IDisposable
         {
             if (item.Command == TrayCommand.AddAccount) await actions.AddAccountAsync();
             else if (item.Command == TrayCommand.HarnessLaunch) await actions.LaunchHarnessAsync(item.Harness!, item.Account!);
-            else if (item.Command == TrayCommand.HarnessAddAccount) await actions.AddCodexAccountAsync();
-            else if (item.Command == TrayCommand.HarnessShortcut) await actions.CodexShortcutAsync(item.Account!);
+            else if (item.Command == TrayCommand.HarnessAddAccount) await actions.AddHarnessAccountAsync(item.Harness!);
+            else if (item.Command == TrayCommand.HarnessShortcut) await actions.HarnessShortcutAsync(item.Harness!, item.Account!);
             else if (item.Command == TrayCommand.StartWithWindows) await actions.StartWithWindowsAsync(!item.Checked);
             else if (item.Command == TrayCommand.SignIns) await actions.SignInsAsync(!item.Checked);
             // what was just changed shows the next time the menu opens
@@ -184,7 +184,7 @@ public sealed class TrayHost : IDisposable
     {
         using var dialog = new Form
         {
-            Text = "Add Codex account", ClientSize = new Size(360, 112), FormBorderStyle = FormBorderStyle.FixedDialog,
+            Text = "Add account", ClientSize = new Size(360, 112), FormBorderStyle = FormBorderStyle.FixedDialog,
             StartPosition = FormStartPosition.CenterScreen, MinimizeBox = false, MaximizeBox = false, TopMost = true,
             AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,
         };

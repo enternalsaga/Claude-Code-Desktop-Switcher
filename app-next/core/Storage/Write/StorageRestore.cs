@@ -165,6 +165,7 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
             if (root is null) throw new StorageException($"restore-refused: unexpected part '{part.Role}'");
             var destination = Path.Combine(root, rel);
             if (!StorageGuard.PathAllowed(destination, allowed)) throw new StorageException("restore-refused: the path would leave the session folders: " + rel);
+            StorageGuard.AssertIsolated(destination, "restore-refused");
             files.Add(new RestoreFile(part, destination));
         }
         if (manifest.Harness == "claude" && StorageGuard.CliBlockReason(newCwd, running.CliCwds ?? []) is { Length: > 0 } why)

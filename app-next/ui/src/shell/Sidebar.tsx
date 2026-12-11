@@ -5,6 +5,7 @@ import type { ProfileQuota, QuotaWindow } from '../bridge';
 import { PointerMenu, type MenuEntry } from '../components/Menu';
 import { addAccount } from '../dialogs/profile/store';
 import { Icon, type IconName } from '../components/Icon';
+import { AgyAddDialog, agyAdding } from '../pages/chats/harness/AgyAccount';
 import { CodexAddDialog, codexAdding } from '../pages/chats/harness/CodexAccount';
 import { launchHarness } from '../pages/chats/harness/profiles';
 import { drive, needsAction } from '../pages/drive/store';
@@ -26,7 +27,7 @@ const resets = (q: ProfileQuota | null) => (q?.harness === 'codex' && !q.stale &
 const initials = (name: string) => name.split(/\s+/).map((w) => (/^\d+$/.test(w) ? w : w[0]?.toUpperCase())).join('').slice(0, 3);
 
 const title = (harness: string, p: ShellProfile) =>
-  [harness, p.name, p.quota && quotaLine(p.quota), asOf(p.quota), resets(p.quota), p.quota?.note].filter(Boolean).join(' · ');
+  [harness, p.name, p.signedIn === false && 'not signed in yet', p.quota && quotaLine(p.quota), asOf(p.quota), resets(p.quota), p.quota?.note].filter(Boolean).join(' · ');
 
 const isOn = (p: ShellProfile) => page.value === 'chats' && selected.value === p.key;
 
@@ -159,13 +160,14 @@ function Rail() {
   );
 }
 
-// the Codex sign-in dialog is here because its menu entry works from any page
+// the add-account dialogs of the other harnesses are here because their menu entries work from any page
 export function Sidebar() {
   return (
     <>
       {rail.value ? <Rail /> : <Full />}
       <ProfileMenu />
       {codexAdding.value && <CodexAddDialog />}
+      {agyAdding.value && <AgyAddDialog />}
     </>
   );
 }

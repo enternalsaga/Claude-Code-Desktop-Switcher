@@ -26,9 +26,13 @@ public sealed partial class StorageClearer
         if (database is null) return StorageArchiver.Skip(session, UnknownAgy);
         var home = AgyHome(session);
         var generated = Path.Combine(home, "brain", session.Id, ".system_generated");
-        foreach (var path in new[] { database, generated })
+        foreach (var path in new[] { database, database + "-wal", database + "-shm", generated,
+                     Path.Combine(generated, "logs"), Path.Combine(generated, "messages") })
+        {
             if (!StorageGuard.PathAllowed(path, [home]))
                 throw new StorageException($"clear-refused: {path} is not inside a known Antigravity data folder.");
+            StorageGuard.AssertIsolated(path, "clear-refused");
+        }
         if (Running(session, home, database)) return StorageArchiver.Skip(session, AgyOpen);
 
         // VACUUM INTO: what is still only in the -wal is in the copy too

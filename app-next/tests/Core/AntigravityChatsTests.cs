@@ -92,6 +92,12 @@ public sealed class AntigravityChatsTests : IDisposable
         Assert.NotEmpty(log);
     }
 
+    private sealed class Opens(List<string> exes, bool shows) : IAgySystem
+    {
+        public void Start(string exe, IReadOnlyList<string> args, IReadOnlyDictionary<string, string?> env, bool shell) => exes.Add(exe);
+        public bool ShowWindow(int pid) => shows;
+    }
+
     [Fact]
     public void Installs_are_found_and_a_running_app_is_focused_instead_of_started()
     {
@@ -107,10 +113,10 @@ public sealed class AntigravityChatsTests : IDisposable
         fx.Processes.Add(new ProcessInfo(200, 1, $"\"{fx.AppExe}\"", fx.AppExe));
         var app = fx.Profiles.Get()[0];
         Assert.Equal(200, app.Pid);
-        Assert.Equal("focused", fx.Profiles.Launch(app, _ => true, started.Add));
+        Assert.Equal("focused", new AgyApp(fx.Profiles, new Opens(started, true), fx.Guard).Start(app));
         Assert.Empty(started);
         // running without a window: started again, the single-instance app forwards it
-        Assert.Equal("started", fx.Profiles.Launch(app, _ => false, started.Add));
+        Assert.Equal("started", new AgyApp(fx.Profiles, new Opens(started, false), fx.Guard).Start(app));
         Assert.Equal([fx.AppExe], started);
     }
 }

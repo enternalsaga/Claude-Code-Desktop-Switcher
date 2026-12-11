@@ -34,6 +34,18 @@ public static class AgyPaths
         catch (Exception ex) when (ex is not AgyException) { throw new AgyException($"path-refused: {path} could not be checked ({ex.Message})"); }
     }
 
+    /// <summary><see cref="Check"/> for a path under an isolated profiles folder; any other path is left alone.</summary>
+    public static void CheckIsolated(string path)
+    {
+        var full = Path.GetFullPath(path);
+        for (var at = full; at is not null; at = Path.GetDirectoryName(at))
+            if (Path.GetFileName(at).Equals(".agy-profiles", StringComparison.OrdinalIgnoreCase))
+            {
+                Check(at, full);
+                return;
+            }
+    }
+
     /// <summary>Throws when the folders of one profile lie inside those of another: deleting one would take the other.</summary>
     public static void CheckOverlaps(IEnumerable<AgyProfile> profiles)
     {

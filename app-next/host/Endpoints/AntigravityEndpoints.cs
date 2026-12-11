@@ -1,32 +1,42 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Switcher.Core;
 
 namespace Switcher;
 
 [Bridge("agy.profiles")] public sealed record AgyProfilesRequest : IRequest<HarnessProfilesResult>;
 [Bridge("agy.launch", Write = true)] public sealed record AgyLaunchRequest(string ProfileId) : IRequest<ProfileRunResult>;
+[Bridge("agy.addAccount", Write = true)] public sealed record AgyAddAccountRequest(string Name) : IRequest<ProfileRunResult>;
+[Bridge("agy.rename", Write = true)] public sealed record AgyRenameRequest(string ProfileId, string Name) : IRequest<ProfileWriteResult>;
+[Bridge("agy.remove", Write = true)] public sealed record AgyRemoveRequest(string ProfileId) : IRequest<ProfileWriteResult>;
+[Bridge("agy.shortcuts", Write = true)] public sealed record AgyShortcutsRequest(string ProfileId) : IRequest<ProfileWriteResult>;
 [Bridge("agyChats.list")] public sealed record AgyChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("agyChats.refresh")] public sealed record AgyChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
 [Bridge("agyChats.sizes")] public sealed record AgyChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
 
 /// <summary>What the Antigravity methods work with. Tests give temp folders and doubles, so no test starts Antigravity.</summary>
-public sealed record AgyServices(AgyProfiles Profiles, Func<int, bool> ShowWindow, Action<string> Start)
+public sealed record AgyServices(
+    AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders)
 {
     /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
     public static AgyServices Windows()
     {
+        var folders = InstallFolders.Current();
+        var root = Path.Combine(folders.LocalAppData, "ClaudeProfiles");
         var map = new RunningMap(new WmiProcessSource());
-        var profiles = new AgyProfiles(
-            Path.Combine(InstallFolders.Current().LocalAppData, "Programs"),
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), exe => map.Antigravity(exe));
-        // through the shell, as the user would start it: no arguments and no environment of ours
-        return new AgyServices(profiles, new WindowsClaudeShell().ShowWindow,
-            exe => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose());
+        var profiles = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new SettingsStore(Path.Combine(root, "settings.json")),
+            exe => map.AntigravityProfiles(exe));
+        var guard = new ProfileGuard(map);
+        var app = new AgyApp(profiles, new WindowsAgySystem(new WindowsClaudeShell().ShowWindow), guard);
+        return new AgyServices(profiles, app, guard, ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
+            ProfileShortcuts.UserDirectories());
     }
 }
 
-/// <summary>The Antigravity page: the installed apps with their run state, their chats and launch. No quota, no account switch.</summary>
+/// <summary>
+/// The Antigravity page: the apps and added accounts with their run state, their chats and launch, add, rename, remove and
+/// shortcuts. No quota, no account switch. Whatever writes or launches is refused while the old switcher runs.
+/// </summary>
 public static class AntigravityEndpoints
 {
     private static readonly ConcurrentDictionary<string, ChatSnapshot> Read = new(StringComparer.OrdinalIgnoreCase);
@@ -36,10 +46,14 @@ public static class AntigravityEndpoints
         var get = services ?? AgyServices.Windows;
         calls.Handle<AgyProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() =>
         {
-            var apps = get().Profiles.Get().Select(p => new HarnessProfile(p.Id, p.Name, false, p.Pid is not null, null)).ToList();
+            var apps = get().Profiles.Get().Select(Row).ToList();
             return new HarnessProfilesResult(apps, apps.Count > 0);
         }));
         calls.Handle<AgyLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
+        calls.Handle<AgyAddAccountRequest, ProfileRunResult>(r => Task.Run(() => AddAccount(get(), r.Name)));
+        calls.Handle<AgyRenameRequest, ProfileWriteResult>(r => Task.Run(() => Rename(get(), r.ProfileId, r.Name)));
+        calls.Handle<AgyRemoveRequest, ProfileWriteResult>(r => Task.Run(() => Remove(get(), r.ProfileId)));
+        calls.Handle<AgyShortcutsRequest, ProfileWriteResult>(r => Task.Run(() => Shortcuts(get(), r.ProfileId)));
         calls.Handle<AgyChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<AgyChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
@@ -51,9 +65,75 @@ public static class AntigravityEndpoints
         s.Profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
         ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
 
+    // the IDE has launch only; the app of the computer cannot be removed
+    private static HarnessProfile Row(AgyProfile p) => new(p.Id, p.Name, p.IsDefault, p.Pid is not null, null,
+        new(p.Kind == "app", p.Kind == "app", !p.IsDefault), AgyApp.SignedIn(p));
+
+    private static ProfileRunResult AddAccount(AgyServices s, string name)
+    {
+        try { return new(s.App.AddAccount(name.Trim())); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return new("failed", ex.Message);
+        }
+    }
+
+    // only the label changes, so a running app needs no check
+    private static ProfileWriteResult Rename(AgyServices s, string id, string name)
+    {
+        var profile = Profile(s, id);
+        try
+        {
+            s.Profiles.Rename(profile, name);
+            return new("done");
+        }
+        // a name that cannot be used: nothing to retry, unlike a write that failed
+        catch (AgyException ex) { return new("refused", ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("failed", ex.Message); }
+    }
+
+    private static ProfileWriteResult Remove(AgyServices s, string id)
+    {
+        var profile = Profile(s, id);
+        try
+        {
+            // guarded again inside: this only chooses the answer
+            s.Profiles.Remove(profile, s.Guard);
+            RemoveShortcuts(s, profile);
+            return new("done");
+        }
+        catch (AgyException ex) when (ex.Message.StartsWith("profile-running:", StringComparison.Ordinal)) { return new("running", ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("failed", ex.Message); }
+    }
+
+    // the profile is gone already: a link that stays only says so when it is clicked
+    private static void RemoveShortcuts(AgyServices s, AgyProfile profile)
+    {
+        foreach (var folder in s.ShortcutFolders)
+            try { AgyApp.RemoveShortcut(profile, folder); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                Console.WriteLine($"agy: shortcut of {profile.Name} left in {folder}: {ex.Message}");
+            }
+    }
+
+    private static ProfileWriteResult Shortcuts(AgyServices s, string id)
+    {
+        var profile = Profile(s, id);
+        try
+        {
+            foreach (var folder in s.ShortcutFolders) s.App.Shortcut(profile, folder, s.Launcher);
+            return new("done");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            return new("failed", ex.Message);
+        }
+    }
+
     private static ProfileRunResult Launch(AgyServices s, string id)
     {
-        try { return new(s.Profiles.Launch(Profile(s, id), s.ShowWindow, s.Start)); }
+        try { return new(s.App.Start(Profile(s, id))); }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new("failed", ex.Message); }
     }
 

@@ -6,6 +6,7 @@ using Switcher.Tests.Core;
 namespace Switcher.Tests.Contracts;
 
 /// <summary>The Codex, Antigravity and MCP methods over temp folders and fakes: no real app, CLI or config is touched.</summary>
+[Collection("agy-login")] // the add-account mutex is one for the whole session
 public sealed class HarnessEndpointsTests : IDisposable
 {
     private readonly CodexFixture f = new();
@@ -174,7 +175,13 @@ public sealed class HarnessEndpointsTests : IDisposable
         var launches = new CommandLaunch(() => throw new InvalidOperationException("no Claude here"),
             () => new CodexServices(f.Profiles, f.App, new ProfileGuard(f.Map), () => new SafeWriter(f.At("switcher")), (_, _) => true,
                 new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), []),
-            () => new AgyServices(new AgyProfiles(f.At("programs"), f.At("user"), _ => null, _ => "1.0"), _ => false, opened.Add));
+            () =>
+            {
+                var agy = new AgyProfiles(f.At("programs"), f.At("user"), _ => null, _ => "1.0");
+                var guard = new ProfileGuard(f.Map);
+                return new AgyServices(agy, new AgyApp(agy, new Opened(opened), guard), guard,
+                    new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), []);
+            });
 
         await launches.RunAsync("codex:default", stay: true);
         await launches.RunAsync("antigravity:app", stay: true);
@@ -183,6 +190,61 @@ public sealed class HarnessEndpointsTests : IDisposable
         Assert.Single(f.Started);
         Assert.Equal([exe], opened);
         Assert.StartsWith("There is no Codex profile called 'nobody'.", unknown.Message);
+    }
+
+    private AgyServices Antigravity(List<string> opened)
+    {
+        var guard = new ProfileGuard(f.Map);
+        var profiles = new AgyProfiles(f.At("programs"), f.At("user"), new SettingsStore(f.At("agy-settings.json")),
+            exe => f.Map.AntigravityProfiles(exe, fresh: true), _ => "1.0");
+        return new(profiles, new AgyApp(profiles, new Opened(opened), guard), guard,
+            new LauncherCommand(f.At("ClaudeSwitcher.ps1"), @"C:\Windows", Headless: true), [f.At("desktop")]);
+    }
+
+    [Fact]
+    public async Task AntigravityWritesAreGatedAndEachRowSaysWhatItCanDo()
+    {
+        f.Temp.Write(@"programs\Antigravity\Antigravity.exe", "");
+        f.Temp.Write(@"programs\Antigravity IDE\Antigravity IDE.exe", "");
+        f.Temp.Write(@"programs\Antigravity\resources\bin\language_server.exe", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE");
+        Directory.CreateDirectory(f.At("user"));
+        var opened = new List<string>();
+        AntigravityEndpoints.Register(calls, () => Antigravity(opened));
+        async Task<string?> Status(string method, object parameters) =>
+            (await Send(method, parameters)).GetProperty("result").GetProperty("status").GetString();
+
+        oldRunning = true;
+        foreach (var (method, parameters) in new (string, object)[]
+        {
+            ("agy.addAccount", new { name = "Work" }), ("agy.rename", new { profileId = "app", name = "Home" }),
+            ("agy.remove", new { profileId = "app" }), ("agy.shortcuts", new { profileId = "app" }),
+        })
+            Assert.False((await Send(method, parameters)).GetProperty("ok").GetBoolean());
+        Assert.Empty(opened);
+        Assert.False(Directory.Exists(f.At(@"user\.agy-profiles")));
+
+        oldRunning = false;
+        Assert.Equal("started", await Status("agy.addAccount", new { name = " Work " }));
+        Assert.Equal("failed", await Status("agy.addAccount", new { name = "Work" }));
+        var rows = (await Send("agy.profiles", new { })).GetProperty("result").GetProperty("profiles").EnumerateArray()
+            .Select(r => (r.GetProperty("id").GetString(), r.GetProperty("isOriginal").GetBoolean(),
+                r.GetProperty("can").GetProperty("rename").GetBoolean(), r.GetProperty("can").GetProperty("shortcuts").GetBoolean(),
+                r.GetProperty("can").GetProperty("remove").GetBoolean(), r.GetProperty("signedIn").ToString()));
+        Assert.Equal([("app", true, true, true, false, ""), ("ide", true, false, false, false, ""), ("Work", false, true, true, true, "False")], rows);
+
+        Assert.Equal("refused", await Status("agy.rename", new { profileId = "ide", name = "Editor" }));
+        Assert.Equal("done", await Status("agy.shortcuts", new { profileId = "Work" }));
+        Assert.True(File.Exists(f.At(@"desktop\Antigravity - Work.lnk")));
+        Assert.Equal("failed", await Status("agy.remove", new { profileId = "app" }));
+        Assert.Equal("done", await Status("agy.remove", new { profileId = "Work" }));
+        Assert.False(Directory.Exists(f.At(@"user\.agy-profiles\Work")));
+        Assert.False(File.Exists(f.At(@"desktop\Antigravity - Work.lnk")));
+    }
+
+    private sealed class Opened(List<string> exes) : IAgySystem
+    {
+        public void Start(string exe, IReadOnlyList<string> args, IReadOnlyDictionary<string, string?> env, bool shell) => exes.Add(exe);
+        public bool ShowWindow(int pid) => false;
     }
 
     [Fact]

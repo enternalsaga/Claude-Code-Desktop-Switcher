@@ -8,7 +8,7 @@ type Other = Exclude<Harness, 'claude'>;
 
 async function list(harness: Other): Promise<ShellProfile[]> {
   const { profiles: found }: HarnessProfilesResult = await call(`${harness}.profiles`);
-  return found.map((p) => ({ key: `${harness}|${p.id}`, id: p.id, harness, name: p.name, isOriginal: p.isOriginal, running: p.running, quota: p.quota }));
+  return found.map((p) => ({ key: `${harness}|${p.id}`, id: p.id, harness, name: p.name, isOriginal: p.isOriginal, running: p.running, quota: p.quota, can: p.can, signedIn: p.signedIn }));
 }
 
 /** A harness that cannot be listed is left out with a notice; the others and Claude stay. */

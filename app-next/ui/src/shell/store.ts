@@ -1,5 +1,6 @@
 // The state of the shell. Pages draw from these signals at once; reads from the host refresh them behind.
 import { signal } from '@preact/signals';
+import type { HarnessActions } from '../generated/contracts';
 import { BridgeFailure, call, on, type ProfileQuota } from '../bridge';
 import { staleNotice } from './quota';
 import { stamp } from './time';
@@ -19,6 +20,9 @@ export interface ShellProfile {
   isOriginal: boolean;
   running: boolean;
   quota: ProfileQuota | null;
+  /** Antigravity only: what may be done with the row, and whether an added account has signed in. */
+  can?: HarnessActions | null;
+  signedIn?: boolean | null;
 }
 
 export interface Notice {

@@ -28,6 +28,7 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
         foreach (var part in session.Parts.Where(p => p.Kind != "row"))
         {
             if (!StorageGuard.PathAllowed(part.Path, allowed)) throw new StorageException($"remove-refused: {part.Path} is not inside a {label} folder.");
+            StorageGuard.AssertIsolated(part.Path, "remove-refused");
             paths.Add(part.Path);
         }
         if (manifest is not null) return RemoveArchived(session, manifest, allowed, label, recycle);
@@ -68,6 +69,7 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
         foreach (var part in manifest.Parts)
         {
             if (!StorageGuard.PathAllowed(part.OriginalPath, allowed)) throw new StorageException($"remove-refused: {part.OriginalPath} is not inside a {label} folder.");
+            StorageGuard.AssertIsolated(part.OriginalPath, "remove-refused");
             var file = new FileInfo(part.OriginalPath);
             if (!file.Exists) continue;
             var sameSize = file.Length == part.Size;

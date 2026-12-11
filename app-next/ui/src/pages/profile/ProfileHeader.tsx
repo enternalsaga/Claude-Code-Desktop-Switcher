@@ -1,11 +1,13 @@
 // The header of a profile page: name, Launch / Switch to, and the ⋯ menu (sc01). Launch and Switch to are only here (D12).
 import { useEffect } from 'preact/hooks';
-import { Icon } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { openMissing } from '../../dialogs/missing/store';
 import { addAccount, addShortcuts, deleteProfile, renameProfile } from '../../dialogs/profile/store';
 import { startUpdatePoll, stopStuck, stuck } from '../../shell/notices/profileNotices';
 import { harnesses, reading, refreshQuota, type ShellProfile } from '../../shell/store';
+import { addAgyShortcuts, agyAdding } from '../chats/harness/AgyAccount';
+import { agyMenu, type AgyEntry } from '../chats/harness/agyMenu';
 import { addCodexShortcuts, codexAdding } from '../chats/harness/CodexAccount';
 import { launchHarness } from '../chats/harness/profiles';
 import { busy, launch, openFolder, quit, restart } from './actions';
@@ -14,7 +16,18 @@ const missing = (p: ShellProfile): MenuEntry => ({ label: 'Why is a chat missing
 
 const quotaEntry = (p: ShellProfile): MenuEntry => ({ label: 'Refresh quota', icon: 'refresh', disabled: reading.value.has(p.key) ? 'Reading the quota' : undefined, onSelect: () => void refreshQuota(p) });
 
-// only what the harness has: Antigravity has nothing here but Launch
+// as agyMenu.ts says, with what each entry does
+const agyEntry = (p: ShellProfile, e: AgyEntry): MenuEntry => {
+  const does: Record<AgyEntry['id'], { icon: IconName; keys?: string; onSelect: () => void }> = {
+    add: { icon: 'plus', onSelect: () => (agyAdding.value = true) },
+    rename: { icon: 'pencil', keys: 'F2', onSelect: () => renameProfile(p) },
+    shortcuts: { icon: 'shortcut', onSelect: () => void addAgyShortcuts(p) },
+    delete: { icon: 'trash', keys: 'Del', onSelect: () => deleteProfile(p) },
+  };
+  return { label: e.label, disabled: e.disabled, ...does[e.id] };
+};
+
+// only what the harness has
 export function profileMenu(p: ShellProfile): MenuEntry[] {
   if (p.harness === 'codex')
     return [
@@ -25,7 +38,7 @@ export function profileMenu(p: ShellProfile): MenuEntry[] {
       'separator',
       missing(p),
     ];
-  if (p.harness !== 'claude') return [];
+  if (p.harness === 'agy') return agyMenu(p).map((e) => agyEntry(p, e));
   const doing = busy.value[p.key];
   const needsRunning = doing ?? (p.running ? undefined : 'The profile is not running');
   return [
@@ -51,7 +64,7 @@ export function ProfileHeader({ profile }: { profile: ShellProfile }) {
   const doing = busy.value[profile.key];
   const menu = profileMenu(profile);
   const label = harnesses.find((h) => h.id === profile.harness)!.label;
-  const meta = [label, profile.running ? 'running' : 'idle', profile.isOriginal && 'your original'].filter(Boolean).join(' · ');
+  const meta = [label, profile.running ? 'running' : 'idle', profile.isOriginal && 'your original', profile.signedIn === false && 'not signed in yet'].filter(Boolean).join(' · ');
   return (
     <div class="ph">
       <div class="tl">

@@ -70,6 +70,40 @@ public sealed class TraySettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheAntigravityAppOffersAnAccountAndShortcutsAndTheIdeNeither()
+    {
+        var app = new HarnessProfile("app", "Antigravity", true, false, null, new(true, true, false));
+        var ide = new HarnessProfile("ide", "Antigravity IDE", true, false, null, new(false, false, false));
+        using var strip = new ContextMenuStrip();
+        var ran = new List<TrayItem>();
+        TrayMenu.Fill(strip.Items, TrayMenu.Items([], false, false, [new("agy", "Antigravity", [app, ide])]), _ => null, ran.Add);
+        ToolStripMenuItem[] In(ToolStripMenuItem row) => row.DropDownItems.OfType<ToolStripMenuItem>().ToArray();
+        var rows = In(strip.Items.OfType<ToolStripMenuItem>().Single(r => r.Text == "Antigravity"));
+
+        Assert.Equal(["Antigravity", "Antigravity IDE", "Add Antigravity account...", "Add shortcut"], rows.Select(r => r.Text));
+        Assert.Equal(["Antigravity"], In(rows[3]).Select(r => r.Text));
+        rows[2].PerformClick();
+        In(rows[3])[0].PerformClick();
+        Assert.Equal([(TrayCommand.HarnessAddAccount, "agy", null), (TrayCommand.HarnessShortcut, "agy", "app")],
+            ran.Select(i => (i.Command, i.Harness, i.Account?.Id)));
+
+        var sent = new List<string>();
+        var told = new List<string>();
+        var replies = new Queue<string>(["""{"ok":true,"result":{"status":"started"}}""", """{"ok":true,"result":{"status":"done"}}"""]);
+        var actions = new TrayActions((method, _) =>
+        {
+            sent.Add(method);
+            return Task.FromResult<string?>(replies.Dequeue());
+        }, _ => false, (text, warn) => told.Add($"{warn} {text}"), _ => "Work");
+        await actions.AddHarnessAccountAsync("agy");
+        await actions.HarnessShortcutAsync("agy", app);
+
+        Assert.Equal(["agy.addAccount", "agy.shortcuts"], sent);
+        Assert.StartsWith("False Sign in inside the Antigravity window", told[0]);
+        Assert.Contains("Antigravity 'Antigravity'", told[1]);
+    }
+
+    [Fact]
     public async Task TheTrayReadsInstalledHarnessesAndTellsHowASignInEnded()
     {
         var sent = new List<string>();

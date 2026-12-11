@@ -44,9 +44,10 @@ public sealed class CommandLaunch(Func<ProfileRunServices> claude, Func<CodexSer
     private void Antigravity(string value)
     {
         var s = agy();
-        var all = s.Profiles.Get();
-        var profile = Named(all, value, p => p.Id, p => p.Name) ?? throw Unknown("Antigravity", value, all.Select(p => p.Name));
-        s.Profiles.Launch(profile, s.ShowWindow, s.Start);
+        // test profiles too, which the lists hide
+        var all = s.Profiles.Get(includeTest: true);
+        var profile = Named(all, value, p => p.Id, p => p.Name) ?? throw Unknown("Antigravity", value, s.Profiles.Get().Select(p => p.Name));
+        s.App.Start(profile);
     }
 
     // by id first, then by name
