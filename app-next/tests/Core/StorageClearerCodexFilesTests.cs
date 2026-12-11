@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Switcher.Core;
+using ZstdSharp;
 
 namespace Switcher.Tests.Core;
 
@@ -256,28 +257,186 @@ public sealed partial class StorageClearerCodexFilesTests : IDisposable
         Assert.Equal([$"MANGO {A}"], Query(StateFile, $"select title from threads where id='{A}'"));
     }
 
-    [Fact]
-    public void ACompressedRolloutIsLeftToCodex()
+    // as Codex leaves an older chat: threads.rollout_path still names the .jsonl, only the .jsonl.zst is there
+    private string Compress(string id)
     {
-        Seed("paginated");
-        File.Move(Rollout(A), Rollout(A) + ".zst");
-
-        Assert.Equal("clear-not-available: this Codex version cannot reset a chat", Clear().Reason);
-        Assert.Empty(f.Recycled);
-        Assert.Equal(["1111"], Cached(HistoryFile, A));
+        using var compressor = new Compressor();
+        File.WriteAllBytes(Rollout(id) + ".zst", compressor.Wrap(File.ReadAllBytes(Rollout(id))).ToArray());
+        File.Delete(Rollout(id));
+        return Rollout(id) + ".zst";
     }
 
-    // Opt-in, not part of the check: SWITCHER_CODEX_CLEAR = "<throwaway CODEX_HOME below %TEMP%>|<thread id>,..."
+    [Theory]
+    [InlineData("paginated")]
+    [InlineData("legacy")]
+    public void ACompressedRolloutIsClearedAndStaysCompressed(string mode)
+    {
+        Seed(mode);
+        var packed = Compress(A);
+        var other = File.ReadAllBytes(Compress(B));
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        var lines = CodexRollout.ReadText(packed).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("session_meta", lines[0]);
+        Assert.Contains("(cleared)", lines[1]);
+        Assert.DoesNotContain("MANGO", lines[1]);
+        Assert.Equal([0x28, 0xB5, 0x2F, 0xFD], File.ReadAllBytes(packed).Take(4).Select(b => (int)b));
+        Assert.False(File.Exists(Rollout(A)));
+        Assert.Equal(other, File.ReadAllBytes(Rollout(B) + ".zst"));
+        Assert.Equal([packed], f.Recycled);
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
+        Assert.Empty(Leftovers());
+        Assert.Equal("already-empty", Clear().Reason);
+    }
+
+    [Fact]
+    public void AHeldCompressedRolloutIsAnOpenChat()
+    {
+        Seed("paginated");
+        var packed = Compress(A);
+        var before = File.ReadAllBytes(packed);
+        using (new FileStream(packed, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var result = Clear(RealLocks());
+
+            Assert.Equal((false, true, "The chat is open in Codex"), (result.Ok, result.Skipped, result.Reason));
+        }
+        Assert.Equal(before, File.ReadAllBytes(packed));
+        Assert.Equal(["1111"], Cached(HistoryFile, A));
+        Assert.Empty(f.Recycled);
+    }
+
+    [Theory]
+    [InlineData("not zstd at all")]
+    [InlineData("")]
+    public void ADamagedCompressedRolloutIsLeftToCodex(string content)
+    {
+        Seed("paginated");
+        var packed = Compress(A);
+        File.WriteAllText(packed, content);
+
+        Assert.Equal("clear-not-available: this Codex version cannot reset a chat", Clear().Reason);
+        Assert.Equal(content, File.ReadAllText(packed));
+        Assert.Empty(f.Recycled);
+        Assert.Equal(["1111"], Cached(HistoryFile, A));
+        Assert.Empty(Leftovers());
+    }
+
+    // the plain rollout beside a .zst of the same chat
+    private string Both()
+    {
+        var plain = File.ReadAllBytes(Rollout(A));
+        var packed = Compress(A);
+        File.WriteAllBytes(Rollout(A), plain);
+        return packed;
+    }
+
+    [Fact]
+    public void ACompressedTwinGoesWithThePlainRollout()
+    {
+        Seed("paginated");
+        var packed = Both();
+        var clearer = new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", Home)] }, Probes());
+        Assert.Equal(new FileInfo(Rollout(A)).Length + new FileInfo(packed).Length, clearer.Preview(Session(), new()).Bytes);
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.Equal(2, File.ReadAllLines(Rollout(A)).Length);
+        Assert.False(File.Exists(packed));
+        Assert.Equal([Rollout(A), packed], f.Recycled);
+        Assert.Equal("already-empty", Clear().Reason);
+    }
+
+    [Fact]
+    public void ATwinLeftBesideAClearedRolloutStillGoes()
+    {
+        Seed("paginated");
+        var packed = Compress(A);
+        var old = File.ReadAllBytes(packed);
+        Assert.True(Clear().Ok);
+        // plain beside the old .zst, as if the clear had left it there
+        File.WriteAllText(Rollout(A), CodexRollout.ReadText(packed));
+        File.WriteAllBytes(packed, old);
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.False(File.Exists(packed));
+    }
+
+    [Fact]
+    public void AHeldTwinIsAnOpenChat()
+    {
+        Seed("paginated");
+        var packed = Both();
+        using var held = new FileStream(packed, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+        Assert.Equal("The chat is open in Codex", Clear(RealLocks()).Reason);
+        Assert.Empty(f.Recycled);
+    }
+
+    [Fact]
+    public void BothFormsComeBackWhenTheSwapFails()
+    {
+        Seed("paginated");
+        var packed = Both();
+        var before = (File.ReadAllBytes(Rollout(A)), File.ReadAllBytes(packed));
+
+        var result = Clear(Probes(path =>
+        {
+            if (path == packed) throw new IOException("in use");
+            File.Delete(path);
+        }));
+
+        Assert.Equal((false, "in use"), (result.Ok, result.Reason));
+        Assert.Equal(before.Item1, File.ReadAllBytes(Rollout(A)));
+        Assert.Equal(before.Item2, File.ReadAllBytes(packed));
+    }
+
+    [Fact]
+    public void ThePlanOfACompressedChatIsItsOwnBytes()
+    {
+        Seed("paginated");
+        var packed = Compress(A);
+        var clearer = new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", Home)] }, Probes());
+
+        var preview = clearer.Preview(Session(), new(new StorageRunning(Codex: ["Default"])));
+
+        Assert.Equal(("", new FileInfo(packed).Length, false), (preview.Refusal, preview.Bytes, preview.FreesNoSpace));
+    }
+
+    // Opt-in, not part of the check: SWITCHER_CODEX_CLEAR = "<throwaway CODEX_HOME below %TEMP%>|<thread id>,...[|zst]";
+    // zst compresses the rollouts of those threads first, as Codex does with older ones
     [Fact]
     public void TheFilesOfARealCodexHomeAreCleared()
     {
-        if (Environment.GetEnvironmentVariable("SWITCHER_CODEX_CLEAR")?.Split('|') is not [var home, var threads]) return;
+        if (Environment.GetEnvironmentVariable("SWITCHER_CODEX_CLEAR")?.Split('|') is not [var home, var threads, .. var options]) return;
         Assert.StartsWith(Path.GetTempPath(), Path.GetFullPath(home), StringComparison.OrdinalIgnoreCase);
+        var packed = new List<string>();
+        if (options is ["zst"])
+            foreach (var id in threads.Split(','))
+                foreach (var plain in Directory.GetFiles(Path.Combine(home, "sessions"), $"*-{id}.jsonl", SearchOption.AllDirectories))
+                {
+                    using var compressor = new Compressor();
+                    File.WriteAllBytes(plain + ".zst", compressor.Wrap(File.ReadAllBytes(plain)).ToArray());
+                    File.Delete(plain);
+                    packed.Add(plain);
+                }
         var machine = StorageGuard.ThisComputer(() => []) with { Clock = () => DateTimeOffset.UtcNow.AddDays(1) };
         var clearer = new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", home)] }, machine);
         var sessions = threads.Split(',').Select(id => Session(id)).ToList();
 
         Assert.All(clearer.Clear(sessions, new()), r => Assert.True(r.Ok, r.Reason));
         Assert.All(clearer.Clear(sessions, new()), r => Assert.Equal("already-empty", r.Reason));
+        if (options is ["zst"]) Assert.Equal(sessions.Count, packed.Count);
+        foreach (var plain in packed)
+        {
+            Assert.False(File.Exists(plain));
+            Assert.DoesNotContain("OLDMARK", CodexRollout.ReadText(plain + ".zst"));
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ZstdSharp;
 
 namespace Switcher.Core;
 
@@ -31,7 +32,8 @@ public sealed partial class StorageClearer
     /// The chat's rollout becomes its session_meta and one placeholder message, its rows leave the history cache and its title
     /// is replaced. Null when the files are not the ones this was built for: then Codex is asked to revert the chat.
     /// Both databases are shared by every chat and can be gigabytes, so each is edited where it is, in one transaction, and
-    /// only the rollout is copied. Only the active rollout is replaced: an older one left by a revert keeps its text.
+    /// only the rollout is copied. Only the active rollout is replaced: an older one left by a revert keeps its text. A
+    /// compressed twin of a plain rollout goes to the Recycle Bin with it.
     /// </summary>
     private StorageResult? ClearCodexFiles(StorageSession session, string home, CancellationToken cancel)
     {
@@ -41,19 +43,20 @@ public sealed partial class StorageClearer
         var history = Path.Combine(home, "thread_history_1.sqlite");
         var cached = File.Exists(history);
         if (Emptied(rollout, mode, session.Id) is not var (lines, already)) return null;
-        if (already) return StorageArchiver.Skip(session, "already-empty");
+        var originals = RolloutFiles(rollout);
+        if (already && originals.Count == 1) return StorageArchiver.Skip(session, "already-empty");
 
         var temp = $"{rollout}.{Guid.NewGuid():N}.clearing";
         var erased = true;
         try
         {
-            File.WriteAllText(temp, lines, new UTF8Encoding(false));
+            Write(temp, lines, Packed(rollout));
             cancel.ThrowIfCancellationRequested();
             // until the rollout is replaced Codex can rebuild these rows from it
             if (cached && !Forget(history, session.Id, out erased)) return StorageArchiver.Skip(session, CodexBusy);
-            ClearSwap.Run([rollout], () =>
+            ClearSwap.Run(originals, () =>
             {
-                Recycle(session, [rollout]);
+                Recycle(session, originals);
                 File.Move(temp, rollout);
             });
         }
@@ -95,9 +98,9 @@ public sealed partial class StorageClearer
             if (look.Query("select rollout_path from threads where id = ?", session.Id) is not [var path]) return false;
             mode = look.Query("select history_mode from threads where id = ?", session.Id)[0];
             if (mode is not ("paginated" or "legacy")) return false;
-            // a compressed rollout is Codex's to open
+            // Codex compresses an older rollout and leaves rollout_path naming the .jsonl
             rollout = CodexChats.ResolveRollout(path) ?? "";
-            if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) && !rollout.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase)) return false;
             if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return false;
             if (File.Exists(history))
             {
@@ -110,7 +113,7 @@ public sealed partial class StorageClearer
             busy = CodexBusy;
             return false;
         }
-        if (!machine.Locked(rollout)) return true;
+        if (!RolloutFiles(rollout).Any(machine.Locked)) return true;
         busy = CodexOpen;
         return false;
     }
@@ -141,9 +144,31 @@ public sealed partial class StorageClearer
     private static bool Migrated(SqliteWriter database, int count) =>
         database.Query("select version from _sqlx_migrations order by version").SequenceEqual(Enumerable.Range(1, count).Select(n => n.ToString()));
 
+    // the rollout and, when it is plain, a .zst of it that is still there and still holds the whole chat
+    private static List<string> RolloutFiles(string rollout) => File.Exists(rollout + ".zst") ? [rollout, rollout + ".zst"] : [rollout];
+
+    private static bool Packed(string rollout) => rollout.EndsWith(".zst", StringComparison.OrdinalIgnoreCase);
+
+    // line by line, so that a large rollout is not held in memory
+    private static IEnumerable<string> RolloutLines(string rollout)
+    {
+        using var file = File.OpenRead(rollout);
+        using Stream stream = Packed(rollout) ? new DecompressionStream(file) : file;
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        while (reader.ReadLine() is { } line) yield return line;
+    }
+
+    // in the format Codex chose for the file
+    private static void Write(string path, string lines, bool packed)
+    {
+        using var file = File.Create(path);
+        using Stream stream = packed ? new CompressionStream(file) : file;
+        stream.Write(new UTF8Encoding(false).GetBytes(lines));
+    }
+
     /// <summary>
     /// The new rollout: the session_meta line as it is and the first user message reading "(cleared)". Null when the file is
-    /// not of that thread or has no such message; <c>Already</c> when there is nothing more than that in it.
+    /// not of that thread, has no such message or cannot be decompressed; <c>Already</c> when there is nothing more than that in it.
     /// </summary>
     private static (string Lines, bool Already)? Emptied(string rollout, string mode, string thread)
     {
@@ -151,25 +176,30 @@ public sealed partial class StorageClearer
         var count = 0;
         JsonObject? message = null;
         var already = false;
-        foreach (var line in File.ReadLines(rollout))
+        try
         {
-            if (line.Length == 0) continue;
-            count++;
-            if (message is not null) return (meta + "\n" + message.ToJsonString() + "\n", false);
-            JsonObject? source;
-            try { source = JsonNode.Parse(line) as JsonObject; }
-            catch (JsonException) { source = null; }
-            if (meta is null)
+            foreach (var line in RolloutLines(rollout))
             {
-                if (source is null || Text(source, "type") != "session_meta" || Text(source["payload"] as JsonObject, "id") != thread) return null;
-                meta = line;
-                continue;
+                if (line.Length == 0) continue;
+                count++;
+                if (message is not null) return (meta + "\n" + message.ToJsonString() + "\n", false);
+                JsonObject? source;
+                try { source = JsonNode.Parse(line) as JsonObject; }
+                catch (JsonException) { source = null; }
+                if (meta is null)
+                {
+                    if (source is null || Text(source, "type") != "session_meta" || Text(source["payload"] as JsonObject, "id") != thread) return null;
+                    meta = line;
+                    continue;
+                }
+                if (source is null || Text(source, "type") != "event_msg" || source["payload"] is not JsonObject payload) continue;
+                if (Blank(payload, mode) is not { } wasCleared) continue;
+                message = source;
+                already = wasCleared && count == 2;
             }
-            if (source is null || Text(source, "type") != "event_msg" || source["payload"] is not JsonObject payload) continue;
-            if (Blank(payload, mode) is not { } wasCleared) continue;
-            message = source;
-            already = wasCleared && count == 2;
         }
+        // damaged or cut short: Codex is asked instead
+        catch (Exception ex) when (ex is ZstdException or EndOfStreamException) { return null; }
         return message is null ? null : (meta + "\n" + message.ToJsonString() + "\n", already);
     }
 

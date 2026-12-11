@@ -82,7 +82,7 @@ public sealed partial class StorageClearer
     {
         if (DirectFiles(session, CodexHome(session), out var rollout, out var mode, out var busy))
         {
-            if (Emptied(rollout, mode, session.Id) is not null) return new("", new FileInfo(rollout).Length);
+            if (Emptied(rollout, mode, session.Id) is not null) return new("", RolloutFiles(rollout).Sum(path => new FileInfo(path).Length));
         }
         else if (busy.Length > 0) return new(busy);
         // Codex reverts it, and keeps the old files
