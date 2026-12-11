@@ -179,7 +179,7 @@ public sealed class ProfileWriteEndpointsTests : IDisposable
     public async Task RenameChangesTheLabelAndRefusesABadName()
     {
         var bad = await Result("profile.rename", new() { ["profileId"] = "Work", ["name"] = "a/b" });
-        Assert.Equal("failed", Text(bad, "status"));
+        Assert.Equal("refused", Text(bad, "status"));
         Assert.StartsWith("Name cannot contain", Text(bad, "reason"));
         Assert.Equal(0, restamped);
 

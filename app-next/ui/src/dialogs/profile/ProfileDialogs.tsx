@@ -1,4 +1,4 @@
-// Add account, rename and delete. A refused write stays in its dialog with a Retry (the pattern of sc12).
+// Add account, rename and delete. A write that did not happen stays in its dialog (the pattern of sc12).
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { call } from '../../bridge';
@@ -73,12 +73,12 @@ function Confirm({ title, action, danger, errorBelow, profile, run, children }: 
   /** The refusal goes under the field it is about, not over it. */
   errorBelow?: boolean;
   profile: ShellProfile;
-  /** Null when done, else why it was refused. */
-  run: () => Promise<string | null>;
+  /** Null when done, else why not; a text alone offers Retry, inal does not: the same input would be refused again. */
+  run: () => Promise<string | { final: string } | null>;
   children: ComponentChildren;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | { final: string }>('');
   const go = async () => {
     if (busy) return;
     setBusy(true);
@@ -93,7 +93,7 @@ function Confirm({ title, action, danger, errorBelow, profile, run, children }: 
       setBusy(false);
     }
   };
-  const refusal = error && <Refusal text={error} retry={() => void go()} />;
+  const refusal = error && (typeof error === 'string' ? <Refusal text={error} retry={() => void go()} /> : <Refusal text={error.final} />);
   return (
     <Dialog
       title={`${title} · ${profile.name}`}
@@ -127,6 +127,7 @@ function Rename({ profile }: { profile: ShellProfile }) {
     if (name === profile.name) return null;
     const codex = profile.harness === 'codex';
     const r = await call(codex ? 'codex.rename' : 'profile.rename', { profileId: profile.id, name });
+    if (r.status === 'refused') return { final: r.reason ?? 'Could not rename.' };
     if (r.status !== 'done') return r.reason ?? 'Could not rename.';
     tell('rename', 'ok', `Renamed '${profile.name}' to '${name}'.`);
     // a Codex page stays selected: only the lists are read again

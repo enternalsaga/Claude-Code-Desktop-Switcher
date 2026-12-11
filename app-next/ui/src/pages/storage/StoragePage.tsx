@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { StorageProfileRow, StorageRow } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
+import { size } from '../../shell/format';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
 import { loadSorts, sorts, toggleSort } from '../chats/sorts';
@@ -11,17 +12,12 @@ import {
   startScan, target, tickable, ticked, toggle, toggleInclude,
 } from './store';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
-import { type Filter, MB, matches, noFilter, profileOptions } from './filter';
+import { type Filter, matches, noFilter, profileOptions } from './filter';
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
 
-export function size(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  const [value, unit] = bytes < MB ? [bytes / 1024, 'KB'] : bytes < 1024 * MB ? [bytes / MB, 'MB'] : [bytes / MB / 1024, 'GB'];
-  return `${Number(value.toFixed(1))} ${unit}`;
-}
 const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
 const stateText = (r: StorageRow) =>

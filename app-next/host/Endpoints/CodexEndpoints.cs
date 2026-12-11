@@ -127,6 +127,8 @@ public static class CodexEndpoints
             s.Profiles.Rename(profile, name);
             return new("done");
         }
+        // a name that cannot be used: nothing to retry, unlike a write that failed
+        catch (CodexException ex) { return new("refused", ex.Message); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("failed", ex.Message); }
     }
 

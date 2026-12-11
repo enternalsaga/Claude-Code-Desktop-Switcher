@@ -4,6 +4,7 @@
 .lh,.lr{display:grid;grid-template-columns:var(--cols);align-items:center;min-height:24px}
 .sh{all:unset;display:flex;align-items:center;gap:2px;width:100%;cursor:pointer}
 .sh:hover{text-decoration:underline}
+.sh>.num{flex:1}
 .sh:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sa{display:inline-flex}.sa.up{transform:rotate(180deg)}
 .lh{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600;z-index:1}

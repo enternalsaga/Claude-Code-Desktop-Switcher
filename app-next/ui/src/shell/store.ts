@@ -2,7 +2,7 @@
 import { signal } from '@preact/signals';
 import { BridgeFailure, call, on, type ProfileQuota } from '../bridge';
 import { staleNotice } from './quota';
-import { clock } from './time';
+import { stamp } from './time';
 import { harnessProfiles } from '../pages/chats/harness/profiles';
 import { statusText } from './statusText';
 
@@ -84,7 +84,7 @@ export async function refreshQuota(p: ShellProfile) {
     setQuota(p.key, quota);
     const newer = profiles.value.find((x) => x.key === p.key)?.quota?.capturedAt !== quota.capturedAt;
     if (trayHint && !newer)
-      showNotice({ id, kind: 'info', text: staleNotice(p.name, running, quota.capturedAt ? clock(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
+      showNotice({ id, kind: 'info', text: staleNotice(p.name, running, quota.capturedAt ? stamp(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
   } catch (error) {
     report(error, id);
   } finally {

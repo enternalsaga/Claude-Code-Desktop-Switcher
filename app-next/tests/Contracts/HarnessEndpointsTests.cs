@@ -149,7 +149,7 @@ public sealed class HarnessEndpointsTests : IDisposable
 
         var refused = await Rename("work", name);
 
-        Assert.Equal("failed", refused.GetProperty("status").GetString());
+        Assert.Equal("refused", refused.GetProperty("status").GetString());
         Assert.Contains(why, refused.GetProperty("reason").GetString());
         Assert.Equal("work", Name("work"));
     }

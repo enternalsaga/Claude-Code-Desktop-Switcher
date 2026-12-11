@@ -124,6 +124,8 @@ public static class ProfileWriteEndpoints
     {
         var writes = s.Writes();
         var result = writes.Apply(writes.PlanRename(id, name));
+        // "skipped" is a name that cannot be used: nothing to retry, unlike a write that failed
+        if (result.Status == "skipped") return Result(result) with { Status = "refused" };
         if (result.Status != "done") return Result(result);
         // a new badge letter is a new identity and icon; an open window moves to it now
         s.Restamp();

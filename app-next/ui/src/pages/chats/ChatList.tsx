@@ -4,8 +4,8 @@ import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
-import { size } from '../storage/StoragePage';
 import { dragChat } from './actions/gestures';
+import { size } from '../../shell/format';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksOf, type Mark, type Tone } from './driveStatus';
@@ -17,10 +17,12 @@ import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
 const cols = '30px minmax(0,1fr) 84px 72px 150px 190px';
-const head = ['', 'Title', 'Last active', 'Size', 'Drive', 'Move to'];
+// over its numbers, which are right-aligned
+const sizeHead = <span class="num">Size</span>;
+const head = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Move to'];
 // with a pinned chat in the list there is a Mirror column too
 const mirrorCols = '30px minmax(0,1fr) 84px 72px 130px 160px 110px';
-const mirrorHead = ['', 'Title', 'Last active', 'Size', 'Drive', 'Mirror', 'Move to'];
+const mirrorHead = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Mirror', 'Move to'];
 // the From pane of the Transfer view
 const fromCols = '30px minmax(0,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
