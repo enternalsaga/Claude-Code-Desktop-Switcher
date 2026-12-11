@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace Switcher.Core;
 
 /// <summary>A row of conversation_summaries, as it is kept in the scan cache.</summary>
-public sealed record StorageAgyRow(string Id, string? Title, string? Preview, string? Modified, string? Uris);
+public sealed record StorageAgyRow(string Id, string? Title, string? Preview, string? Modified, string? Uris, string? Parent = null,
+    string? AgentName = null);
 
 /// <summary>
 /// Storage.Inventory.Antigravity.ps1: one session per conversation file (.db or .pb with its -wal and -shm), plus its brain
@@ -47,10 +48,11 @@ public static partial class StorageInventory
                     var size = DirMeasure.Measure(brain, scan.Ct);
                     b.Parts.Add(new StoragePart("brain", brain, "dir", size.Bytes, size.NewestTicks, Files: size.Files));
                 }
-                if (rows.TryGetValue(id, out var row))
+                var row = rows.GetValueOrDefault(id);
+                b.AltTitle = AgyTitles.Of(folder.Home, id, row?.Title, row?.Preview, row?.Parent, row?.AgentName);
+                if (row is not null)
                 {
                     b.Parts.Add(new StoragePart("summary-row", database, "row", Files: 0));
-                    b.AltTitle = NotEmpty(row.Title) ?? NotEmpty(row.Preview);
                     b.Cwd = Workspace(row.Uris);
                     if (StorageMetaReader.Milliseconds(row.Modified) is { } at && at != 0) b.Activity = at;
                 }
@@ -62,11 +64,15 @@ public static partial class StorageInventory
         return sessions;
     }
 
-    private static List<StorageAgyRow> AgyRows(SqliteReader reader) => reader
-        .Query("select conversation_id, title, preview, last_modified_time, workspace_uris from conversation_summaries")
-        .Select(r => new StorageAgyRow(Text(r, "conversation_id") ?? "", Text(r, "title"), Text(r, "preview"), Text(r, "last_modified_time"),
-            Text(r, "workspace_uris")))
-        .ToList();
+    private static List<StorageAgyRow> AgyRows(SqliteReader reader)
+    {
+        var columns = AgyTitles.Columns(reader, "conversation_id", "title", "preview", "last_modified_time", "workspace_uris",
+            "parent_conversation_id", "agent_name");
+        return reader.Query($"select {columns} from conversation_summaries")
+            .Select(r => new StorageAgyRow(Text(r, "conversation_id") ?? "", Text(r, "title"), Text(r, "preview"), Text(r, "last_modified_time"),
+                Text(r, "workspace_uris"), Text(r, "parent_conversation_id"), Text(r, "agent_name")))
+            .ToList();
+    }
 
     // the first file:/// workspace of a summaries row as a Windows path
     private static string? Workspace(string? uris)

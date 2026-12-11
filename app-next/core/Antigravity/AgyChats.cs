@@ -37,19 +37,6 @@ public static class AgyChats
         catch (JsonException) { return null; }
     }
 
-    // the first line of the first top-level brain\<id>\*.md, without heading marks
-    private static string? BrainTitle(string dataDir, string id)
-    {
-        var folder = new DirectoryInfo(Path.Combine(dataDir, "brain", id));
-        if (!folder.Exists) return null;
-        foreach (var file in folder.EnumerateFiles("*.md").OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var line = File.ReadLines(file.FullName, Encoding.UTF8).Take(12).FirstOrDefault(l => l.Trim().Length > 0);
-            if (line is not null) return Regex.Replace(line, @"^\s*#+\s*", "").Trim();
-        }
-        return null;
-    }
-
     // null when the file is missing or cannot be read, so the list falls back to the files
     private static Dictionary<string, Dictionary<string, object?>>? Summaries(string dataDir, Action<string>? log)
     {
@@ -61,7 +48,9 @@ public static class AgyChats
             snapshot = SqliteReader.Snapshot(database, log);
             using var reader = new SqliteReader(snapshot);
             var rows = new Dictionary<string, Dictionary<string, object?>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var row in reader.Query("select conversation_id, title, preview, last_modified_time, workspace_uris, parent_conversation_id, status from conversation_summaries"))
+            var columns = AgyTitles.Columns(reader, "conversation_id", "title", "preview", "last_modified_time", "workspace_uris", "parent_conversation_id",
+                "agent_name", "status");
+            foreach (var row in reader.Query($"select {columns} from conversation_summaries"))
                 rows[Text(row, "conversation_id") ?? ""] = row;
             return rows;
         }
@@ -101,8 +90,9 @@ public static class AgyChats
         {
             var (id, file) = (pair.Key, pair.Value);
             var row = summaries?.GetValueOrDefault(id);
-            var title = row is null ? null : Text(row, "title") ?? Text(row, "preview");
-            return new AgyChat(id, title ?? BrainTitle(profile.DataDir, id) ?? id, row is null ? null : FirstWorkspace(Text(row, "workspace_uris")),
+            var title = AgyTitles.Of(profile.DataDir, id, row is null ? null : Text(row, "title"), row is null ? null : Text(row, "preview"),
+                row is null ? null : Text(row, "parent_conversation_id"), row is null ? null : Text(row, "agent_name"));
+            return new AgyChat(id, title, row is null ? null : FirstWorkspace(Text(row, "workspace_uris")),
                 Activity(row is null ? null : Text(row, "last_modified_time"), file.LastWriteTimeUtc),
                 row is null ? null : Text(row, "parent_conversation_id"), file.Extension[1..].ToLowerInvariant(), profile);
         }).ToList();

@@ -70,7 +70,11 @@ public sealed class AntigravityChatsTests : IDisposable
 
         var list = AgyChats.List(fx.Profile(dataDir: data));
         var actual = JsonSerializer.SerializeToNode(list.Select(c => new { c.ChatId, c.Title, c.Cwd, c.Activity, c.Parent, c.Format }), JsonSerializerOptions.Web)!;
-        Same(golden["list"]!, actual);
+        // Departure from PowerShell (S19): a chat nothing names is "Untitled chat", never titled by its id
+        var expected = golden["list"]!.DeepClone();
+        var unnamed = expected.AsArray().Single(c => (string?)c!["title"] == (string?)c["chatId"])!;
+        unnamed["title"] = "Untitled chat";
+        Same(expected, actual);
     }
 
     [Fact]
