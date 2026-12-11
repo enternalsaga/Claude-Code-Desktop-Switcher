@@ -442,7 +442,8 @@ public static class StorageWriteEndpoints
 
         StorageRunning Running()
         {
-            var processes = new WmiProcessSource();
+            // UI-40: one query for every check below, so all of them see the same instant. Never kept: Apply asks anew.
+            var processes = new ProcessSnapshot(new WmiProcessSource());
             var map = new RunningMap(processes);
             var roots = read.Roots();
             var install = new InstallDetection(new WindowsClaudeSystem(), folders).Resolve(settings, allowCache: true);

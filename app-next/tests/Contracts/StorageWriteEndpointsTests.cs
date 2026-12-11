@@ -227,6 +227,19 @@ public sealed class StorageWriteEndpointsTests : IDisposable
         Assert.True(File.Exists(transcript));
     }
 
+    [Fact]
+    public async Task ApplyAsksWhatRunsAgainAfterAPlan()
+    {
+        File.SetLastWriteTimeUtc(transcript, now.UtcDateTime.AddDays(-3));
+        var plan = await Plan("delete", Key);
+        Assert.Equal(Key, Assert.Single(plan.GetProperty("rows").EnumerateArray()).GetProperty("key").GetString());
+
+        running = new(CliCwds: [@"D:\work\proj"]);
+
+        Assert.Equal("skipped", (await ApplyHeld("delete", Key)).Status);
+        Assert.True(File.Exists(transcript));
+    }
+
     [Theory]
     [InlineData("storage.plan")]
     [InlineData("storage.apply")]
