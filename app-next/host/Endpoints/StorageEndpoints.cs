@@ -33,12 +33,21 @@ public sealed record StorageArchiveList(string Name, Func<ArchiveRow, string> So
 public sealed class HeldScan
 {
     public static readonly HeldScan Shared = new();
+
+    /// <summary>UI-42A: what the plans of the chat list built.</summary>
+    public static readonly HeldScan SharedChats = new();
     private readonly object gate = new();
     private StorageInventoryResult? last;
 
     public StorageInventoryResult? Last { get { lock (gate) return last; } }
 
     public void Keep(StorageInventoryResult scan) { lock (gate) last = scan; }
+
+    /// <summary>Adds sessions built later to what is held, and returns what is held then.</summary>
+    public StorageInventoryResult Merge(StorageInventoryResult built)
+    {
+        lock (gate) return last = last is null ? built : StorageInventory.Merge(last, built);
+    }
 
     /// <summary>After an action of ours, on what is held then: a scan that finished meanwhile is not replaced by an older one.</summary>
     public void Change(Func<StorageInventoryResult, StorageInventoryResult> change)

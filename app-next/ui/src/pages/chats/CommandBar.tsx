@@ -10,6 +10,7 @@ import { busy } from './actions/apply';
 import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
 import { startRename } from './actions/renaming';
+import { storageEntries } from './actions/storage';
 import { stageArchive, stageParent, stageTo, type MergeMode } from './actions/staging';
 import { hintOf, movable, profileName, whyNot } from './actions/targets';
 import type { Harness } from './all';
@@ -105,6 +106,8 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     ...(profile.harness === 'agy' ? [] : [off('Fork in terminal', 'fork')]),
     'separator',
     off('Choose folder…', 'folder'),
+    'separator',
+    ...storageEntries(profile.harness as Harness, names),
   ];
 
   return (

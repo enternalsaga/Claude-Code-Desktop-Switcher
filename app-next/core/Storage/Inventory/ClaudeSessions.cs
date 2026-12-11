@@ -11,10 +11,16 @@ public static partial class StorageInventory
 {
     private sealed record ProfileRef(string ProfileId, string ProfileName, FileInfo File, StorageLocalMeta Meta, bool Unreadable);
 
-    private static List<StorageSession> Claude(StorageRoots roots, Scan scan)
+    /// <param name="only">The transcript ids to build, or null for every one (UI-42A). Every record is read either way.</param>
+    private static List<StorageSession> Claude(StorageRoots roots, Scan scan, List<ProfileRef> refs, IReadOnlySet<string>? only = null)
     {
-        var refs = ProfileRefs(roots.ClaudeProfiles, scan);
         var transcripts = Transcripts(roots.ClaudeProjects, scan.Ct);
+        if (only is not null)
+        {
+            // a chat takes its earlier transcripts with it
+            var wanted = EarlierOf(refs).Where(e => only.Contains(e.Chat)).Select(e => e.Earlier).Concat(only).ToHashSet(Same);
+            transcripts = transcripts.Where(t => wanted.Contains(t.Cli)).ToList();
+        }
         scan.Expect("claude", refs.Count + transcripts.Count);
         ReadAhead(transcripts.Where(t => t.File is not null).Select(t => t.File!), scan, StorageMetaReader.Transcript);
 
@@ -51,7 +57,7 @@ public static partial class StorageInventory
             }
             scan.Step("claude");
         }
-        foreach (var r in refs)
+        foreach (var r in refs.Where(r => only is null || only.Contains(Current(r))))
         {
             var id = Current(r);
             if (!by.TryGetValue(id, out var b)) by[id] = b = new Builder("claude", id);
@@ -75,7 +81,7 @@ public static partial class StorageInventory
             // kept for UI-39, ids without a file included
             foreach (var chat in EarlierOf(refs).GroupBy(e => e.Chat, Same)) scan.Earlier[chat.Key] = chat.Select(e => e.Earlier).ToList();
         }
-        return by.Select(pair =>
+        return by.Where(pair => only is null || only.Contains(pair.Key)).Select(pair =>
         {
             var (id, b) = (pair.Key, pair.Value);
             // it may belong to the profile file that could not be read

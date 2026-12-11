@@ -12,7 +12,7 @@ public sealed record StorageCodexRow(string Id, string? Cwd, string? Title, stri
 /// </summary>
 public static partial class StorageInventory
 {
-    private static IEnumerable<StorageSession> Codex(IReadOnlyList<StorageHome> homes, Scan scan)
+    private static IEnumerable<StorageSession> Codex(IReadOnlyList<StorageHome> homes, Scan scan, IReadOnlySet<string>? only = null)
     {
         var sessions = new List<StorageSession>();
         foreach (var home in homes)
@@ -23,7 +23,7 @@ public static partial class StorageInventory
             var rows = Rows(database, scan, $"Codex database of profile '{home.Name}' could not be read", CodexRows, out var unreadable);
             var byId = new Dictionary<string, StorageCodexRow>(Same);
             foreach (var row in rows) byId[row.Id] = row;
-            var ids = byId.Keys.Concat(files.Keys.Where(k => !byId.ContainsKey(k))).ToList();
+            var ids = byId.Keys.Concat(files.Keys.Where(k => !byId.ContainsKey(k))).Where(id => only is null || only.Contains(id)).ToList();
             scan.Expect("codex", ids.Count);
 
             foreach (var id in ids)

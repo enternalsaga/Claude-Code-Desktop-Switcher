@@ -5,6 +5,7 @@ import { statusText } from '../../shell/statusText';
 import { hideNotice, showNotice } from '../../shell/store';
 import type { Show } from './driveStatus';
 import { harnessOfAll, listOf, mergedData, rowKey, type MergedData } from './all';
+import { oneAtATime } from './oneAtATime';
 
 export interface Refresh {
   done: number;
@@ -73,9 +74,13 @@ function report(error: unknown) {
   showNotice({ id: 'chats', kind: 'warn', text, dismiss: () => hideNotice('chats') });
 }
 
-/** Reads again behind the list, unless that profile is being read already. */
-export async function refreshChats(profileId: string) {
-  if (stateOf(profileId).refresh) return;
+/**
+ * Reads again behind the list, unless that profile is being read already. <paramref>changed</paramref>: something was
+ * done to its chats, which a read under way may have missed, so it is read once more after that one.
+ */
+export const refreshChats = oneAtATime(readAgain);
+
+async function readAgain(profileId: string) {
   const cancel = (): void => job.cancel();
   const all = harnessOfAll(profileId);
   const { refresh, params } = source(profileId);

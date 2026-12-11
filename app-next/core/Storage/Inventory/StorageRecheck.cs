@@ -156,6 +156,20 @@ public static partial class StorageInventory
         };
     }
 
+    /// <summary>
+    /// Sessions built later join those held, the newer of a key winning. Only their earlier ids are replaced: those of a
+    /// session that was not built again stay as they were, so a change in them still refuses it.
+    /// </summary>
+    public static StorageInventoryResult Merge(StorageInventoryResult held, StorageInventoryResult newer)
+    {
+        var keys = newer.Sessions.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+        var earlier = new Dictionary<string, IReadOnlyList<string>>(held.Earlier ?? new Dictionary<string, IReadOnlyList<string>>(), Same);
+        foreach (var id in newer.Sessions.Where(s => s.Harness == "claude").Select(s => s.Id))
+            if (newer.Earlier?.GetValueOrDefault(id) is { } ids) earlier[id] = ids;
+            else earlier.Remove(id);
+        return newer with { Sessions = [.. held.Sessions.Where(s => !keys.Contains(s.Key)), .. newer.Sessions], Earlier = earlier };
+    }
+
     /// <summary>The held scan without sessions that were removed.</summary>
     public static StorageInventoryResult Remove(StorageInventoryResult held, IReadOnlyList<string> keys)
     {

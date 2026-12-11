@@ -46,6 +46,13 @@ export function oneProfile(rows: MergedRow[], ticked: Set<string>): { profileId:
   return of.size === 1 && profileId ? { profileId } : { why: 'Tick chats of one profile' };
 }
 
+/** UI-42A: why Storage's actions cannot take the ticks. Command-line chats alone are taken: Storage acts on them too. */
+export function storageBlock(rows: MergedRow[], ticked: Set<string>): string | undefined {
+  const of = new Set(rows.filter((r) => ticked.has(r.id)).map((r) => r.profileId));
+  if (!of.size) return 'Tick a chat first';
+  return of.size > 1 ? 'Tick chats of one profile' : undefined;
+}
+
 /** One profile's part of the merged list, with its own chat ids, as its own page would have it. */
 export function profileData(data: MergedData, profileId: string): ChatsListResult {
   const chats = data.chats.filter((c) => c.profileId === profileId).map((c) => ({ ...c, id: c.chatId }));

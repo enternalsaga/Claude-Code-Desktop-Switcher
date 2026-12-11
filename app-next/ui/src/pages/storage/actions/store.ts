@@ -1,6 +1,6 @@
 // What the buttons of the Storage page do: plan (reads only), confirm, apply, show what happened.
 import { signal } from '@preact/signals';
-import { BridgeFailure, call, runJob, type StorageApplyView, type StorageArchivedRow, type StoragePlanView, type StorageTargetOptions } from '../../../bridge';
+import { BridgeFailure, call, runJob, type StorageApplyView, type StorageArchivedRow, type StorageChatPick, type StoragePlanView, type StorageTargetOptions } from '../../../bridge';
 import { statusText } from '../../../shell/statusText';
 import { archived, includeRecent, loadArchived, problem, scan, startScan, target, ticked } from '../store';
 
@@ -26,9 +26,12 @@ const failureText = (error: unknown) =>
 
 export const dismiss = () => (phase.value = undefined);
 
+// where a failure is said: on the Storage page, or on the chat page that asked
+let say: (text: string) => void = (text) => (problem.value = text);
+
 function fail(error: unknown) {
   phase.value = undefined;
-  problem.value = failureText(error);
+  say(failureText(error));
 }
 
 function busy(text: string, stop?: () => void) {
@@ -40,15 +43,11 @@ function step(p: { done: number; total: number; text: string }) {
   if (now?.kind === 'busy') phase.value = { ...now, done: p.done, total: p.total, text: p.text };
 }
 
-export async function planLive(action: LiveAction) {
-  const keys = [...ticked.value];
-  if (!keys.length || phase.value?.kind === 'busy') return;
-  const params = { action, keys, include: includeRecent.value ? keys : [] };
-  problem.value = '';
-  notice.value = '';
+/** A plan job the user can stop, then its confirmation. The same for a Storage row and for a chat row. */
+async function confirmFirst(start: () => { result: Promise<StoragePlanView>; cancel: () => void }, again: () => void, list: boolean, apply: (plan: StoragePlanView) => void) {
   try {
     let stopped = false;
-    const job = runJob('storage.plan', params, step);
+    const job = start();
     busy('Checking the sessions…', () => {
       stopped = true;
       job.cancel();
@@ -59,11 +58,41 @@ export async function planLive(action: LiveAction) {
       throw error;
     });
     if (!plan || stopped) return;
-    if (plan.needsTarget) return void chooseTarget(() => void planLive(action));
-    phase.value = { kind: 'confirm', plan, run: () => void applyLive(plan.title, params), list: action === 'clear' };
+    if (plan.needsTarget) return void chooseTarget(again);
+    phase.value = { kind: 'confirm', plan, run: () => apply(plan), list };
   } catch (error) {
     fail(error);
   }
+}
+
+export async function planLive(action: LiveAction) {
+  const keys = [...ticked.value];
+  if (!keys.length || phase.value?.kind === 'busy') return;
+  const params = { action, keys, include: includeRecent.value ? keys : [] };
+  say = (text) => (problem.value = text);
+  problem.value = '';
+  notice.value = '';
+  await confirmFirst(() => runJob('storage.plan', params, step), () => void planLive(action), action === 'clear',
+    (plan) => void applyLive(plan.title, params));
+}
+
+/** UI-42A: the same actions from rows of a chat list, which need no Scan. <paramref> after: read that list again. */
+export async function planChats(action: LiveAction, chats: StorageChatPick[], after: () => void, report: (text: string) => void) {
+  if (!chats.length || phase.value?.kind === 'busy') return;
+  say = report;
+  report('');
+  await confirmFirst(() => runJob('storage.chats.plan', { action, chats, include: [] }, step),
+    () => void planChats(action, chats, after, report), action === 'clear',
+    (plan) => void applyChats(plan.title, { action, keys: plan.rows.map((r) => r.key), include: [] }, after));
+}
+
+// gone from this computer; the sizes of the profiles are as of the scan
+function forget(action: LiveAction, view: StorageApplyView) {
+  if (action !== 'archive' && action !== 'delete') return;
+  const done = new Set(view.results.filter((r) => r.status === 'done').map((r) => r.key));
+  const now = scan.value;
+  if (now) scan.value = { ...now, sessions: now.sessions.filter((s) => !done.has(s.key)) };
+  ticked.value = new Set([...ticked.value].filter((k) => !done.has(k)));
 }
 
 async function applyLive(title: string, params: { action: LiveAction; keys: string[]; include: string[] }) {
@@ -71,13 +100,7 @@ async function applyLive(title: string, params: { action: LiveAction; keys: stri
     const job = runJob('storage.apply', params, step);
     busy('Working…', job.cancel);
     const view = await job.result;
-    const done = new Set(view.results.filter((r) => r.status === 'done').map((r) => r.key));
-    if (params.action === 'archive' || params.action === 'delete') {
-      // gone from this computer; the sizes of the profiles are as of the scan
-      const now = scan.value;
-      if (now) scan.value = { ...now, sessions: now.sessions.filter((s) => !done.has(s.key)) };
-      ticked.value = new Set([...ticked.value].filter((k) => !done.has(k)));
-    }
+    forget(params.action, view);
     const rescan = params.action === 'clear';
     finished(title, view, rescan);
     // the cleared chats are still listed, with new sizes
@@ -85,6 +108,20 @@ async function applyLive(title: string, params: { action: LiveAction; keys: stri
   } catch (error) {
     fail(error);
   }
+}
+
+async function applyChats(title: string, params: { action: LiveAction; keys: string[]; include: string[] }, after: () => void) {
+  try {
+    const job = runJob('storage.chats.apply', params, step);
+    busy('Working…', job.cancel);
+    const view = await job.result;
+    forget(params.action, view);
+    phase.value = { kind: 'results', title: `${title}: result`, view };
+  } catch (error) {
+    fail(error);
+  }
+  // also after a failure: part of it may have been done
+  after();
 }
 
 function finished(title: string, view: StorageApplyView, rescanning = false) {

@@ -752,6 +752,25 @@ export interface StorageBlockedItem {
   reason: string;
 }
 
+export interface StorageChatPick {
+  harness: string;
+  profileId: string;
+  chatId: string;
+  title: string;
+}
+
+export interface StorageChatsApplyRequest {
+  action: string;
+  keys: string[];
+  include: string[];
+}
+
+export interface StorageChatsPlanRequest {
+  action: string;
+  chats: StorageChatPick[];
+  include: string[];
+}
+
 export interface StoragePlanRequest {
   action: string;
   keys: string[];
@@ -1050,6 +1069,8 @@ export interface Methods {
   'storage.archived': { params: undefined; result: JobStarted; job: StorageArchivedView };
   'storage.archived.apply': { params: StorageArchivedApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.archived.plan': { params: StorageArchivedPlanRequest; result: JobStarted; job: StoragePlanView };
+  'storage.chats.apply': { params: StorageChatsApplyRequest; result: JobStarted; job: StorageApplyView };
+  'storage.chats.plan': { params: StorageChatsPlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.scan': { params: undefined; result: JobStarted; job: StorageView };
   'storage.summary.open': { params: StorageSummaryOpenRequest; result: StorageSummaryOpened };

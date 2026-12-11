@@ -12,7 +12,7 @@ public sealed record StorageAgyRow(string Id, string? Title, string? Preview, st
 /// </summary>
 public static partial class StorageInventory
 {
-    private static IEnumerable<StorageSession> Antigravity(IReadOnlyList<StorageHome> folders, Scan scan)
+    private static IEnumerable<StorageSession> Antigravity(IReadOnlyList<StorageHome> folders, Scan scan, IReadOnlySet<string>? only = null)
     {
         var sessions = new List<StorageSession>();
         foreach (var folder in folders)
@@ -24,9 +24,10 @@ public static partial class StorageInventory
             var rows = new Dictionary<string, StorageAgyRow>(Same);
             var read = Rows(database, scan, $"Antigravity summaries of '{folder.Name}' could not be read", AgyRows, out var unreadable);
             foreach (var row in read) rows[row.Id] = row;
-            scan.Expect("antigravity", byId.Count);
+            var picked = byId.Where(c => only is null || only.Contains(c.Key)).ToList();
+            scan.Expect("antigravity", picked.Count);
 
-            foreach (var (id, files) in byId)
+            foreach (var (id, files) in picked)
             {
                 if (scan.Ct.IsCancellationRequested) break;
                 var b = new Builder("antigravity", id, folder.Id) { Flags = new StorageFlags(DbUnreadable: unreadable), Source = folder.Kind == "ide" ? "IDE" : "App" };

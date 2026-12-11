@@ -13,7 +13,9 @@ import { RenameDialog } from './actions/RenameDialog';
 import { exportChats } from './actions/files';
 import { startRename } from './actions/renaming';
 import { Strip } from './actions/Strip';
-import { allId, bySource, chosenSources, oneProfile, profileData, sourcesOf, type Harness, type MergedData, type MergedRow } from './all';
+import { allId, bySource, chosenSources, oneProfile, profileData, sourcesOf, storageBlock, type Harness, type MergedData, type MergedRow } from './all';
+import { storageEntries } from './actions/storage';
+import { ActionDialogs } from '../storage/actions/Actions';
 import { ChatList } from './ChatList';
 import { CommandBar } from './CommandBar';
 import { marksFor } from './driveStatus';
@@ -33,7 +35,7 @@ const needsOne: [label: string, icon: IconName, claude: boolean][] = [
 ];
 
 // no profile to act for: every action says why, none is split
-function Blocked({ why, harness, targets, hidden }: { why: string; harness: Harness; targets: RenameTarget[]; hidden: number }) {
+function Blocked({ why, harness, targets, hidden, noStorage }: { why: string; harness: Harness; targets: RenameTarget[]; hidden: number; noStorage?: string }) {
   const claude = harness === 'claude';
   const noRename = renameBlock(harness, targets);
   // command-line chats have no profile, and can still be renamed
@@ -41,6 +43,9 @@ function Blocked({ why, harness, targets, hidden }: { why: string; harness: Harn
     { label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(harness, targets) },
     // reading takes no profile, so ticks of several can be exported
     { label: 'Export Markdown…', icon: 'lines', disabled: targets.length ? undefined : 'Tick a chat first', onSelect: () => void exportChats(harness, targets) },
+    'separator',
+    // Storage acts on command-line chats too, which have no profile
+    ...storageEntries(harness, targets, noStorage),
   ];
   return (
     <div class="bar">
@@ -67,7 +72,8 @@ function Actions({ harness, state, view }: { harness: Harness; state: ProfileCha
   const hidden = view?.hiddenTicks ?? 0;
   if (!data || !profile) {
     const targets = (data?.chats ?? []).filter((c) => state.ticked.has(c.id)).map((c) => ({ profileId: c.profileId, chatId: c.chatId, title: c.title }));
-    return <Blocked why={one.why ?? 'Tick chats of one profile'} harness={harness} targets={targets} hidden={hidden} />;
+    const noStorage = data ? storageBlock(data.chats, state.ticked) : undefined;
+    return <Blocked why={one.why ?? 'Tick chats of one profile'} harness={harness} targets={targets} hidden={hidden} noStorage={noStorage} />;
   }
   const ticked = new Set(data.chats.filter((c) => state.ticked.has(c.id)).map((c) => c.chatId));
   // the profile's own state (its Move-to target), over its part of this list
@@ -109,6 +115,7 @@ export function AllChats({ harness }: { harness: Harness }) {
       <ParentDialog />
       <MergeDialog />
       <RenameDialog />
+      <ActionDialogs />
     </>
   );
 }

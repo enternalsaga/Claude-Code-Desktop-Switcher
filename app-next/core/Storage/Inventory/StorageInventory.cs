@@ -94,7 +94,7 @@ public static partial class StorageInventory
         var watch = Stopwatch.StartNew();
         var scan = new Scan(cache ?? new ScanCache(), progress, [], ct);
         scan.Cache.StartScan();
-        List<StorageSession> sessions = [.. Claude(roots, scan), .. Codex(roots.CodexHomes, scan), .. Antigravity(roots.AgyDirs, scan)];
+        List<StorageSession> sessions = [.. Claude(roots, scan, ProfileRefs(roots.ClaudeProfiles, scan)), .. Codex(roots.CodexHomes, scan), .. Antigravity(roots.AgyDirs, scan)];
 
         var folders = new List<StorageProfileFolder>();
         void Folder(string harness, string id, string name, string data, string sessionRoot, bool isDefault)

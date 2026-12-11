@@ -3,6 +3,7 @@ import { PointerMenu, type MenuEntry } from '../../../components/Menu';
 import { profiles } from '../../../shell/store';
 import { useFileEntries } from '../actions/files';
 import { cliMenu, startRename } from '../actions/renaming';
+import { storageEntries } from '../actions/storage';
 import { renameBlock } from '../rename';
 import { openMirrorFile, reflect, reflectTargets, rowMenu, setCodexSync, targetName, togglePin, type RowMenu as Row } from './store';
 
@@ -45,8 +46,10 @@ export function RowMenu() {
   // a command-line chat has no mirror
   if (cli) {
     const entry = { label: 'Rename…', onSelect: () => startRename('claude', [cli.target]) };
-    return <PointerMenu x={cli.x} y={cli.y} label={`Chat ${cli.target.title}`} entries={[entry, 'separator', ...files]} onClose={() => (cliMenu.value = null)} />;
+    return <PointerMenu x={cli.x} y={cli.y} label={`Chat ${cli.target.title}`} entries={[entry, 'separator', ...files, 'separator', ...storageEntries('claude', [cli.target])]} onClose={() => (cliMenu.value = null)} />;
   }
   if (!m) return null;
-  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files]} onClose={() => (rowMenu.value = null)} />;
+  // like Rename, these take the row the menu is on, never the ticks
+  const storage = storageEntries(m.harness, [{ profileId: m.profileId, chatId: m.chatId, title: m.title }]);
+  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files, 'separator', ...storage]} onClose={() => (rowMenu.value = null)} />;
 }

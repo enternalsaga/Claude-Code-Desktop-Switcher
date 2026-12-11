@@ -19,6 +19,7 @@ import { AgyQuota } from './harness/AgyQuota';
 import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './store';
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
+import { ActionDialogs } from '../storage/actions/Actions';
 import { viewOf } from './view';
 import './chats.css';
 
@@ -78,6 +79,7 @@ function ProfileChatsPage() {
       <ParentDialog />
       <MergeDialog />
       <RenameDialog />
+      <ActionDialogs />
     </>
   );
 }
