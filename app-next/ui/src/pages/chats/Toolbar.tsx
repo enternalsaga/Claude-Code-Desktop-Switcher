@@ -79,14 +79,14 @@ function Progress({ refresh }: { refresh: Refresh }) {
 
 function Loaded({ at }: { at?: string | null }) {
   return (
-    <>
+    <span class="ldg">
       <span class="ld" role="status">
         {at ? `Loaded ${clock(new Date(at))}` : ''}
       </span>
       <button type="button" class="ib bd" aria-label="Refresh (F5)" title="Refresh (F5)" onClick={() => void refreshByUser()}>
         <Icon name="refresh" />
       </button>
-    </>
+    </span>
   );
 }
 
@@ -94,7 +94,7 @@ export function Toolbar({ profileId, state, claude, moves, noMove = 'Available i
   const transfer = moves && transferView.value;
   const read = claude && !!marksFor(profileId, state.data?.chats ?? []);
   return (
-    <div class="tool">
+    <div class="tool chtool">
       <div class="seg" role="group" aria-label="View">
         <button type="button" aria-pressed={!transfer} onClick={() => (transferView.value = false)}>
           List

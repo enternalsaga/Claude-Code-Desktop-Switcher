@@ -10,16 +10,20 @@
 .ml-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .ml-text small{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .tool .prog .ib{width:22px;height:22px}
+/* a narrow window wraps the toolbar; when it was read and Refresh stay together at the right */
+.chtool{flex-wrap:wrap}
+.ldg{display:flex;align-items:center;gap:8px;margin-left:auto}
 .dlg .srch.wide{width:100%;flex:none}
 .kv .ttl-in{width:100%}
 /* Transfer: only the workspace splits into From and To */
-.tv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);margin:0 14px}
+.tv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);margin:0 14px}
 .tv .lv{margin:0}
-.pane{display:flex;flex-direction:column;min-width:0;min-height:0}
-.pnh{display:flex;align-items:center;gap:6px;height:32px;white-space:nowrap;flex:none}
+/* both panes share the header row, so a header that wraps leaves the two lists level */
+.pane{display:grid;grid-row:span 2;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;min-width:0;min-height:0}
+.pnh{display:flex;flex-wrap:wrap;align-content:flex-end;align-items:center;gap:4px 6px;min-height:32px;padding:3px 0;white-space:nowrap}
 .pnh .meta{margin-left:auto}
 .k2{font-weight:600;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.04em}
-.gut{display:flex;align-items:center;justify-content:center}
+.gut{grid-row:span 2;display:flex;align-items:center;justify-content:center}
 #to .lr{cursor:default}
 #to .lr.gs{font-style:italic}
 #to .lr.cp{background:var(--done-bg)}
