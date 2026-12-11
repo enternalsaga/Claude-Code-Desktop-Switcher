@@ -38,8 +38,9 @@ public static class McpCli
         foreach (var (name, value) in environment ?? new Dictionary<string, string>()) start.Environment[name] = value;
         using var process = Process.Start(start) ?? throw new FileNotFoundException("Command not found: " + exe);
         process.StandardInput.Close();
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
+        // each on a thread of its own: the pool's async reads wait behind a busy pool, and the child's output is then lost
+        var output = Task.Factory.StartNew(process.StandardOutput.ReadToEnd, TaskCreationOptions.LongRunning);
+        var error = Task.Factory.StartNew(process.StandardError.ReadToEnd, TaskCreationOptions.LongRunning);
         if (!process.WaitForExit(timeout ?? Timeout))
         {
             try { process.Kill(entireProcessTree: true); }

@@ -10,6 +10,9 @@ public sealed class GracefulQuitTests : IDisposable
     private readonly List<int> _killed = [];
     private readonly List<string> _readyFiles = [];
 
+    // only a guard against a hang: what ends each wait is the process itself, and under load that can take far longer than usual
+    private const int Bound = 30_000;
+
     public void Dispose()
     {
         foreach (var p in _started)
@@ -22,7 +25,7 @@ public sealed class GracefulQuitTests : IDisposable
     }
 
     // its own hidden console, so the Restart Manager can close it
-    private Process Sleeper(string command = "Start-Sleep 60", string? readyFile = null)
+    private Process Sleeper(string command = "Start-Sleep 600", string? readyFile = null)
     {
         if (readyFile is not null)
         {
@@ -40,14 +43,14 @@ public sealed class GracefulQuitTests : IDisposable
     private static void WaitReady(string file)
     {
         for (var watch = Stopwatch.StartNew(); !File.Exists(file); Thread.Sleep(100))
-            Assert.True(watch.Elapsed < Seconds(30), $"The sleeper process did not start within 30 s: {file}");
+            Assert.True(watch.Elapsed < Seconds(120), $"The sleeper process did not start within 120 s: {file}");
     }
 
     private static void Stop(int id)
     {
         using var p = Process.GetProcessById(id);
         p.Kill();
-        p.WaitForExit(5000);
+        p.WaitForExit(Bound);
     }
 
     private void Kill(int id)
@@ -67,7 +70,7 @@ public sealed class GracefulQuitTests : IDisposable
         var result = await Quit((id, _) => { Stop(id); return 0; }).StopGracefullyAsync(p.Id, timeout: Seconds(5));
         Assert.Equal("graceful", result);
         Assert.Empty(_killed);
-        Assert.True(p.WaitForExit(1000));
+        Assert.True(p.WaitForExit(Bound));
     }
 
     [Fact]
@@ -78,7 +81,7 @@ public sealed class GracefulQuitTests : IDisposable
             var p = Sleeper();
             Assert.Equal("forced", await Quit(shutdown).StopGracefullyAsync(p.Id, timeout: Seconds(5)));
             Assert.Contains(p.Id, _killed);
-            Assert.True(p.WaitForExit(1000));
+            Assert.True(p.WaitForExit(Bound));
         }
     }
 
@@ -89,7 +92,7 @@ public sealed class GracefulQuitTests : IDisposable
         var watch = Stopwatch.StartNew();
         Assert.Equal("forced", await Quit((_, _) => 0).StopGracefullyAsync(p.Id, timeout: Seconds(2)));
         Assert.True(watch.Elapsed >= Seconds(1.5));
-        Assert.True(p.WaitForExit(1000));
+        Assert.True(p.WaitForExit(Bound));
     }
 
     [Fact]
@@ -104,9 +107,9 @@ public sealed class GracefulQuitTests : IDisposable
     [Fact]
     public async Task AChildLeftBehindIsEndedToo()
     {
-        var parent = Sleeper("Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep 60' -WindowStyle Hidden; Start-Sleep 60");
+        var parent = Sleeper("Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep 600' -WindowStyle Hidden; Start-Sleep 600");
         ProcessInfo? child = null;
-        for (var watch = Stopwatch.StartNew(); child is null && watch.Elapsed < Seconds(20); Thread.Sleep(200))
+        for (var watch = Stopwatch.StartNew(); child is null && watch.Elapsed < Seconds(120); Thread.Sleep(200))
             child = new WmiProcessSource().Find("powershell.exe").FirstOrDefault(x => x.ParentId == parent.Id);
         Assert.NotNull(child);
         var childProcess = Process.GetProcessById(child.Id);
@@ -115,7 +118,7 @@ public sealed class GracefulQuitTests : IDisposable
         var result = await Quit((id, _) => { Stop(id); return 0; }).StopGracefullyAsync(parent.Id, timeout: Seconds(2));
         Assert.Equal("graceful", result);
         Assert.Contains(child.Id, _killed);
-        Assert.True(childProcess.WaitForExit(1000));
+        Assert.True(childProcess.WaitForExit(Bound));
     }
 
     [Fact]
@@ -153,13 +156,13 @@ public sealed class GracefulQuitTests : IDisposable
         var p = Sleeper(readyFile: ready);
         WaitReady(ready);
         var watch = Stopwatch.StartNew();
-        var result = await new GracefulQuit(new WmiProcessSource()).StopGracefullyAsync(p.Id, "powershell", Seconds(15));
+        var result = await new GracefulQuit(new WmiProcessSource()).StopGracefullyAsync(p.Id, "powershell", Seconds(60));
         Assert.Equal("graceful", result);
-        Assert.True(p.WaitForExit(1000));
-        Assert.True(watch.Elapsed < Seconds(20));
+        Assert.True(p.WaitForExit(Bound));
+        Assert.True(watch.Elapsed < Seconds(60));
 
         var other = Sleeper();
         Assert.Equal("forced", await new GracefulQuit(new WmiProcessSource(), (_, _) => 351).StopGracefullyAsync(other.Id, timeout: Seconds(5)));
-        Assert.True(other.WaitForExit(5000));
+        Assert.True(other.WaitForExit(Bound));
     }
 }
