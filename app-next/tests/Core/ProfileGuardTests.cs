@@ -72,6 +72,69 @@ public class ProfileGuardTests
         Assert.True(Guard(new Fake()).TestAntigravity(exe).Idle);
     }
 
+    private const string Agy = @"D:\apps\Antigravity\Antigravity.exe";
+    private const string Work = @"D:\u\.agy-profiles\Work\electron", Home = @"D:\u s\.agy-profiles\Home\electron";
+
+    [Fact]
+    public void EveryAntigravityProfileHasItsOwnMainProcess()
+    {
+        var map = new RunningMap(new Fake(
+            P(1, "Antigravity.exe", Agy),
+            P(20, $"Antigravity.exe --user-data-dir=\"{Work}\"", Agy),
+            P(21, $"Antigravity.exe --user-data-dir=\"{Work.ToUpperInvariant()}\\\"", Agy, parent: 20),
+            // quoted as a whole, as .NET passes an argument with a space
+            P(30, $"Antigravity.exe \"--user-data-dir={Home}\"", Agy),
+            P(31, $"Antigravity.exe --type=renderer --user-data-dir={Work}", Agy),
+            P(5, $"Antigravity.exe --import=x --user-data-dir={Work}", Agy))).AntigravityProfiles(Agy);
+
+        Assert.False(map.Unknown);
+        Assert.Equal(3, map.Roots.Count);
+        Assert.Equal((1, 20, 30), (map.Roots[""], map.Roots[Work.ToLowerInvariant()], map.Roots[Home]));
+    }
+
+    [Theory]
+    [InlineData(null, Agy)]
+    [InlineData("Antigravity.exe", null)]
+    [InlineData("Antigravity.exe --user-data-dir=\"D:\\half", Agy)]
+    [InlineData("Antigravity.exe --user-data-dir= ", Agy)]
+    [InlineData("Antigravity.exe --user-data-dir relative", Agy)]
+    public void AProcessThatCannotBeReadLeavesTheOtherProfilesInDoubt(string? line, string? path)
+    {
+        var guard = Guard(new Fake(new ProcessInfo(7, 1, line, path)));
+
+        var work = guard.TestAntigravity(Agy, Work);
+        Assert.Equal((false, "cannot-check"), (work.Idle, work.Reason));
+        // Default counts it, as it always has
+        Assert.Equal([7], guard.TestAntigravity(Agy).Pids);
+    }
+
+    [Fact]
+    public void AnIsolatedProfileIsIdleBesideOthersThatRun()
+    {
+        var guard = Guard(new Fake(P(1, "Antigravity.exe", Agy), P(20, $"Antigravity.exe --user-data-dir=\"{Work}\"", Agy)));
+
+        Assert.True(guard.TestAntigravity(Agy, Home).Idle);
+        Assert.Equal([20], guard.TestAntigravity(Agy, Work + "\\").Pids);
+        Assert.Equal([1], guard.TestAntigravity(Agy).Pids);
+        Assert.Equal("cannot-check", Guard(new Fake { Broken = true }).TestAntigravity(Agy, Work).Reason);
+    }
+
+    [Fact]
+    public void AnUnforeseenDataFolderIsStillTheDefaultProfile()
+    {
+        var guard = Guard(new Fake(
+            P(40, "Antigravity.exe --user-data-dir=C:\\elsewhere", Agy),
+            P(20, $"Antigravity.exe --user-data-dir=\"{Work}\"", Agy)));
+
+        Assert.Equal([40], guard.TestAntigravity(Agy).Pids);
+        Assert.True(Guard(new Fake(P(20, $"Antigravity.exe --user-data-dir=\"{Work}\"", Agy))).TestAntigravity(Agy).Idle);
+        // a profile named like the spike folders of before is still seen
+        const string named = @"D:\u\.agy-profiles\AgyProfile-x\electron";
+        var spike = Guard(new Fake(P(9, $"Antigravity.exe --user-data-dir={named}", Agy)));
+        Assert.Equal([9], spike.TestAntigravity(Agy, named).Pids);
+        Assert.True(spike.TestAntigravity(Agy).Idle);
+    }
+
     [Fact]
     public void AFailedQueryIsNeverIdle()
     {

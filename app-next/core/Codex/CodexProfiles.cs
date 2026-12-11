@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Switcher.Core;
 
@@ -41,44 +39,13 @@ public sealed class CodexProfiles(string userProfile, SettingsStore settings, Fu
 
     public CodexProfile? Resolve(string name) => Get(includeTest: true).FirstOrDefault(p => Same.Equals(p.Id, name) || Same.Equals(p.Name, name));
 
-    public Dictionary<string, string> Labels()
-    {
-        var map = new Dictionary<string, string>(Same);
-        if (Child(Child(settings.Get("Harnesses") as JsonObject, "codex"), "Labels") is { } labels)
-            foreach (var (id, label) in labels) map[id] = label?.ToString() ?? "";
-        return map;
-    }
+    public Dictionary<string, string> Labels() => ProfileLabels.Read(settings, "codex");
 
-    // the whole Harnesses bag is written back, so other harnesses' keys survive
-    public void SetLabel(string id, string label)
-    {
-        var labels = Labels();
-        if (string.IsNullOrWhiteSpace(label) || label == id) labels.Remove(id);
-        else labels[id] = label;
-        var bag = settings.Get("Harnesses") as JsonObject ?? [];
-        if (Child(bag, "codex") is not { } codex) bag["codex"] = codex = [];
-        var next = new JsonObject();
-        foreach (var (key, value) in labels) next[key] = value;
-        codex[codex.Select(p => p.Key).FirstOrDefault(k => Same.Equals(k, "Labels")) ?? "Labels"] = next;
-        settings.Set("Harnesses", bag);
-    }
-
-    private static JsonObject? Child(JsonObject? parent, string name) =>
-        parent?.FirstOrDefault(p => Same.Equals(p.Key, name)).Value as JsonObject;
+    public void SetLabel(string id, string label) => ProfileLabels.Set(settings, "codex", id, label);
 
     /// <summary>Why a name cannot be used, or null. <paramref name="exceptId"/> is the profile being renamed.</summary>
-    public string? NameProblem(string name, string? exceptId = null)
-    {
-        const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-        if (string.IsNullOrWhiteSpace(name)) return "Name cannot be empty.";
-        if (Regex.IsMatch(name, "[\\\\/:*?\"<>|\\x00-\\x1f]")) return "Name cannot contain \\ / : * ? \" < > |";
-        if (Regex.IsMatch(name, @"^\.|[. ]$")) return "Name cannot start with a dot or end with a dot or space.";
-        if (Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$", options)) return $"'{name}' is a reserved name on Windows.";
-        if (name.Length > 40) return "Name is too long (40 characters max).";
-        if (name.StartsWith("spike", StringComparison.OrdinalIgnoreCase)) return "Names starting with 'spike' are reserved for test profiles.";
-        return Get().Any(p => !Same.Equals(p.Id, exceptId) && (Same.Equals(p.Id, name) || Same.Equals(p.Name, name)))
-            ? $"A profile named '{name}' already exists." : null;
-    }
+    public string? NameProblem(string name, string? exceptId = null) =>
+        ProfileNames.Problem(name, () => Get().Where(p => !Same.Equals(p.Id, exceptId)).Select(p => (p.Id, p.Name)));
 
     public CodexProfile Create(string name)
     {

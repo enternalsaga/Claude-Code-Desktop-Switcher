@@ -20,7 +20,14 @@ public sealed class ProfileGuard(RunningMap running)
     public IdleResult TestCodex(bool isDefault, string? userDataDir) => Check(() =>
         Find(running.Codex(fresh: true), isDefault || string.IsNullOrEmpty(userDataDir) ? "" : userDataDir.TrimEnd('\\')));
 
-    public IdleResult TestAntigravity(string exe) => Check(() => running.Antigravity(exe, fresh: true));
+    /// <summary>The profile with that --user-data-dir, Default for null.</summary>
+    public IdleResult TestAntigravity(string exe, string? userDataDir = null) => Check(() =>
+    {
+        var map = running.AntigravityProfiles(exe, fresh: true);
+        if (map.Unknown && userDataDir is not null) throw new InvalidOperationException("a process of the app could not be read");
+        if (userDataDir is null) return map.Default;
+        return map.Roots.TryGetValue(RunningMap.CanonicalDir(userDataDir), out var pid) ? pid : null;
+    });
 
     private static int? Find(Dictionary<string, int> map, string key) => map.TryGetValue(key, out var pid) ? pid : null;
 

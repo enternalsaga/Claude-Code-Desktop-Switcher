@@ -31,7 +31,7 @@ public sealed class AntigravityFixture : IProcessSource, IDisposable
 
     public AgyProfile Profile(string kind = "app", string? dataDir = null) => new(kind, kind == "app" ? "Antigravity" : "Antigravity IDE",
         kind == "app" ? AppExe : At(@"Programs\Antigravity IDE\Antigravity IDE.exe"), "1.2.3",
-        dataDir ?? At(kind == "app" ? @"home\.gemini\antigravity" : @"home\.gemini\antigravity-ide"), null);
+        dataDir ?? At(kind == "app" ? @"home\.gemini\antigravity" : @"home\.gemini\antigravity-ide"), null, Kind: kind);
 
     public static JsonNode Golden(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(TempFolder.AppFolder(), "tests", "Golden", "Antigravity", name + ".json")))!;
