@@ -4,31 +4,19 @@
  Risk to accept first: if Antigravity ignores the isolated environment, a sign-in here overwrites the computer's own
  Antigravity sign-in (Credential Manager entry gemini:antigravity), and the Default profile has to sign in again.
 
- Two throwaway homes under %TEMP%\agy-s21 (slots A and B). No token bytes and no credential secret are read: only file
- names, sizes, and the LastWritten time of the credential entry. The real ~\.gemini is not looked at. Do not copy emails
- into any record. Windows PowerShell 5.1.
+ Two throwaway homes under %TEMP%\agy-s21 (A and B) are used. The script reads no token bytes and no Credential Manager
+ secret: only file names, sizes and the LastWritten time of the entry. It stops only the processes it started (and their
+ children, or ones whose command line names %TEMP%\agy-s21), then deletes %TEMP%\agy-s21.
 
-   Prepare  -Slot A         make the slot, print versions and hashes, remember the credential time (first run only)
-   Launch   -Slot A -Branch Cli|Gui   start agy login (its own window) or Antigravity with the isolated environment
-   Report   -Slot A         what the slot holds now, whether the credential entry changed, and the app's main processes
-   Cleanup                  stop what Launch started (by PID) and delete %TEMP%\agy-s21
- Add -WhatIf to Prepare, Launch or Cleanup to see what it would do.
-
- Record PASS or FAIL per row in docs\specs\261111-1200-multi-harness-spike-results.md as "S21".
+ Usage: S21-AgyIsolation.ps1 -Branch Cli    (row 1: agy login in A; rows 2-4 in the app)
+        S21-AgyIsolation.ps1 -Branch Gui    (A signs in inside the app; rows 2-4)
+ Record PASS or FAIL per row in docs\specs\261111-1200-multi-harness-spike-results.md as "S21": no emails, no token bytes.
 #>
-[CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)][ValidateSet('Prepare', 'Launch', 'Report', 'Cleanup')][string]$Step,
-    [ValidateSet('A', 'B')][string]$Slot,
-    [ValidateSet('Cli', 'Gui')][string]$Branch,
+    [Parameter(Mandatory)][ValidateSet('Cli', 'Gui')][string]$Branch,
     [string]$AppFolder = (Join-Path $env:LOCALAPPDATA 'Programs\Antigravity')
 )
 $ErrorActionPreference = 'Stop'
-# loaded here, or -WhatIf prints a line for each alias the module adds on first use
-$dryRun = $WhatIfPreference
-$WhatIfPreference = $false
-Import-Module CimCmdlets
-$WhatIfPreference = $dryRun
 
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
@@ -37,147 +25,107 @@ public static class S21Cred {
   struct CREDENTIAL { public int Flags; public int Type; public string TargetName; public string Comment;
     public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten; public int CredentialBlobSize; public IntPtr CredentialBlob;
     public int Persist; public int AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }
-  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredEnumerateW(string filter, int flags, out int count, out IntPtr list);
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredReadW(string t, int type, int f, out IntPtr p);
   [DllImport("advapi32.dll")] static extern void CredFree(IntPtr p);
-  // "absent", or the raw FILETIME so that a write within the same second still shows. The secret is never looked at.
+  // the raw FILETIME: a write within the same second still shows. The secret is never looked at.
   public static string Stamp(string target) {
-    int count; IntPtr list; if (!CredEnumerateW(target, 0, out count, out list)) {
-      int error = Marshal.GetLastWin32Error(); if (error == 1168) return "absent"; throw new System.ComponentModel.Win32Exception(error); }
-    try { for (int i = 0; i < count; i++) {
-        var c = (CREDENTIAL)Marshal.PtrToStructure(Marshal.ReadIntPtr(list, i * IntPtr.Size), typeof(CREDENTIAL));
-        if (c.TargetName == target) return "present " + (((long)c.LastWritten.dwHighDateTime << 32) | (uint)c.LastWritten.dwLowDateTime); }
-      return "absent"; } finally { CredFree(list); }
+    IntPtr p; if (!CredReadW(target, 1, 0, out p)) return "absent";
+    try { var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL));
+      return (((long)c.LastWritten.dwHighDateTime << 32) | (uint)c.LastWritten.dwLowDateTime).ToString(); } finally { CredFree(p); }
   }
 }
 '@
 
 $root = Join-Path $env:TEMP 'agy-s21'
-$beforeFile = Join-Path $root 'cred-before.txt'
 $app = Join-Path $AppFolder 'Antigravity.exe'
 $server = Join-Path $AppFolder 'resources\bin\language_server.exe'
+$cli = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
+$started = @()
 
-if ($Step -ne 'Cleanup' -and -not $Slot) { throw "-Step $Step needs -Slot A or B." }
-if ($Step -eq 'Launch' -and -not $Branch) { throw '-Step Launch needs -Branch Cli or Gui.' }
-if ($Slot) {
-    $slotHome = Join-Path $root "$Slot\home"
-    $electron = Join-Path $root "$Slot\electron"
-    $pidFile = Join-Path $root "$Slot\pid.txt"
+if (-not (Test-Path $app)) { throw "Antigravity.exe was not found at $app (use -AppFolder)." }
+if ($Branch -eq 'Cli' -and -not $cli) { throw 'agy.exe was not found on PATH: use -Branch Gui.' }
+if (Test-Path $root) { throw "$root already exists. Close what an earlier run left open and delete it first." }
+
+foreach ($file in @($app, $server, $cli) | Where-Object { $_ -and (Test-Path $_) }) {
+    '{0}  version={1}  sha256={2}' -f $file, (Get-Item $file).VersionInfo.ProductVersion, (Get-FileHash $file -Algorithm SHA256).Hash
+}
+$before = [S21Cred]::Stamp('gemini:antigravity')
+"gemini:antigravity LastWritten (FILETIME) before: $before"
+if ((Read-Host 'Type YES to accept the risk above and go on') -cne 'YES') { return }
+
+# the child's environment only: this console's own is not changed
+function Start-Isolated([string]$Exe, [string]$Arguments, [string]$Slot) {
+    $info = New-Object Diagnostics.ProcessStartInfo $Exe, $Arguments
+    $info.UseShellExecute = $false
+    $userHome = Join-Path $root "$Slot\home"
+    $info.EnvironmentVariables['USERPROFILE'] = $userHome
+    $info.EnvironmentVariables['HOME'] = $userHome
+    $info.EnvironmentVariables['AGY_CLI_FORCE_FILE_TOKEN_STORAGE'] = '1'
+    foreach ($name in 'ANTIGRAVITY_GEMINI_DIR', 'ANTIGRAVITY_APP_DATA_DIR', 'JETSKI_OAUTH_TOKEN') { $info.EnvironmentVariables.Remove($name) }
+    [Diagnostics.Process]::Start($info)
 }
 
-function Find-Cli {
-    $places = @((Join-Path $env:LOCALAPPDATA 'agy\bin\agy.exe'), (Join-Path $env:USERPROFILE '.local\bin\agy.exe'),
-        (Join-Path $AppFolder 'resources\bin\agy.exe'))
-    $onPath = (Get-Command agy.exe -ErrorAction SilentlyContinue).Source
-    Write-Host "agy.exe looked for on PATH and at: $($places -join '; ')"
-    if ($onPath) { return $onPath }
-    $places | Where-Object { Test-Path $_ } | Select-Object -First 1
+function Start-App([string]$Slot) {
+    Start-Isolated $app ('--user-data-dir="{0}"' -f (Join-Path $root "$Slot\electron")) $Slot
 }
 
-function Show-Versions {
-    foreach ($file in @($app, $server, (Find-Cli))) {
-        if ($file -and (Test-Path $file)) {
-            '{0}  version={1}  sha256={2}' -f $file, (Get-Item $file).VersionInfo.ProductVersion, (Get-FileHash $file -Algorithm SHA256).Hash
-        } else { "not found: $file" }
+function Show-State([string]$Row) {
+    ''
+    "== after $Row"
+    foreach ($slot in 'A', 'B') {
+        $userHome = Join-Path $root "$slot\home"
+        $token = Get-Item (Join-Path $userHome '.gemini\jetski-standalone-oauth-token') -Force -ErrorAction SilentlyContinue
+        '{0}: token file {1}' -f $slot, $(if ($token) { "present, $($token.Length) bytes" } else { 'absent' })
+        Get-ChildItem $userHome -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 40 |
+            ForEach-Object { '   {0}' -f $_.FullName.Substring($userHome.Length + 1) }
     }
-}
-
-# the main processes only: what a real launch looks like (with or without --user-data-dir)
-function Show-MainProcesses {
-    '== Antigravity main processes'
+    $now = [S21Cred]::Stamp('gemini:antigravity')
+    'gemini:antigravity: {0} ({1})' -f $(if ($now -eq $before) { 'unchanged' } else { 'CHANGED' }), $now
+    # the command line of the main processes: S21 needs to know whether Default ever has --user-data-dir (names only)
     Get-CimInstance Win32_Process -Filter "Name='Antigravity.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' } |
-        ForEach-Object { '   {0}: {1}' -f $_.ProcessId, $_.CommandLine }
+        ForEach-Object { '   main process {0}: {1}' -f $_.ProcessId, $(if ($_.CommandLine -match '--user-data-dir') { 'has --user-data-dir' } else { 'no --user-data-dir' }) }
 }
 
-# the child's environment: set here for the moment of the start, then put back
-function Start-Isolated([string]$Exe, [string]$Arguments) {
-    $changed = @{ USERPROFILE = $slotHome; HOME = $slotHome; AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
-        ANTIGRAVITY_GEMINI_DIR = $null; ANTIGRAVITY_APP_DATA_DIR = $null; JETSKI_OAUTH_TOKEN = $null }
-    $old = @{}
-    foreach ($name in $changed.Keys) { $old[$name] = [Environment]::GetEnvironmentVariable($name) }
-    try {
-        foreach ($name in $changed.Keys) { [Environment]::SetEnvironmentVariable($name, $changed[$name]) }
-        Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
-    } finally {
-        foreach ($name in $old.Keys) { [Environment]::SetEnvironmentVariable($name, $old[$name]) }
-    }
+# the processes this script started, their descendants, and any process that names the temp folder: never by name
+function Stop-Started {
+    $all = Get-CimInstance Win32_Process
+    $ids = New-Object 'System.Collections.Generic.HashSet[int]'
+    foreach ($p in $started) { if (-not $p.HasExited) { [void]$ids.Add($p.Id) } }
+    foreach ($p in $all) { if ($p.ProcessId -ne $PID -and $p.CommandLine -and $p.CommandLine.Contains($root)) { [void]$ids.Add([int]$p.ProcessId) } }
+    do {
+        $more = $false
+        foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and $ids.Add([int]$p.ProcessId)) { $more = $true } }
+    } while ($more)
+    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
 }
 
-switch ($Step) {
-    'Prepare' {
-        Show-Versions
-        New-Item -ItemType Directory -Force $slotHome, $electron | Out-Null
-        $now = [S21Cred]::Stamp('gemini:antigravity')
-        # not overwritten: preparing slot B after a sign-in in A must not move the starting point
-        if (Test-Path $beforeFile) { "credential before (kept): $(Get-Content $beforeFile)" }
-        else { Set-Content $beforeFile $now; "credential before: $now" }
+try {
+    foreach ($slot in 'A', 'B') {
+        New-Item -ItemType Directory -Force (Join-Path $root "$slot\home"), (Join-Path $root "$slot\electron") | Out-Null
     }
-    'Launch' {
-        if (-not (Test-Path $slotHome) -and -not $WhatIfPreference) { throw "Run -Step Prepare -Slot $Slot first." }
-        if ($Branch -eq 'Cli') {
-            $exe = Find-Cli
-            if (-not $exe) { throw 'agy.exe was not found: use -Branch Gui.' }
-            $arguments = 'login'
-        } else {
-            $exe = $app
-            if (-not (Test-Path $exe)) { throw "Antigravity.exe was not found at $exe (use -AppFolder)." }
-            $arguments = '--user-data-dir="{0}"' -f $electron
-        }
-        "USERPROFILE=$slotHome HOME=$slotHome AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 (removed: ANTIGRAVITY_GEMINI_DIR ANTIGRAVITY_APP_DATA_DIR JETSKI_OAUTH_TOKEN)"
-        "command: `"$exe`" $arguments"
-        if ($PSCmdlet.ShouldProcess($exe, "start with the isolated environment of slot $Slot")) {
-            $process = Start-Isolated $exe $arguments
-            # the start time goes with the PID, so that a reused PID is never stopped
-            Add-Content $pidFile ('{0} {1}' -f $process.Id, $process.StartTime.ToUniversalTime().Ticks)
-            "started PID $($process.Id)"
-        }
+    if ($Branch -eq 'Cli') {
+        'Row 1: sign in with the TEST account in the CLI, then leave the CLI.'
+        $login = Start-Isolated $cli 'login' 'A'
+        $started += $login
+        $login.WaitForExit()
+        Show-State 'row 1 (CLI login in A)'
     }
-    'Report' {
-        $token = Get-Item (Join-Path $slotHome '.gemini\jetski-standalone-oauth-token') -Force -ErrorAction SilentlyContinue
-        'token file: {0}' -f $(if ($token) { "present, $($token.Length) bytes" } else { 'absent' })
-        '== files under the slot home (path, bytes)'
-        Get-ChildItem $slotHome -Recurse -File -Force -ErrorAction SilentlyContinue |
-            ForEach-Object { '   {0}  {1}' -f $_.FullName.Substring($slotHome.Length + 1), $_.Length }
-        $now = [S21Cred]::Stamp('gemini:antigravity')
-        if (Test-Path $beforeFile) {
-            $before = Get-Content $beforeFile
-            'gemini:antigravity: {0} (before: {1}, now: {2})' -f $(if ($now -eq $before) { 'UNCHANGED' } else { 'CHANGED' }), $before, $now
-        } else { "gemini:antigravity: no starting point (run Prepare first); now: $now" }
-        Show-MainProcesses
-    }
-    'Cleanup' {
-        $all = @(Get-CimInstance Win32_Process)
-        $ids = New-Object 'System.Collections.Generic.HashSet[int]'
-        foreach ($file in Get-ChildItem (Join-Path $root '*\pid.txt') -ErrorAction SilentlyContinue) {
-            foreach ($line in Get-Content $file.FullName) {
-                $id, $ticks = $line -split ' '
-                $same = Get-Process -Id $id -ErrorAction SilentlyContinue
-                if ($same -and $same.StartTime.ToUniversalTime().Ticks -ne [long]$ticks) { continue }  # another process now
-                # a child is younger than the process that was started, whether that one is still there or not
-                $family = New-Object 'System.Collections.Generic.HashSet[int]'
-                [void]$family.Add([int]$id)
-                do {
-                    $more = $false
-                    foreach ($p in $all) {
-                        if ($family.Contains([int]$p.ParentProcessId) -and $p.CreationDate.ToUniversalTime().Ticks -ge [long]$ticks -and
-                            $family.Add([int]$p.ProcessId)) { $more = $true }
-                    }
-                } while ($more)
-                if (-not $same) { [void]$family.Remove([int]$id) }
-                $ids.UnionWith($family)
-            }
-        }
-        foreach ($id in $ids) {
-            if ($PSCmdlet.ShouldProcess("PID $id", 'stop')) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
-        }
-        if ((Test-Path $root) -and $PSCmdlet.ShouldProcess($root, 'delete')) {
-            Start-Sleep -Seconds 2
-            # rmdir removes a junction without following it
-            cmd.exe /c rmdir /s /q "$root"
-            if (Test-Path $root) { Write-Warning "$root could not be removed completely: close what still uses it and delete it." }
-        }
-        # not stopped: only what was started by PID is. Close these by hand if they are left.
-        Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($root) } |
-            ForEach-Object { Write-Warning "still running with $root in its command line: PID $($_.ProcessId) $($_.Name)" }
-        'Last check (row 5): quit your own Antigravity completely, start it as usual, and see that it still shows your account.'
-    }
+    $started += Start-App 'A'
+    if ($Branch -eq 'Cli') { 'Row 2: the app for A is starting. It should ask for no sign-in and show the test account.' }
+    else { 'Row 2: the app for A is starting. Sign in with the TEST account.' }
+    [void](Read-Host 'Press Enter when you have seen which account it shows')
+    Show-State 'row 2 (app in A)'
+
+    $started += Start-App 'B'
+    'Rows 3 and 4: sign in inside the app for B (a second test account if you have one). Keep A open: each window must show its own account.'
+    [void](Read-Host 'Press Enter when you have checked both windows')
+    Show-State 'rows 3 and 4 (A and B open)'
 }
+finally {
+    Stop-Started
+    Start-Sleep -Seconds 2
+    # rmdir removes a junction without following it
+    if (Test-Path $root) { cmd.exe /c rmdir /s /q "$root" }
+    if (Test-Path $root) { Write-Warning "$root could not be removed completely; delete it by hand." }
+}
+'Row 5: quit your own Antigravity completely, start it as usual, and check it still shows your account.'
