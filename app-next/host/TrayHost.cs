@@ -237,9 +237,26 @@ public sealed class TrayHost : IDisposable
         }
     }
 
-    // Claude's icon with no badge; the stock one while Claude is not installed
+    // The app's own icon: the one apxn Companion hands over (APXN_APP_ICON), else app.ico beside the exe;
+    // Claude's icon with no badge when neither loads; the stock one while Claude is not installed
     private Icon AppIcon()
     {
+        var own = AppIdentity.IconFile(Environment.GetEnvironmentVariable("APXN_APP_ICON"))
+            ?? AppIdentity.IconFile(Path.Combine(AppContext.BaseDirectory, "app.ico"));
+        if (own is not null)
+        {
+            try
+            {
+                return own.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                    ? Icon.FromHandle(new Bitmap(own).GetHicon())
+                    : new Icon(own);
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException)
+            {
+                Console.WriteLine($"host: tray: app icon {own} did not load: {ex.Message}");
+            }
+        }
+
         try { return Icon.FromHandle(icons!.Handle(new ProfileListItem("session-manager", "", "", true, null, null))); }
         catch (Exception ex) when (ex is IOException or ArgumentException or System.ComponentModel.Win32Exception)
         {
