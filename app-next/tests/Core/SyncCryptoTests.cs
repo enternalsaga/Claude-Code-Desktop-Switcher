@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Switcher.Core;
 
@@ -62,16 +63,26 @@ public sealed class SyncCryptoTests : IDisposable
             File.WriteAllBytes(At("bad"), file);
             Assert.Equal("mac-mismatch", Reason(() => SyncCrypto.DecryptFile(At("bad"), At("none"), Key)));
         }
-        foreach (var at in new[] { 3, 40 })   // the AES half passes the MAC and fails on padding; the MAC half fails the MAC
-        {
-            var other = Key.ToArray();
-            other[at] ^= 255;
-            Assert.Equal("mac-mismatch", Reason(() => SyncCrypto.DecryptFile(At("e17"), At("none"), other)));
-        }
+        var otherMacHalf = Key.ToArray();
+        otherMacHalf[40] ^= 255;
+        Assert.Equal("mac-mismatch", Reason(() => SyncCrypto.DecryptFile(At("e17"), At("none"), otherMacHalf)));
+        File.WriteAllBytes(At("bad"), GoodMacBadPadding());
+        Assert.Equal("mac-mismatch", Reason(() => SyncCrypto.DecryptFile(At("bad"), At("none"), Key)));
         Reason(() => SyncCrypto.EncryptFile(At("in"), At("none"), [1, 2, 3]));
         Assert.Throws<FileNotFoundException>(() => SyncCrypto.EncryptFile(At("missing"), At("none"), Key));
         Assert.False(File.Exists(At("none")));
         Assert.Empty(Directory.GetFiles(tmp.Path, "*.tmp-*"));
+    }
+
+    // The MAC passes and the padding does not, as with a wrong AES half. Made by hand: under a random IV a wrong AES half
+    // leaves valid padding about once in 256 times.
+    private static byte[] GoodMacBadPadding()
+    {
+        using var aes = Aes.Create();
+        aes.Key = Key[..32];
+        var iv = new byte[16];
+        byte[] signed = [.. "HSE1"u8, 1, .. iv, .. aes.EncryptCbc(new byte[16], iv, PaddingMode.None)]; // ends in 0: no padding
+        return [.. signed, .. HMACSHA256.HashData(Key.AsSpan(32), signed)];
     }
 
     [Fact]

@@ -111,7 +111,7 @@ public sealed class MirrorTests : IDisposable
     [Fact]
     public void TheServiceExportsAfterAQuietTwoSeconds()
     {
-        using var service = new MirrorService(Dir, Lines, clock: () => now);
+        using var service = new MirrorService(Dir, Lines, clock: () => now, watch: false);
         service.Start();
         var pin = service.Pin(Chat());
         Assert.StartsWith("Live, updated ", service.StatusText("claude", "local_1"));
@@ -135,11 +135,12 @@ public sealed class MirrorTests : IDisposable
     {
         var calls = new List<string>();
         var answer = new TaskCompletionSource<string>();
+        // jobs run in place: on the thread pool, a Tick could look before the job had its answer
         using var service = new MirrorService(Dir, Lines, (source, profile, _) =>
         {
-            lock (calls) calls.Add(profile);
+            calls.Add(profile);
             return answer.Task;
-        }, () => [new("default", true), new("p1", false)], () => now);
+        }, () => [new("default", true), new("p1", false)], () => now, watch: false, run: job => job());
         service.Pin(Chat());
 
         void Run(int seconds)
@@ -147,34 +148,29 @@ public sealed class MirrorTests : IDisposable
             now += TimeSpan.FromSeconds(seconds);
             service.Tick();
         }
-        int Calls()
-        {
-            lock (calls) return calls.Count;
-        }
-        void Settle(int count) => Assert.True(SpinWait.SpinUntil(() => Calls() == count, 5000));
 
         service.SetCodexSync("claude", "local_1", "p1");
         Run(59);
-        Assert.Equal(0, Calls());
+        Assert.Empty(calls);
         Run(2);
-        Settle(1);
+        Assert.Single(calls);
         Assert.Equal("p1", calls[0]);
         answer.SetException(new IOException("codex said no"));
         Run(1);
         Assert.Equal("codex said no", service.StatusText("claude", "local_1"));
         Run(200);
-        Assert.Equal(1, Calls());
+        Assert.Single(calls);
         answer = new TaskCompletionSource<string>();
         answer.SetResult("imported");
         Run(101);
-        Settle(2);
-        SpinWait.SpinUntil(() => { service.Tick(); return service.StatusText("claude", "local_1").StartsWith("Synced", StringComparison.Ordinal); }, 5000);
+        Assert.Equal(2, calls.Count);
+        Run(0); // the next tick takes the answer
         Assert.StartsWith("Synced to Codex ", service.StatusText("claude", "local_1"));
         Assert.Equal("imported", Assert.Single(MirrorPins.Read(Dir)).CodexSyncStatus);
 
         service.SetCodexSync("claude", "local_1", null);
         Run(120);
-        Assert.Equal(2, Calls());
+        Assert.Equal(2, calls.Count);
     }
 
     [Fact]

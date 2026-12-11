@@ -21,8 +21,11 @@ public static class MirrorCodexSync
 /// The live mirror. Watchers and their events only put keys on a queue; everything else happens in <see cref="Tick"/> and the
 /// other calls, which the host makes from one thread of its choice (every 500 ms).
 /// </summary>
+/// <param name="watch">Off in tests, which report changes themselves: a watcher's event arrives whenever it likes.</param>
+/// <param name="run">How a sync job is started; the thread pool unless a test runs it in place.</param>
 public sealed class MirrorService(string folder, MirrorReader reader, MirrorCodexImport? import = null,
-    Func<IReadOnlyList<MirrorCodexProfile>>? codexProfiles = null, Func<DateTimeOffset>? clock = null) : IDisposable
+    Func<IReadOnlyList<MirrorCodexProfile>>? codexProfiles = null, Func<DateTimeOffset>? clock = null, bool watch = true,
+    Func<Func<Task<string>>, Task<string>>? run = null) : IDisposable
 {
     private static readonly TimeSpan Delay = TimeSpan.FromSeconds(2);
 
@@ -56,7 +59,7 @@ public sealed class MirrorService(string folder, MirrorReader reader, MirrorCode
     {
         StopWatchers();
         pins = MirrorPins.Read(folder);
-        foreach (var pin in pins)
+        foreach (var pin in watch ? pins : [])
         {
             var parent = Path.GetDirectoryName(pin.SourcePath);
             if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) continue;
@@ -139,7 +142,8 @@ public sealed class MirrorService(string folder, MirrorReader reader, MirrorCode
             var profile = profiles.FirstOrDefault(p => p.Id == pin.CodexProfileId) ?? profiles.FirstOrDefault(p => p.IsDefault);
             if (profile is null || !MirrorStatus.SyncDue(pin, state.LastEvent, state.LastError, Now, jobs.ContainsKey(profile.Id))) continue;
             var (source, id) = (pin.SourcePath, profile.Id);
-            jobs[id] = (pin.Key, Task.Run(() => import(source, id, stop.Token)));
+            Func<Task<string>> job = () => import(source, id, stop.Token);
+            jobs[id] = (pin.Key, run is null ? Task.Run(job) : run(job));
             state.NeedsSync = false;
         }
     }
