@@ -44,12 +44,13 @@ public sealed partial class StorageClearer
         if (already) return StorageArchiver.Skip(session, "already-empty");
 
         var temp = $"{rollout}.{Guid.NewGuid():N}.clearing";
+        var erased = true;
         try
         {
             File.WriteAllText(temp, lines, new UTF8Encoding(false));
             cancel.ThrowIfCancellationRequested();
             // until the rollout is replaced Codex can rebuild these rows from it
-            if (cached) Forget(history, session.Id);
+            if (cached && !Forget(history, session.Id, out erased)) return StorageArchiver.Skip(session, CodexBusy);
             ClearSwap.Run([rollout], () =>
             {
                 Recycle(session, [rollout]);
@@ -65,13 +66,15 @@ public sealed partial class StorageClearer
         List<string> warnings = [];
         try
         {
-            using var edit = new SqliteWriter(state);
+            using var edit = new SqliteWriter(state, busyTimeoutMs: BusyTimeoutMs);
             ZeroWhatIsDeleted(edit);
             edit.Transaction(() => edit.Query("update threads set title = ?, first_user_message = ? where id = ?", Cleared, Cleared, session.Id));
-            edit.Checkpoint();
+            erased &= edit.TryCheckpoint();
         }
         catch (IOException ex) { warnings.Add($"The chat is cleared, but its title could not be updated: {ex.Message}"); }
-        return new StorageResult(session.Key, true, false, "the preview in Codex's list still shows the first message", warnings);
+        var reason = "the preview in Codex's list still shows the first message";
+        if (!erased) reason += "; deleted text is erased from the file at Codex's next checkpoint";
+        return new StorageResult(session.Key, true, false, reason, warnings);
     }
 
     /// <summary>
@@ -84,43 +87,52 @@ public sealed partial class StorageClearer
         var state = Path.Combine(home, "state_5.sqlite");
         if (!File.Exists(state)) return false;
         var history = Path.Combine(home, "thread_history_1.sqlite");
-        if (Busy(state) || Busy(history))
+        // that Codex holds the databases is no reason to refuse: every chat shares them
+        try
         {
-            busy = "The Codex database is open in another program.";
-            return false;
-        }
-        using (var look = new SqliteWriter(state, readOnly: true))
-        {
+            using var look = new SqliteWriter(state, readOnly: true, BusyTimeoutMs);
             if (!ClearSwap.Schema(look, StateTables, exact: false) || !Migrated(look, StateMigrations)) return false;
             if (look.Query("select rollout_path from threads where id = ?", session.Id) is not [var path]) return false;
             mode = look.Query("select history_mode from threads where id = ?", session.Id)[0];
             if (mode is not ("paginated" or "legacy")) return false;
             // a compressed rollout is Codex's to open
             rollout = CodexChats.ResolveRollout(path) ?? "";
+            if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return false;
+            if (File.Exists(history))
+            {
+                using var cache = new SqliteWriter(history, readOnly: true, BusyTimeoutMs);
+                if (!ClearSwap.Schema(cache, HistoryTables, exact: true) || !Migrated(cache, HistoryMigrations)) return false;
+            }
         }
-        if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return false;
-        if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return false;
-        if (File.Exists(history))
+        catch (SqliteBusyException)
         {
-            using var look = new SqliteWriter(history, readOnly: true);
-            if (!ClearSwap.Schema(look, HistoryTables, exact: true) || !Migrated(look, HistoryMigrations)) return false;
+            busy = CodexBusy;
+            return false;
         }
         if (!machine.Locked(rollout)) return true;
-        busy = "The chat is open in another program.";
+        busy = CodexOpen;
         return false;
     }
 
-    // only this thread's rows, in one transaction; no VACUUM, the freed pages are used again
-    private static void Forget(string history, string thread)
+    // Only this thread's rows, in one transaction; no VACUUM, the freed pages are used again. False: another process kept the
+    // write lock, and nothing is changed. erased is false while the old pages still wait for a checkpoint.
+    private bool Forget(string history, string thread, out bool erased)
     {
-        using var edit = new SqliteWriter(history);
-        ZeroWhatIsDeleted(edit);
-        edit.Transaction(() =>
+        erased = false;
+        using var edit = new SqliteWriter(history, busyTimeoutMs: BusyTimeoutMs);
+        try
         {
-            foreach (var table in CachedTables) edit.Query($"delete from {table} where thread_id = ?", thread);
-        });
-        edit.Check();
-        edit.Checkpoint();
+            ZeroWhatIsDeleted(edit);
+            edit.Transaction(() =>
+            {
+                foreach (var table in CachedTables) edit.Query($"delete from {table} where thread_id = ?", thread);
+            });
+        }
+        catch (SqliteBusyException) { return false; }
+        // no integrity_check: it reads the whole cache, gigabytes, for every chat, and the transaction is all or nothing
+        erased = edit.TryCheckpoint();
+        return true;
     }
 
     // so that deleted text does not stay readable in free space; per connection, and the checkpoint after it empties the -wal

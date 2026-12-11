@@ -51,6 +51,8 @@ public sealed partial class StorageClearer
                 edit.Vacuum();
                 edit.Check();
             }
+            // the app may run: the chat can have been opened while the copy was edited
+            if (Running(session, home, database)) return StorageArchiver.Skip(session, AgyOpen);
             // the database last, so that its log is never left beside another file
             var originals = Originals(generated, database);
             ClearSwap.Run(originals, () =>

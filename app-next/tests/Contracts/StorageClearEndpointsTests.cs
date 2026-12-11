@@ -209,6 +209,20 @@ public sealed class StorageClearEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task ACodexChatClearEditsItselfNeedsNoCloseFirst()
+    {
+        CodexChatClearEditsItself();
+        running = new(Codex: ["fx"]);
+
+        var plan = await Plan(Codex);
+
+        Assert.Equal(1, plan.GetProperty("rows").GetArrayLength());
+        Assert.Equal(0, plan.GetProperty("blocked").GetArrayLength());
+        Assert.Equal("done", (await Apply(Codex)).Status);
+        Assert.Empty(reset.Calls);
+    }
+
+    [Fact]
     public async Task ARecentChatIsRefusedUnlessIncluded()
     {
         var transcript = ClaudeChat();

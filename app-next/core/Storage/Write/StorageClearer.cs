@@ -8,11 +8,15 @@ namespace Switcher.Core;
 /// goes to the Recycle Bin and the transcript becomes one placeholder line, because an empty file cannot be resumed (S18-0);
 /// the profile records are never touched. A Codex chat has its rollout and its cached history emptied; in a format this does
 /// not know, Codex is asked to revert it (thread/revert before its first turn), which keeps the old files and frees no space.
-/// An Antigravity conversation has its turns deleted from its own database.
+/// An Antigravity conversation has its turns deleted from its own database. Codex and Antigravity chats are cleared while
+/// their apps run, except one that is loaded (its rollout or presence lock is held) and one Codex has to revert.
 /// </summary>
 public sealed partial class StorageClearer(StorageRoots roots, StorageMachine machine, ICodexReset? codex = null)
 {
     private readonly StorageRemover remover = new(roots, machine);
+
+    /// <summary>How long to wait for a Codex database another process is writing.</summary>
+    public int BusyTimeoutMs { get; init; } = 5000;
 
     public IReadOnlyList<StorageResult> Clear(IReadOnlyList<StorageSession> sessions, StorageGuardOptions options,
         IProgress<CoreProgress>? progress = null, CancellationToken cancel = default) =>
@@ -24,7 +28,7 @@ public sealed partial class StorageClearer(StorageRoots roots, StorageMachine ma
             {
                 return session.Harness switch
                 {
-                    "codex" => ClearCodex(session, cancel),
+                    "codex" => ClearCodex(session, options, cancel),
                     "antigravity" => ClearAntigravity(session),
                     _ => ClearClaude(session),
                 };
@@ -35,12 +39,13 @@ public sealed partial class StorageClearer(StorageRoots roots, StorageMachine ma
             }
         });
 
-    private StorageResult ClearCodex(StorageSession session, CancellationToken cancel)
+    private StorageResult ClearCodex(StorageSession session, StorageGuardOptions options, CancellationToken cancel)
     {
         const string unsupported = "clear-not-available: this Codex version cannot reset a chat";
         var home = CodexHome(session);
 
         if (ClearCodexFiles(session, home, cancel) is { } result) return result;
+        if (CloseFirst(session, options) is { Length: > 0 } close) return StorageArchiver.Skip(session, close);
         if (codex is null) return StorageArchiver.Skip(session, unsupported);
         using (var server = codex.Open(home))
         {

@@ -134,10 +134,35 @@ public sealed class StorageClearerAgyTests : IDisposable
 
         Assert.True(Clear(session, Probes() with { Locked = path => path.EndsWith(".db", StringComparison.Ordinal) }).Skipped);
         Assert.True(Clear(session, Probes() with { Locked = path => path.EndsWith(".lock", StringComparison.Ordinal) }).Skipped);
-        Assert.Equal("Close CLI first: its app is running.", Clear(session, running: new(Antigravity: ["cli"])).Reason);
 
         Assert.Equal(before, File.ReadAllBytes(Database));
         Assert.Empty(f.Recycled);
+    }
+
+    [Fact]
+    public void ARunningAppDoesNotHoldBackAConversationItHasNotLoaded()
+    {
+        var result = Clear(Session(), running: new(Antigravity: ["cli"]));
+
+        Assert.True(result.Ok, result.Reason);
+    }
+
+    [Fact]
+    public void AHeldPresenceLockIsAnOpenConversation()
+    {
+        var session = Session();
+        var before = File.ReadAllBytes(Database);
+        var presence = f.Temp.Write($@"agy\presence\{Id}.lock", "");
+        var real = Probes() with { Locked = StorageGuard.ThisComputer(() => []).Locked };
+        using (new FileStream(presence, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var result = Clear(session, real);
+
+            Assert.Equal((false, true, "The conversation is open in Antigravity"), (result.Ok, result.Skipped, result.Reason));
+            Assert.Equal(before, File.ReadAllBytes(Database));
+        }
+        // the file alone means nothing: an app that has quit leaves it behind
+        Assert.True(Clear(session, real).Ok);
     }
 
     [Fact]

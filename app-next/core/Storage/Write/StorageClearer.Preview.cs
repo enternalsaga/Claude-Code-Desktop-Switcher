@@ -6,7 +6,9 @@ public sealed record ClearPreview(string Refusal, long Bytes = 0, bool FreesNoSp
 public sealed partial class StorageClearer
 {
     private const string CloudOnly = "cloud-placeholder: the transcript is only on OneDrive; open it once so it downloads, then clear it.";
-    private const string AgyOpen = "The conversation is open in another program.";
+    private const string AgyOpen = "The conversation is open in Antigravity";
+    private const string CodexOpen = "The chat is open in Codex";
+    private const string CodexBusy = "Codex is busy; try again";
 
     /// <summary>Reads only. Clear asks everything again; what it can learn only by changing a copy is not known here.</summary>
     public ClearPreview Preview(StorageSession session, StorageGuardOptions options)
@@ -17,7 +19,7 @@ public sealed partial class StorageClearer
         {
             return session.Harness switch
             {
-                "codex" => PreviewCodex(session),
+                "codex" => PreviewCodex(session, options),
                 "antigravity" => PreviewAntigravity(session),
                 _ => PreviewClaude(session),
             };
@@ -29,11 +31,28 @@ public sealed partial class StorageClearer
 
     private string Refusal(StorageSession session, StorageGuardOptions options)
     {
-        var safe = StorageGuard.Check(session, options, machine);
-        if (!safe.Safe) return safe.Reason;
-        // the guard leaves a running Codex alone: its app shares one home for every chat
+        if (IsLoaded(session)) return session.Harness == "codex" ? CodexOpen : AgyOpen;
+        // an Antigravity chat is guarded one by one, so its running app does not hold the others back
+        var running = (options.Running ?? new StorageRunning()) with { Antigravity = [] };
+        var safe = StorageGuard.Check(session, options with { Running = running }, machine);
+        return safe.Safe ? "" : safe.Reason;
+    }
+
+    // an app holds the rollout of a Codex chat, or the presence lock of a conversation, as long as it has the chat loaded
+    private bool IsLoaded(StorageSession session) => session.Harness switch
+    {
+        "codex" => session.Parts.Any(p => p.Role == "rollout" && machine.Locked(p.Path)),
+        "antigravity" => session.Parts.Any(p => p.Role.StartsWith("conversation-", StringComparison.Ordinal) && machine.Locked(p.Path)) ||
+            roots.AgyDirs.Any(h => session.Profiles.Any(p => p.Id.Equals(h.Id, StringComparison.OrdinalIgnoreCase)) &&
+                machine.Locked(Path.Combine(h.Home, "presence", session.Id + ".lock"))),
+        _ => false,
+    };
+
+    // a revert goes through a second app-server, which must not work beside the app of that profile
+    private static string CloseFirst(StorageSession session, StorageGuardOptions options)
+    {
         var open = (options.Running ?? new StorageRunning()).Of("codex");
-        return session.Harness == "codex" && session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } busy
+        return session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } busy
             ? $"Close {string.Join(", ", busy.Select(p => p.Name))} first: its app is running."
             : "";
     }
@@ -59,11 +78,15 @@ public sealed partial class StorageClearer
             ?? throw new StorageException($"codex-home-unknown: no CODEX_HOME is known for profile '{profile}'.");
     }
 
-    private ClearPreview PreviewCodex(StorageSession session)
+    private ClearPreview PreviewCodex(StorageSession session, StorageGuardOptions options)
     {
-        if (DirectFiles(session, CodexHome(session), out var rollout, out _, out var busy)) return new("", new FileInfo(rollout).Length);
+        if (DirectFiles(session, CodexHome(session), out var rollout, out var mode, out var busy))
+        {
+            if (Emptied(rollout, mode, session.Id) is not null) return new("", new FileInfo(rollout).Length);
+        }
+        else if (busy.Length > 0) return new(busy);
         // Codex reverts it, and keeps the old files
-        return busy.Length > 0 ? new(busy) : new("", FreesNoSpace: true);
+        return CloseFirst(session, options) is { Length: > 0 } close ? new(close) : new("", FreesNoSpace: true);
     }
 
     private ClearPreview PreviewAntigravity(StorageSession session)

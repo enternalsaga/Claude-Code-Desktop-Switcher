@@ -4,7 +4,7 @@ using Switcher.Core;
 namespace Switcher.Tests.Core;
 
 /// <summary>Clear of a Codex chat by editing its files, over a temp CODEX_HOME built after the codex 0.174 schema.</summary>
-public sealed class StorageClearerCodexFilesTests : IDisposable
+public sealed partial class StorageClearerCodexFilesTests : IDisposable
 {
     private const string A = "01a260aa-5382-7840-a5e7-a949e56ae8dd", B = "01a260aa-a689-7dd3-b47c-81f98d1e7447";
     internal static string Migrations(int count) =>
@@ -192,6 +192,22 @@ public sealed class StorageClearerCodexFilesTests : IDisposable
 
         Assert.DoesNotContain("GONEMARK", Bytes());
         Assert.Contains("KEPTMARK", Bytes());
+    }
+
+    [Fact]
+    public void TheHistoryCacheIsNotReadAsAWholeToCheckIt()
+    {
+        // a row that integrity_check, and nothing a delete does, would report: NULL in a column that says NOT NULL
+        Seed("paginated");
+        CodexFixture.Execute(HistoryFile,
+            $"insert into thread_realtime_items (thread_id, item_type) values ('{B}', null); pragma writable_schema = on;" +
+            "update sqlite_master set sql = replace(sql, 'item_type text,', 'item_type text not null,') where name = 'thread_realtime_items'");
+        Assert.NotEqual(["ok"], Query(HistoryFile, "pragma integrity_check"));
+
+        var result = Clear();
+
+        Assert.True(result.Ok, result.Reason);
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
     }
 
     [Fact]
