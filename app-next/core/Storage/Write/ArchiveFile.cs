@@ -50,8 +50,8 @@ public static partial class ArchiveFile
         var folder = part.Path.TrimEnd('\\');
         switch (part.Role)
         {
-            case "transcript": return Leaf(Path.GetDirectoryName(file)!) + '\\' + Leaf(file);
-            case "cli-dir": return Leaf(Path.GetDirectoryName(folder)!) + '\\' + Leaf(folder) + file[folder.Length..];
+            case "transcript" or "prior-transcript": return Leaf(Path.GetDirectoryName(file)!) + '\\' + Leaf(file);
+            case "cli-dir" or "prior-cli-dir": return Leaf(Path.GetDirectoryName(folder)!) + '\\' + Leaf(folder) + file[folder.Length..];
             case "profile-meta":
                 var meta = Regex.Match(file, @"\\claude-code-sessions\\(.+)\z", RegexOptions.IgnoreCase);
                 return meta.Success ? meta.Groups[1].Value : throw new StorageException("archive-source-invalid: not a chat file of a profile: " + file);

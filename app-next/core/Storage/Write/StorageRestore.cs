@@ -90,13 +90,18 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
     }
 
     // the relative path has the shape its role gives, and carries the session's own id where it has one
+    private const string GuidShape = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
     public static bool ShapeOk(string role, string rel, string id)
     {
         if (rel.Split('\\').Any(s => s is "" or "." or "..")) return false;
         const string name = "[A-Za-z0-9._-]+", file = "[^\\\\/:*?\"<>|]+";
         var i = id.Length > 0 ? Regex.Escape(id) : name;
+        // an earlier transcript of the chat has an id of its own
         var shape = role switch
         {
+            "prior-transcript" => $@"\A{name}\\{GuidShape}\.jsonl\z",
+            "prior-cli-dir" => $@"\A{name}\\{GuidShape}(\\{file})+\z",
             "transcript" => $@"\A{name}\\{i}\.jsonl\z",
             "cli-dir" => $@"\A{name}\\{i}(\\{file})+\z",
             "profile-meta" => $@"\A{file}\\{file}\\local_{name}\.json\z",
@@ -138,7 +143,7 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
             string? root;
             switch (part.Role)
             {
-                case "transcript" or "cli-dir":
+                case "transcript" or "cli-dir" or "prior-transcript" or "prior-cli-dir":
                     root = roots.ClaudeProjects;
                     if (newCwd != cwd && rel.Contains('\\')) rel = Regex.Replace(newCwd, "[^A-Za-z0-9]", "-") + rel[rel.IndexOf('\\')..];
                     break;

@@ -174,6 +174,12 @@ public static class StorageWriteEndpoints
 
     private static string Count(IReadOnlyList<StorageSession> s) => $"{s.Count} session{(s.Count == 1 ? "" : "s")} ({Size(s.Sum(x => x.Bytes))})";
 
+    // Trim, Summarize and Clear act on the current transcript only
+    private static string EarlierStay(IReadOnlyList<StorageSession> sessions) =>
+        sessions.Count(s => s.Parts.Any(p => p.Role.StartsWith("prior-", StringComparison.Ordinal))) is > 0 and var n
+            ? $"\n\n{n} chat{(n == 1 ? " has" : "s have")} earlier transcripts from being resumed: they are left as they are."
+            : "";
+
     private static (string Title, string Ok, string Text) ConfirmClear(List<StorageSession> sessions, List<ClearPreview> rows)
     {
         var text = $"Clear {rows.Count} chat{(rows.Count == 1 ? "" : "s")}: their history goes to the Recycle Bin; the chats stay in the list, empty. " +
@@ -190,7 +196,7 @@ public static class StorageWriteEndpoints
             text += " Codex's cached copy of their history is deleted for good.";
         if (sessions.Any(s => s.Harness == "claude"))
             text += "\n\nClose any Claude Code terminal still working in these folders first; it cannot be detected.";
-        return ("Clear chats", "Clear", text);
+        return ("Clear chats", "Clear", text + EarlierStay(sessions));
     }
 
     // Get-StorageConfirmContent
@@ -235,6 +241,7 @@ public static class StorageWriteEndpoints
         }
         if (action is "archive" or "delete" && rows.Any(s => s.Harness == "claude"))
             text += "\n\nClose any Claude Code terminal still working in these folders first; it cannot be detected.";
+        if (action is "trim" or "summarize") text += EarlierStay(rows);
         return (title, ok, text);
     }
 

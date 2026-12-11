@@ -29,13 +29,14 @@ public sealed class StorageClearEndpointsTests : IDisposable
         StorageWriteEndpoints.Register(calls, () => new StorageWriteContext(
             () => StorageInventory.Roots(Path.Combine(temp.Path, "claude"), [],
                 [new CodexProfile("fx", "Fixture", false, Path.Combine(temp.Path, "codex"), null, null)],
-                [new StorageHome("ag", "Agy", Path.Combine(temp.Path, "agy"))]),
+                [new StorageHome("ag", "Agy", Path.Combine(temp.Path, "agy"))])
+                with { ClaudeProfiles = [new("Work", "Work", Path.Combine(temp.Path, "profile"), false)] },
             Path.Combine(temp.Path, "switcher", "storage-cache.json"), Path.Combine(temp.Path, "switcher", "work"), settings,
             () => new StorageMachine(_ => false, _ => new StorageVolume(DriveType.Fixed, false, 0, 100_000),
                 path => { recycled.Add(path); File.Delete(path); }, Clock: () => now),
             () => running,
             () => ArchiveTargetSetting.Get(settings) is { } t ? new StorageStore(new LocalArchiveStore(t.Path, "this", () => now), "this", t.Kind) : null,
-            () => [], () => false, () => [],
+            () => [], () => false, () => ["claude"],
             (_, _, _, _) => "", _ => new Dictionary<string, string>(), _ => { }) { CodexReset = () => reset });
     }
 
@@ -80,6 +81,23 @@ public sealed class StorageClearEndpointsTests : IDisposable
                 return data.GetProperty("result");
             }
         throw new TimeoutException("no job.done");
+    }
+
+    [Theory]
+    [InlineData("clear")]
+    [InlineData("trim")]
+    [InlineData("summarize")]
+    public async Task AnActionOnTheCurrentTranscriptSaysTheEarlierOnesStay(string action)
+    {
+        const string earlier = "22222222-2222-3333-4444-555555555555";
+        ClaudeChat();
+        Old($@"claude\projects\D--p\{earlier}.jsonl",
+            """{"type":"user","cwd":"D:\\work\\proj","timestamp":"2026-11-01T00:00:00Z","message":{"role":"user","content":"earlier"}}""" + "\n");
+        Old(@"profile\acc\org\local_1.json", $$"""{"cliSessionId":"{{Id}}","priorCliSessionIds":["{{earlier}}"]}""");
+
+        var plan = await Job("storage.plan", new { action, keys = new[] { Claude }, include = None });
+
+        Assert.Contains("1 chat has earlier transcripts from being resumed: they are left as they are.", Text(plan, "text"));
     }
 
     private Task<JsonElement> Plan(params string[] keys) => Job("storage.plan", new { action = "clear", keys, include = None });

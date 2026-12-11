@@ -209,7 +209,9 @@ public sealed class StorageTrimmer(StorageMachine machine, string workDir, Func<
         var markdown = md.ToString();
         var after = Encoding.UTF8.GetByteCount(markdown);
         LocalArchiveStore.WriteText(Sidecar(folder, session.Key, ".trimmed.md"), markdown);
-        WriteInfo(folder, session.Key, "ReadOnlyCopy", session.Bytes, after, items);
-        return new(session.Key, true, false, "", "", [], session.Bytes, after, items);
+        // the copy holds the current transcript, so the earlier ones are not part of what it saves
+        var before = session.Parts.Where(p => !p.Role.StartsWith("prior-", StringComparison.Ordinal)).Sum(p => p.Bytes);
+        WriteInfo(folder, session.Key, "ReadOnlyCopy", before, after, items);
+        return new(session.Key, true, false, "", "", [], before, after, items);
     }
 }

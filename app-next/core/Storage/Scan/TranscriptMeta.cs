@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Switcher.Core;
@@ -8,8 +9,12 @@ namespace Switcher.Core;
 /// <summary>Of a Claude transcript: First and Last are Unix milliseconds.</summary>
 public sealed record StorageTranscriptMeta(string? Title = null, string? Cwd = null, long? First = null, long? Last = null);
 
-/// <summary>Of the desktop app's local_&lt;id&gt;.json: which transcript it lists, and its title, folder and times.</summary>
-public sealed record StorageLocalMeta(string? Cli = null, string? Title = null, string? Cwd = null, long? Activity = null, long? Created = null);
+/// <summary>
+/// Of the desktop app's local_&lt;id&gt;.json: which transcript it lists, and its title, folder and times. Prior: the
+/// transcripts it listed before each resume; required, so that a cache entry written without it is read again.
+/// </summary>
+public sealed record StorageLocalMeta(string? Cli = null, string? Title = null, string? Cwd = null, long? Activity = null, long? Created = null,
+    [property: JsonRequired] IReadOnlyList<string>? Prior = null);
 
 /// <summary>
 /// Reads the head and the tail of a jsonl, never the middle (Read-JsonlHeadTail, Read-StorageClaudeJsonlMeta and
@@ -162,7 +167,10 @@ public static class StorageMetaReader
             return null;
         }
         long? Number(string name) => keys.TryGetValue(name, out var v) && v.ValueKind == JsonValueKind.Number ? (long)Math.Round(v.GetDouble()) : null;
+        var prior = keys.TryGetValue("priorCliSessionIds", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!.Trim()).Where(s => s.Length > 0).ToArray()
+            : [];
         return new StorageLocalMeta(First("cliSessionId"), First("title", "name", "summary", "customTitle", "displayName"),
-            First("cwd", "originCwd", "workingDirectory"), Number("lastActivityAt"), Number("createdAt"));
+            First("cwd", "originCwd", "workingDirectory"), Number("lastActivityAt"), Number("createdAt"), prior);
     }
 }

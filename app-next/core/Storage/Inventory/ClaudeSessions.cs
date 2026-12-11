@@ -5,7 +5,7 @@ namespace Switcher.Core;
 
 /// <summary>
 /// One session per transcript id: the jsonl, its folder and the local file of every profile that lists it. A session no
-/// profile lists is CLI-only.
+/// profile lists is CLI-only. The transcripts a resumed chat had before belong to its session, as "prior-" parts.
 /// </summary>
 public static partial class StorageInventory
 {
@@ -66,6 +66,8 @@ public static partial class StorageInventory
             scan.Step("claude");
         }
         var unreadable = refs.Any(r => r.Unreadable);
+        // a record that cannot be read may list any of them as its current one, so then nothing is joined
+        if (!unreadable) JoinPrior(by, refs);
         return by.Select(pair =>
         {
             var (id, b) = (pair.Key, pair.Value);
@@ -75,6 +77,27 @@ public static partial class StorageInventory
             if (b.AltTitle is null && b.RefTitle is null && id.Length >= 8) b.AltTitle = "Chat " + id[..8];
             return b.Build();
         }).ToList();
+    }
+
+    // An earlier transcript that is the current one of no record goes to the chat that listed it last. One that another
+    // record still shows stays a row of its own, so removing one chat never takes what another one opens.
+    private static void JoinPrior(Dictionary<string, Builder> by, List<ProfileRef> refs)
+    {
+        static string Current(ProfileRef r) => r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);
+        var current = refs.Select(Current).ToHashSet(Same);
+        foreach (var r in refs.OrderByDescending(r => r.Meta.Activity ?? Milliseconds(r.File.LastWriteTimeUtc.Ticks)))
+        {
+            if (!by.TryGetValue(Current(r), out var chat)) continue;
+            foreach (var id in r.Meta.Prior ?? [])
+            {
+                if (current.Contains(id) || !by.Remove(id, out var earlier)) continue;
+                chat.Parts.AddRange(earlier.Parts.Select(p => p with { Role = "prior-" + p.Role }));
+                chat.AltTitle ??= earlier.AltTitle;
+                chat.Cwd ??= earlier.Cwd;
+                chat.Activity = Math.Max(chat.Activity, earlier.Activity);
+                if (earlier.Flags.DbUnreadable) chat.Flags = chat.Flags with { DbUnreadable = true };
+            }
+        }
     }
 
     // first reads of many files go in parallel; a file that fails here is read again, in turn, by the caller, who reports it
