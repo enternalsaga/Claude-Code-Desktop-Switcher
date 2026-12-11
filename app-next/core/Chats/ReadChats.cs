@@ -1,7 +1,7 @@
 namespace Switcher.Core;
 
 /// <summary>A chat as the tree, the statuses and the actions see it. Activity is null when it is not known.</summary>
-public sealed record ListedChat(string ChatId, string Title, string? Cwd, double? Activity, string? Parent, string? SpawnedFrom, string ProfileId = "", string? Cli = null);
+public sealed record ListedChat(string ChatId, string Title, string? Cwd, double? Activity, string? Parent, string? SpawnedFrom, string ProfileId = "", string? Cli = null, string? Source = null);
 
 public static class ClaudeChats
 {

@@ -155,13 +155,17 @@ public static class AntigravityEndpoints
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new("failed", ex.Message); }
     }
 
-    private static ChatsListResult Refresh(AgyServices s, string id)
+    private static ChatsListResult Refresh(AgyServices s, string id) =>
+        ReadProfile(Profile(s, id)).Result(DateTime.Now, fromCache: false);
+
+    public static ChatSnapshot? Cached(string profileId) => Read.GetValueOrDefault(profileId);
+
+    public static ChatSnapshot ReadProfile(AgyProfile profile)
     {
-        var profile = Profile(s, id);
         var chats = AgyChats.List(profile)
             .Select(c => new ListedChat(c.ChatId, c.Title, c.Cwd, c.Activity, c.Parent, null, profile.Id)).ToList();
         var snapshot = ChatSnapshot.Of(chats, DateTime.UtcNow);
         Read[profile.Id] = snapshot;
-        return snapshot.Result(DateTime.Now, fromCache: false);
+        return snapshot;
     }
 }

@@ -145,17 +145,21 @@ public static class CodexEndpoints
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return new("failed", ex.Message); }
     }
 
-    private static ChatsListResult Refresh(CodexServices s, string id)
+    private static ChatsListResult Refresh(CodexServices s, string id) =>
+        ReadProfile(Profile(s, id)).Result(DateTime.Now, fromCache: false);
+
+    public static ChatSnapshot? Cached(string profileId) => Read.GetValueOrDefault(profileId);
+
+    public static ChatSnapshot ReadProfile(CodexProfile profile)
     {
-        var profile = Profile(s, id);
         string? failure = null;
         var chats = CodexChats.List(profile, m => failure = m)
-            .Select(c => new ListedChat(c.ChatId, c.Title, c.Cwd, c.Activity, c.Parent, null, profile.Id)).ToList();
+            .Select(c => new ListedChat(c.ChatId, c.Title, c.Cwd, c.Activity, c.Parent, null, profile.Id, Source: c.Source)).ToList();
         // the service answers an error with an empty list, which must not read as "no chats"
         if (chats.Count == 0 && failure is not null) throw new BridgeException(BridgeError.Internal, failure);
         var snapshot = ChatSnapshot.Of(chats, DateTime.UtcNow);
         Read[profile.Id] = snapshot;
-        return snapshot.Result(DateTime.Now, fromCache: false);
+        return snapshot;
     }
 
     private static CodexRepair Repair(CodexServices s, Action<string>? log = null) =>

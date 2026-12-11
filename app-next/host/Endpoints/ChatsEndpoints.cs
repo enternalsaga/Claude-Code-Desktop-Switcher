@@ -45,6 +45,11 @@ public sealed class ChatSnapshot
 
     public IEnumerable<ListedChat> Chats => rows.Select(r => r.Chat);
 
+    /// <summary>The rows in the order of the tree, and its groups, for the merged read.</summary>
+    public IReadOnlyList<ChatTreeRow> Tree => rows;
+    public IReadOnlyList<ChatProject> Projects => projects;
+    public DateTime LoadedAt => loadedAt;
+
     public ChatsListResult Result(DateTime now, bool fromCache)
     {
         var keys = projects.ToDictionary(p => p.Key, p => p.Key, StringComparer.OrdinalIgnoreCase);
@@ -82,9 +87,18 @@ public static class ChatsEndpoints
     private static ChatsListResult Refresh(string profileId, IProgress<CoreProgress> progress, CancellationToken cancel)
     {
         var (all, profile) = AppEndpoints.Find(profileId);
-        var chats = ClaudeChats.List(all.SessionRoot(profile), profile.Id, (done, total) => progress.Report(new CoreProgress(done, total, "")), cancel);
-        var snapshot = ChatSnapshot.Of(chats, DateTime.UtcNow);
-        Read[profile.Id] = snapshot;
-        return snapshot.Result(DateTime.Now, fromCache: false);
+        return ReadProfile(all.SessionRoot(profile), profile.Id, (done, total) => progress.Report(new CoreProgress(done, total, "")), cancel)
+            .Result(DateTime.Now, fromCache: false);
+    }
+
+    /// <summary>The list of a profile read last, or null.</summary>
+    public static ChatSnapshot? Cached(string profileId) => Read.GetValueOrDefault(profileId);
+
+    /// <summary>Reads a profile's chats and keeps them: the one read, of this page and of the merged one.</summary>
+    public static ChatSnapshot ReadProfile(string sessionRoot, string profileId, Action<int, int>? progress, CancellationToken cancel)
+    {
+        var snapshot = ChatSnapshot.Of(ClaudeChats.List(sessionRoot, profileId, progress, cancel), DateTime.UtcNow);
+        Read[profileId] = snapshot;
+        return snapshot;
     }
 }

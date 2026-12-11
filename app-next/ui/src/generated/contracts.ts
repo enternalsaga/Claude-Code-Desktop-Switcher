@@ -49,6 +49,35 @@ export interface AgyUsageGroup {
   sevenDay: QuotaWindow | null;
 }
 
+export interface AllChatRow {
+  id: string;
+  title: string;
+  when: string;
+  depth: number;
+  hasChildren: boolean;
+  project: string;
+  activity: number | null;
+  profileId: string;
+  profileName: string;
+  source: string;
+}
+
+export interface AllChatsListRequest {
+  harness: string;
+}
+
+export interface AllChatsRefreshRequest {
+  harness: string;
+}
+
+export interface AllChatsResult {
+  chats: AllChatRow[];
+  projects: ChatProject[];
+  loadedAt: string | null;
+  fromCache: boolean;
+  unread: string[];
+}
+
 export interface AppInfo {
   appUserModelId: string | null;
   pid: number;
@@ -877,6 +906,8 @@ export interface Methods {
   'agyChats.list': { params: AgyChatsListRequest; result: ChatsListResult };
   'agyChats.refresh': { params: AgyChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'agyChats.sizes': { params: AgyChatsSizesRequest; result: ChatSizesResult };
+  'allChats.list': { params: AllChatsListRequest; result: AllChatsResult };
+  'allChats.refresh': { params: AllChatsRefreshRequest; result: JobStarted; job: AllChatsResult };
   'app.info': { params: undefined; result: AppInfo };
   'chats.list': { params: ChatsListRequest; result: ChatsListResult };
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
