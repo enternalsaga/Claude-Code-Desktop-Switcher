@@ -28,13 +28,6 @@ function keepTicks() {
   ticked.value = new Set([...ticked.value].filter((k) => open.has(k)));
 }
 
-export function toggle(row: StorageRow) {
-  if (!tickable(row)) return;
-  const next = new Set(ticked.value);
-  if (!next.delete(row.key)) next.add(row.key);
-  ticked.value = next;
-}
-
 export function toggleInclude() {
   includeRecent.value = !includeRecent.value;
   keepTicks();

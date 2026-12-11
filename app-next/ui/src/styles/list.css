@@ -11,9 +11,10 @@
 .lh>span,.lr>span{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lr{border-bottom:1px solid var(--row-line)}
 .lr:hover{background:var(--row-hover)}
-.lr.tk{background:var(--sel)}
 .lr.sg{background:var(--staged)}
 .lr.mu{color:var(--faint)}
+/* highlighted by a click; a tick shows in its box only, and only a tick is acted on */
+.lr.hl{background:var(--sel)}
 .lg{display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;background:var(--band);border-bottom:1px solid var(--line);font-weight:600;width:100%}
 .lg .ct{font-weight:400;color:var(--muted)}
 .nf{color:var(--warn);font-weight:400}

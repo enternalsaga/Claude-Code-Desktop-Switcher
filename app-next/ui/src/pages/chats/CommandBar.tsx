@@ -1,6 +1,7 @@
 // Under the list: what can be done with the ticked chats. Move, Set parent, Merge and Archive only stage; Apply is on the strip.
 import { Icon, type IconName } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { tickedText } from '../../components/selection';
 import { mergeFor } from '../../dialogs/merge/MergeDialog';
 import { openSync } from '../../dialogs/sync/store';
 import { harnesses, profiles, type ShellProfile } from '../../shell/store';
@@ -53,7 +54,7 @@ function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why
   );
 }
 
-export function CommandBar({ profile, state, transfer }: { profile: ShellProfile; state: ProfileChats; transfer: boolean }) {
+export function CommandBar({ profile, state, transfer, hidden }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
   const claude = profile.harness === 'claude';
@@ -98,7 +99,7 @@ export function CommandBar({ profile, state, transfer }: { profile: ShellProfile
 
   return (
     <div class="bar">
-      {n > 0 && <span class="cnt">{n} ticked</span>}
+      {n > 0 && <span class="cnt">{tickedText(n, hidden)}</span>}
       {!transfer && (
         <span class="split">
           <button type="button" class="btn" aria-disabled={!canMove} title={why ?? `Stage it; Apply writes it. ${hintOf(profile, target!)}`} onClick={move}>

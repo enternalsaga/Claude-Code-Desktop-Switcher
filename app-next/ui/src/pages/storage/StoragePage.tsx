@@ -3,14 +3,14 @@ import { useEffect, useState } from 'preact/hooks';
 import type { StorageProfileRow, StorageRow } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
-import { anchorAt, clickRow, noTextSelect, useSelectionKeys, type Picks } from '../../components/selection';
+import { clickRow, hiddenOf, lit, noTextSelect, tickBox, tickedText, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
 import { loadSorts, sorts, toggleSort } from '../chats/sorts';
 import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
-  startScan, target, tickable, ticked, toggle, toggleInclude,
+  startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { type Filter, matches, noFilter, profileOptions } from './filter';
@@ -32,18 +32,15 @@ function Session({ row }: { row: StorageRow }) {
   const unreadable = row.state === 'unreadable' ? 'The database of this profile could not be read, so what belongs to this session is not known.' : undefined;
   return (
     <Row
-      class={on ? 'tk' : open ? undefined : 'mu'}
+      class={`${open ? '' : 'mu'}${lit('storage', row.key) ? ' hl' : ''}`}
       title={unreadable}
       // a session that cannot be ticked is not part of a range
       data-sel={open ? row.key : undefined}
-      onClick={open ? (e) => clickRow(e, row.key, picks()) : undefined}
+      onClick={open ? (e) => clickRow(e, row.key, 'storage') : undefined}
       onMouseDown={noTextSelect}
       cells={[
         <input type="checkbox" class="cx" checked={on} disabled={!open} aria-label={`Tick ${row.title}`}
-          onClick={(e) => e.stopPropagation()} onChange={() => {
-            anchorAt('storage', row.key);
-            toggle(row);
-          }} />,
+          onChange={(e) => tickBox(e, row.key, picks())} />,
         <span title={row.title}>{row.title}</span>,
         harnessName[row.harness] ?? row.harness,
         row.profiles.join(', ') || 'CLI only',
@@ -95,7 +92,7 @@ function Live({ filter }: { filter: Filter }) {
   const rows = sortBy(all.filter((r) => matches(r, filter)), choice, { title: (r) => r.title, active: (r) => r.lastActivity ?? 0 });
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
-  useSelectionKeys(picks());
+  useSelectionKeys(picks(), JSON.stringify([filter, choice]));
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 120px 70px 80px minmax(0,176px) 76px"
       head={['', 'Title', 'Harness', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
@@ -123,7 +120,7 @@ function Archived({ filter }: { filter: Filter }) {
         <Row
           key={rowId(r)}
           title={r.key}
-          class={selected.value && rowId(selected.value) === rowId(r) ? 'tk' : undefined}
+          class={selected.value && rowId(selected.value) === rowId(r) ? 'hl' : undefined}
           tabIndex={0}
           onClick={() => (selected.value = r)}
           onKeyDown={(e) => {
@@ -155,7 +152,9 @@ export function StoragePage() {
   const old = showArchived.value;
   const profiles = profileOptions(view?.sessions ?? []);
   const chosen = (view?.sessions ?? []).filter((r) => ticked.value.has(r.key));
-  const shown = (view?.sessions ?? []).filter((r) => matches(r, filter)).length;
+  const listed = (view?.sessions ?? []).filter((r) => matches(r, filter));
+  const shown = listed.length;
+  const hidden = hiddenOf(new Set(chosen.map((r) => r.key)), listed.map((r) => r.key));
   const meta = !view ? 'Not scanned yet'
     : `Last scan ${clock(new Date(view.scannedAt))} (${view.files.toLocaleString('en-US')} files, ${view.seconds.toFixed(1)} s)${view.cancelled ? ' - stopped early' : ''} · ${view.sessions.length} sessions, ${size(view.bytes)} (shared counted once)`;
   const warnings = [...(view?.warnings ?? []), ...(old ? archived.value?.notes ?? [] : [])];
@@ -213,7 +212,7 @@ export function StoragePage() {
       <div class="bar stbar">
         {!old && (
           <>
-            <span class="cnt">Selected: {chosen.length} sessions, {size(chosen.reduce((sum, r) => sum + r.bytes, 0))}</span>
+            <span class="cnt">Selected: {chosen.length} sessions, {size(chosen.reduce((sum, r) => sum + r.bytes, 0))}{hidden > 0 && ` (${hidden} hidden by the filter)`}</span>
             <LiveActions>
               <button type="button" class="btn" aria-pressed={includeRecent.value} onClick={toggleInclude}>
                 <Icon name="plusc" />
@@ -236,7 +235,7 @@ export function StoragePage() {
         <span class="sst">
           {scanning.value ? `Scanning…${at ? ` ${at.done} of ${at.total}` : ''}`
             : old ? (archived.value ? `${archived.value.rows.length} archived sessions` : '')
-            : view ? `${shown} sessions shown · ${view.sessions.length} in total` : ''}
+            : view ? `${shown} sessions shown · ${view.sessions.length} in total${chosen.length ? ` · ${tickedText(chosen.length, hidden)}` : ''}` : ''}
           {notice.value && ` · ${notice.value}`}
         </span>
       </div>

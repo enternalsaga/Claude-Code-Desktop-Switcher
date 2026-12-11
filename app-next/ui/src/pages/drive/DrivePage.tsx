@@ -4,7 +4,7 @@ import type { DriveRow } from '../../bridge';
 import { Icon, type IconName } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
-import { anchorAt, clickRow, noTextSelect, shiftArrow, useSelectionKeys, type Picks } from '../../components/selection';
+import { clickRow, hiddenOf, lit, noTextSelect, rowKeys, tickBox, tickedText, useSelectionKeys, type Picks } from '../../components/selection';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { openSetup, openSync } from '../../dialogs/sync/store';
 import { loadedAt, profiles } from '../../shell/store';
@@ -25,7 +25,7 @@ const states: Record<string, [label: string, icon: IconName, tone: string]> = {
 // what needs action comes first when descending
 const rank: Record<string, number> = { NotHere: 0, UpToDate: 1, LocalNewer: 2, DriveNewer: 3, Diverged: 4 };
 const values: Values<TreeRowOf<DriveRow>> = { title: (r) => r.title, active: (r) => r.activity, drive: (r) => rank[r.status] };
-const sortKeys = ['title', undefined, undefined, 'active', 'drive'];
+const sortKeys = [undefined, 'title', undefined, undefined, 'active', 'drive'];
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 
 function flip(set: Set<string>, key: string) {
@@ -34,29 +34,21 @@ function flip(set: Set<string>, key: string) {
   return next;
 }
 const picks = (): Picks => ({ list: 'drive', set: picked.value, save: (next) => (picked.value = next) });
-// Enter and Space on a focused row add or take it, as a Ctrl click does
-const toggle = (key: string) => {
-  anchorAt('drive', key);
-  picked.value = flip(picked.value, key);
-};
 
 function Line({ row }: { row: TreeRowOf<DriveRow> }) {
   const [label, icon, tone] = states[row.status];
   const on = picked.value.has(row.chatKey);
   return (
     <Row
-      class={on ? 'tk' : undefined}
+      class={lit('drive', row.chatKey) ? 'hl' : undefined}
       tabIndex={0}
-      aria-selected={on}
+      aria-selected={lit('drive', row.chatKey)}
       data-sel={row.chatKey}
-      onClick={(e) => clickRow(e, row.chatKey, picks())}
+      onClick={(e) => clickRow(e, row.chatKey, 'drive')}
       onMouseDown={noTextSelect}
-      onKeyDown={(e) => {
-        if (shiftArrow(e, row.chatKey, picks()) || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        toggle(row.chatKey);
-      }}
+      onKeyDown={(e) => rowKeys(e, row.chatKey, picks())}
       cells={[
+        <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${row.title}`} onChange={(e) => tickBox(e, row.chatKey, picks())} />,
         <TreeTitle node={row}>{row.title}</TreeTitle>,
         harnessName[row.harness] ?? row.harness,
         <span title={row.from}>{row.from}</span>,
@@ -88,7 +80,7 @@ export function DrivePage() {
   const [harness, setHarness] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => void loadStatus(), []);
-  useSelectionKeys(picks());
+  useSelectionKeys(picks(), JSON.stringify([search, harness, onlyNeeded, [...closed.value], sorts.value.drive]));
   useEffect(() => void loadSorts(), []);
   // F5 reads Drive again, not the first showing of the page: nothing is read until it is asked for
   const at = loadedAt.value;
@@ -112,7 +104,8 @@ export function DrivePage() {
   const setUp = now && now.state === 'none';
   const empty = setUp ? '' : reading.value ? 'Reading Drive…' : now?.state === 'unavailable' ? 'The sync folder is not there. Is Google Drive running?'
     : !view ? 'Press Refresh to read Drive and the chats on this computer.' : !all.length ? 'No chats on Drive yet. Push one from a Chats list.' : !rows.length ? 'Nothing matches the filter.' : '';
-  const canPull = rows.some((r) => picked.value.has(r.chatKey) && r.harness === 'claude');
+  const canPull = all.some((r) => picked.value.has(r.chatKey) && r.harness === 'claude');
+  const ticks = picked.value.size ? tickedText(picked.value.size, hiddenOf(picked.value, rows.map((r) => r.chatKey))) : '';
 
   return (
     <>
@@ -153,7 +146,7 @@ export function DrivePage() {
           <span class="tx">{problem.value}</span>
         </div>
       )}
-      <ListView id="drive" label="Chats on Drive" cols="minmax(0,1.4fr) 80px minmax(0,1fr) 96px 196px" head={['Title', 'Harness', 'From', 'Last active', 'On this machine']}
+      <ListView id="drive" label="Chats on Drive" cols="30px minmax(0,1.4fr) 80px minmax(0,1fr) 96px 196px" head={['', 'Title', 'Harness', 'From', 'Last active', 'On this machine']}
         sort={{ keys: sortKeys, choice: sorts.value.drive, onSort: (key) => toggleSort('drive', key) }}>
         {setUp && (
           <div class="emp">
@@ -178,8 +171,9 @@ export function DrivePage() {
         {empty && <div class="emp">{empty}</div>}
       </ListView>
       <div class="bar">
+        {ticks && <span class="cnt">{ticks}</span>}
         {canPull ? (
-          <MenuButton label="Pull to…" class="btn" up left entries={pullTargets(rows)}>
+          <MenuButton label="Pull to…" class="btn" up left entries={pullTargets(all)}>
             <Icon name="pull" />
             Pull to…
           </MenuButton>
@@ -191,7 +185,7 @@ export function DrivePage() {
         )}
       </div>
       <div class="ss" role="status">
-        <span class="sst">{view ? `${all.length} chats on Drive · ${need} need action` : ''}</span>
+        <span class="sst">{view ? `${all.length} chats on Drive · ${need} need action${ticks && ` · ${ticks}`}` : ''}</span>
       </div>
     </>
   );

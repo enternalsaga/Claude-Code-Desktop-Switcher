@@ -3,7 +3,7 @@ import { useEffect } from 'preact/hooks';
 import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
-import { anchorAt, clickRow, noTextSelect, useSelectionKeys, type Picks } from '../../components/selection';
+import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
 import { size } from '../../shell/format';
@@ -55,10 +55,10 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: str
   const mark = markOf(staged.value, copied.value, profileId, chat.id, !!to);
   return (
     <Row
-      class={on ? 'tk' : mark.startsWith('✓') ? 'cp' : mark ? 'sg' : undefined}
+      class={`${mark.startsWith('✓') ? 'cp' : mark ? 'sg' : ''}${lit(to ? 'from' : 'chats', chat.id) ? ' hl' : ''}`}
       data-chat={chat.id}
       data-sel={chat.id}
-      onClick={(e) => clickRow(e, chat.id, picksOf(profileId, ticked, to))}
+      onClick={(e) => clickRow(e, chat.id, to ? 'from' : 'chats')}
       onContextMenu={to ? undefined : (e) => void openRowMenu(e, profileId, chat)}
       // dragging stages a Claude move; other harnesses ("codex|work") have none yet
       onMouseDown={(e) => {
@@ -66,10 +66,7 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: str
         if (!profileId.includes('|')) dragChat(e, profileId, chat.id, data, to);
       }}
       cells={[
-        <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => {
-          anchorAt(to ? 'from' : 'chats', chat.id);
-          update(profileId, { ticked: toggle(ticked, chat.id) });
-        }} />,
+        <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={marksOf(profileId)?.(chat.id)} />]),
@@ -102,11 +99,12 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
   const empty = !view ? 'Reading chats…' : !view.total ? 'This profile has no chats.' : !view.shown ? 'No chat matches.' : '';
   useMirrorPins();
   useEffect(() => void loadSorts(), []);
-  useSelectionKeys(picksOf(profileId, state.ticked, to));
   const mirror = to || !state.data ? null : mirrorMarks(profileId, state.data.chats);
   const mirrored = !!mirror;
   const marks = to ? undefined : marksOf(profileId);
   const kind = to ? 'from' : 'chats';
+  useSelectionKeys(picksOf(profileId, state.ticked, to),
+    JSON.stringify([profileId, state.search, state.show, state.projects, [...state.collapsed], sorts.value[kind]]));
   const keys = [undefined, 'title', 'active', ...(to ? [] : ['size', marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
   const values: Values<ChatRow> = {
     title: (c) => c.title,

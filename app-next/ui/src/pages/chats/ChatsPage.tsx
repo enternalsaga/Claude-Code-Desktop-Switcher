@@ -1,6 +1,7 @@
 // The chats page of a profile (scenes sc01-sc05, sc18-sc26, P27, P28).
 import { useEffect } from 'preact/hooks';
 import { dragHint } from '../../components/treeDrag/treeDrag';
+import { tickedText } from '../../components/selection';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
 import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../shell/store';
 import { refreshDrive } from '../drive/store';
@@ -23,11 +24,11 @@ import './chats.css';
 function status(state: ProfileChats, view: View | undefined) {
   if (!view) return '';
   const q = state.search.trim();
-  if (q) return `${view.shown} match “${q}” · ${view.total} chats`;
   const n = state.ticked.size;
-  const hidden = view.hiddenTicks ? ` (${view.hiddenTicks} hidden by the filter)` : '';
+  const ticks = n ? ` · ${tickedText(n, view.hiddenTicks)}` : '';
+  if (q) return `${view.shown} match “${q}” · ${view.total} chats${ticks}`;
   const count = view.shown < view.total && state.show !== 'all' ? `${view.shown} of ${view.total}` : view.total;
-  return `${count} chats${n ? ` · ${n} ticked${hidden}` : ''}`;
+  return `${count} chats${ticks}`;
 }
 
 const toCount = (profile: ShellProfile, state: ProfileChats) => {
@@ -76,7 +77,7 @@ export function ChatsPage() {
       <Toolbar profileId={id} state={state} claude={claude} moves={moves} />
       <Strip />
       {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
-      <CommandBar profile={profile} state={state} transfer={transfer} />
+      <CommandBar profile={profile} state={state} transfer={transfer} hidden={view?.hiddenTicks ?? 0} />
       <div class="ss" role="status">
         <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}` : status(state, view)} />
       </div>
