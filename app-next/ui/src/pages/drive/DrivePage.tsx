@@ -4,6 +4,7 @@ import type { DriveRow } from '../../bridge';
 import { Icon, type IconName } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { anchorAt, clickRow, noTextSelect, shiftArrow, useSelectionKeys, type Picks } from '../../components/selection';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { openSetup, openSync } from '../../dialogs/sync/store';
 import { loadedAt, profiles } from '../../shell/store';
@@ -32,7 +33,12 @@ function flip(set: Set<string>, key: string) {
   if (!next.delete(key)) next.add(key);
   return next;
 }
-const toggle = (key: string) => (picked.value = flip(picked.value, key));
+const picks = (): Picks => ({ list: 'drive', set: picked.value, save: (next) => (picked.value = next) });
+// Enter and Space on a focused row add or take it, as a Ctrl click does
+const toggle = (key: string) => {
+  anchorAt('drive', key);
+  picked.value = flip(picked.value, key);
+};
 
 function Line({ row }: { row: TreeRowOf<DriveRow> }) {
   const [label, icon, tone] = states[row.status];
@@ -42,9 +48,11 @@ function Line({ row }: { row: TreeRowOf<DriveRow> }) {
       class={on ? 'tk' : undefined}
       tabIndex={0}
       aria-selected={on}
-      onClick={() => toggle(row.chatKey)}
+      data-sel={row.chatKey}
+      onClick={(e) => clickRow(e, row.chatKey, picks())}
+      onMouseDown={noTextSelect}
       onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (shiftArrow(e, row.chatKey, picks()) || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         toggle(row.chatKey);
       }}
@@ -80,6 +88,7 @@ export function DrivePage() {
   const [harness, setHarness] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => void loadStatus(), []);
+  useSelectionKeys(picks());
   useEffect(() => void loadSorts(), []);
   // F5 reads Drive again, not the first showing of the page: nothing is read until it is asked for
   const at = loadedAt.value;

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { StorageProfileRow, StorageRow } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
+import { anchorAt, clickRow, noTextSelect, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
@@ -23,6 +24,8 @@ const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { date
 const stateText = (r: StorageRow) =>
   r.state === 'unreadable' ? 'Unreadable' : r.state !== 'recent' ? 'Idle' : includeRecent.value ? 'Recent (included)' : 'Recent';
 
+const picks = (): Picks => ({ list: 'storage', set: ticked.value, save: (next) => (ticked.value = next) });
+
 function Session({ row }: { row: StorageRow }) {
   const on = ticked.value.has(row.key);
   const open = tickable(row);
@@ -31,10 +34,16 @@ function Session({ row }: { row: StorageRow }) {
     <Row
       class={on ? 'tk' : open ? undefined : 'mu'}
       title={unreadable}
-      onClick={() => toggle(row)}
+      // a session that cannot be ticked is not part of a range
+      data-sel={open ? row.key : undefined}
+      onClick={open ? (e) => clickRow(e, row.key, picks()) : undefined}
+      onMouseDown={noTextSelect}
       cells={[
         <input type="checkbox" class="cx" checked={on} disabled={!open} aria-label={`Tick ${row.title}`}
-          onClick={(e) => e.stopPropagation()} onChange={() => toggle(row)} />,
+          onClick={(e) => e.stopPropagation()} onChange={() => {
+            anchorAt('storage', row.key);
+            toggle(row);
+          }} />,
         <span title={row.title}>{row.title}</span>,
         harnessName[row.harness] ?? row.harness,
         row.profiles.join(', ') || 'CLI only',
@@ -86,6 +95,7 @@ function Live({ filter }: { filter: Filter }) {
   const rows = sortBy(all.filter((r) => matches(r, filter)), choice, { title: (r) => r.title, active: (r) => r.lastActivity ?? 0 });
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
+  useSelectionKeys(picks());
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 120px 70px 80px minmax(0,176px) 76px"
       head={['', 'Title', 'Harness', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
