@@ -8,8 +8,11 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
 import { parentFor } from './actions/ParentDialog';
+import { startRename } from './actions/renaming';
 import { stageArchive, stageParent, stageTo, type MergeMode } from './actions/staging';
 import { hintOf, movable, profileName, whyNot } from './actions/targets';
+import type { Harness } from './all';
+import { renameBlock } from './rename';
 import { chatsId, update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
@@ -79,6 +82,8 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     stageArchive(profile.id, refs);
     clear();
   };
+  const names = rows.map((c) => ({ profileId: profile.id, chatId: c.id, title: c.title }));
+  const noRename = renameBlock(profile.harness as Harness, names);
   const openMerge = (mode: MergeMode) => (mergeFor.value = { profileId: profile.id, mode, chats: rows, data: state.data!, untick });
   const merges: MenuEntry[] = [
     { label: 'Into the newer', icon: 'merge', onSelect: () => openMerge('newer') },
@@ -89,6 +94,8 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     clear();
   };
   const more: MenuEntry[] = [
+    { label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(profile.harness as Harness, names) },
+    'separator',
     ...(claude ? [needs('Make top level', 'top', n > 0, topLevel), off('Tick with child sessions', 'ticks'), off('Move whole project…', 'move'), 'separator' as const] : []),
     { label: 'Continue here', icon: 'play', disabled: claude ? undefined : later, onSelect: () => void launch(profile) },
     off('Resume in terminal', 'term'),

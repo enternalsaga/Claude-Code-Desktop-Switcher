@@ -23,6 +23,9 @@ const reasons: Record<string, string> = {
   'needs-root': 'The folder of this chat is not known on this computer',
   'kind-mismatch': 'Antigravity and Antigravity IDE chats do not go into each other',
   'no-native': 'This chat has no file to copy',
+  empty: 'The new name is empty',
+  'transcript-in-use': 'A running profile has this chat too',
+  'file-in-use': 'Another program has its file open',
 };
 
 export const reasonText = (reason: string) => reasons[reason] ?? reason;

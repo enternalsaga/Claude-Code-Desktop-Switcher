@@ -7,6 +7,7 @@ import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../
 import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
+import { RenameDialog } from './actions/RenameDialog';
 import { movable } from './actions/targets';
 import { shown } from './actions/staging';
 import { Strip } from './actions/Strip';
@@ -76,6 +77,7 @@ function ProfileChatsPage() {
       <PreviewDialog />
       <ParentDialog />
       <MergeDialog />
+      <RenameDialog />
     </>
   );
 }

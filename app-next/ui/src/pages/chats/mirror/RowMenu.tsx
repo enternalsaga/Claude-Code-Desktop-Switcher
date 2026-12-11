@@ -1,13 +1,19 @@
 // The menu of a chat row (Add-MirrorChatContextMenu), at the pointer. "Reflect to" lists its targets in the menu itself.
 import { PointerMenu, type MenuEntry } from '../../../components/Menu';
 import { profiles } from '../../../shell/store';
+import { cliMenu, startRename } from '../actions/renaming';
+import { renameBlock } from '../rename';
 import { openMirrorFile, reflect, reflectTargets, rowMenu, setCodexSync, targetName, togglePin, type RowMenu as Row } from './store';
 
 const notPinned = 'Pin the chat first';
 
 function entries(m: Row): MenuEntry[] {
   const { pinned, canPin, codexSync, canOpen } = m.state;
+  const names = [{ profileId: m.profileId, chatId: m.chatId, title: m.title }];
+  const noRename = renameBlock(m.harness, names);
   const list: MenuEntry[] = [
+    { label: 'Rename…', disabled: noRename || undefined, onSelect: () => startRename(m.harness, names) },
+    'separator',
     // without a transcript there is nothing to say: the entry is only off
     { label: pinned ? 'Unpin' : 'Pin for live mirror', disabled: pinned || canPin ? undefined : 'No transcript was found', onSelect: () => void togglePin(m) },
     'separator',
@@ -33,6 +39,12 @@ function entries(m: Row): MenuEntry[] {
 
 export function RowMenu() {
   const m = rowMenu.value;
+  const cli = cliMenu.value;
+  // a command-line chat has no mirror: its menu is the rename alone
+  if (cli) {
+    const entry = { label: 'Rename…', onSelect: () => startRename('claude', [cli.target]) };
+    return <PointerMenu x={cli.x} y={cli.y} label={`Chat ${cli.target.title}`} entries={[entry]} onClose={() => (cliMenu.value = null)} />;
+  }
   if (!m) return null;
-  return <PointerMenu x={m.x} y={m.y} label={`Mirror of ${m.title}`} entries={entries(m)} onClose={() => (rowMenu.value = null)} />;
+  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={entries(m)} onClose={() => (rowMenu.value = null)} />;
 }

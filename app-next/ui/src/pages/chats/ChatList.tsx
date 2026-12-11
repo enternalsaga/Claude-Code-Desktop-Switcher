@@ -6,13 +6,15 @@ import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
+import { cliMenu, editing, useRenameKey } from './actions/renaming';
+import { NameInput } from './actions/NameInput';
 import { size } from '../../shell/format';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
 import { harnessOfAll, listOf, type MergedRow } from './all';
 import { RowMenu } from './mirror/RowMenu';
-import { mirrorMarks, openRowMenu, useMirrorPins } from './mirror/store';
+import { mirrorMarks, openRowMenu, ownerOf, useMirrorPins } from './mirror/store';
 import { sortGroups, type Values } from './sort';
 import { loadSorts, sorts, toggleSort } from './sorts';
 import { toggle, update, type ProfileChats } from './store';
@@ -43,6 +45,20 @@ function own(list: string, chat: ChatRow) {
   return { list: listOf(harness, row.profileId), id: row.chatId, profile: !!row.profileId };
 }
 
+const targetOf = (list: string, chat: ChatRow) => {
+  const at = own(list, chat);
+  return { profileId: at.profile ? ownerOf(at.list).profileId : '', chatId: at.id, title: chat.title };
+};
+
+// a command-line row has no profile and so no mirror menu
+function openCliMenu(e: MouseEvent, list: string, chat: ChatRow) {
+  e.preventDefault();
+  const row = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  // the Menu key sends no pointer position
+  const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [row.left + 40, row.bottom];
+  cliMenu.value = { x, y, target: targetOf(list, chat) };
+}
+
 // Drive order: what needs action comes first when descending
 const driveRank: Record<Tone, number> = { off: 0, ok: 1, push: 2, pull: 3, both: 4 };
 
@@ -69,21 +85,24 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
   const live = mirror?.get(at.id);
   const on = ticked.has(chat.id);
   const mark = at.profile ? markOf(staged.value, copied.value, at.list, at.id, !!to) : '';
+  const name = editing.value;
+  const typing = name?.list === (to ? 'from' : 'chats') && name.row === chat.id ? name : undefined;
   return (
     <Row
       class={`${mark.startsWith('✓') ? 'cp' : mark ? 'sg' : ''}${lit(to ? 'from' : 'chats', chat.id) ? ' hl' : ''}`}
       data-chat={merged ? undefined : chat.id}
       data-sel={chat.id}
       onClick={(e) => clickRow(e, chat.id, to ? 'from' : 'chats')}
-      onContextMenu={to || !at.profile ? undefined : (e) => void openRowMenu(e, at.list, { id: at.id, title: chat.title })}
+      onContextMenu={to ? undefined : (e) => (at.profile ? void openRowMenu(e, at.list, { id: at.id, title: chat.title }) : openCliMenu(e, profileId, chat))}
       // dragging stages a Claude move; other harnesses ("codex|work") have none yet
       onMouseDown={(e) => {
+        if (typing) return;
         noTextSelect(e);
         if (!profileId.includes('|')) dragChat(e, profileId, chat.id, data, to);
       }}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
-        <TreeTitle node={chat}>{chat.title}</TreeTitle>,
+        <TreeTitle node={chat}>{typing ? <NameInput {...typing} /> : chat.title}</TreeTitle>,
         ...(merged ? [<span title={merged.profileName}>{merged.profileName || '—'}</span>, <span>{merged.source}</span>] : []),
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),
@@ -123,6 +142,11 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
   const mirrored = !!mirror;
   const marks = to || !state.data ? undefined : marksFor(profileId, state.data.chats);
   const kind = to ? 'from' : 'chats';
+  const harness = all ?? ownerOf(profileId).harness;
+  useRenameKey(kind, harness, (id) => {
+    const chat = state.data?.chats.find((c) => c.id === id);
+    return chat && targetOf(profileId, chat);
+  });
   useSelectionKeys(picksOf(profileId, state.ticked, to),
     JSON.stringify([profileId, state.search, state.show, state.projects, state.sources, [...state.collapsed], sorts.value[kind]]));
   const keys = [undefined, 'title', ...(all ? ['profile', 'source'] : []), 'active', ...(to ? [] : ['size', marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];

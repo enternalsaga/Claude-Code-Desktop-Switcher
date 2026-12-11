@@ -11,6 +11,7 @@ namespace Switcher;
 [Bridge("codex.rename", Write = true)] public sealed record CodexRenameRequest(string ProfileId, string Name) : IRequest<ProfileRunResult>;
 [Bridge("codexChats.list")] public sealed record CodexChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("codexChats.refresh")] public sealed record CodexChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+[Bridge("codexChats.rename", Write = true)] public sealed record CodexChatsRenameRequest(IReadOnlyList<RenameItem> Items) : IRequest<ChatsRenameResult>;
 [Bridge("codexChats.sizes")] public sealed record CodexChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
 [Bridge("codexMissing.find")] public sealed record CodexMissingFindRequest(string ProfileId) : IJobRequest<MissingList>;
 [Bridge("codexMissing.repair", Write = true)]
@@ -33,6 +34,9 @@ public sealed record CodexServices(
     CodexProfiles Profiles, CodexApp App, ProfileGuard Guard, Func<SafeWriter> Writer, Func<CodexProfile, string, bool> Register,
     LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders)
 {
+    /// <summary>An app-server on a CODEX_HOME; null where Codex cannot be run (a test that renames nothing).</summary>
+    public Func<string, CodexAppServer>? Server { get; init; }
+
     /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
     public static CodexServices Windows()
     {
@@ -42,13 +46,11 @@ public sealed record CodexServices(
         var profiles = new CodexProfiles(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             new SettingsStore(Path.Combine(root, "settings.json")), () => map.Codex(), guard);
         var app = new CodexApp(profiles, new WindowsCodexSystem(), new WindowsClaudeShell().ShowWindow);
-        return new CodexServices(profiles, app, guard, () => new SafeWriter(Path.Combine(root, ".switcher")), (profile, thread) =>
-        {
-            var codex = app.Find().CodexExe ?? throw new IOException("codex.exe was not found.");
-            return CodexThreads.Register(profile, thread,home => CodexAppServer.Start(codex, home));
-        },
+        CodexAppServer Start(string home) => CodexAppServer.Start(app.Find().CodexExe ?? throw new IOException("codex.exe was not found."), home);
+        return new CodexServices(profiles, app, guard, () => new SafeWriter(Path.Combine(root, ".switcher")),
+        (profile, thread) => CodexThreads.Register(profile, thread, Start),
         ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
-        ProfileShortcuts.UserDirectories());
+        ProfileShortcuts.UserDirectories()) { Server = Start };
     }
 }
 
@@ -73,6 +75,7 @@ public static class CodexEndpoints
         calls.Handle<CodexChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<CodexChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
+        calls.Handle<CodexChatsRenameRequest, ChatsRenameResult>(r => Task.Run(() => RenameChats(get(), r.Items)));
         calls.Handle<CodexChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => ChatsEndpoints.Sizes(Read, r.ProfileId,
             chats => StorageInventory.CodexSizes(Profile(get(), r.ProfileId).CodexHome, chats.Select(c => c.ChatId)))));
         calls.HandleJob<CodexMissingFindRequest, MissingList>((r, progress, cancel) =>
@@ -139,6 +142,11 @@ public static class CodexEndpoints
         catch (CodexException ex) { return new("refused", ex.Message); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("failed", ex.Message); }
     }
+
+    private static ChatsRenameResult RenameChats(CodexServices s, IReadOnlyList<RenameItem> items) =>
+        new(new CodexRename(() => s.Profiles.Get(), s.Guard,
+            s.Server ?? throw new BridgeException(BridgeError.Internal, "codex app-server cannot be started."),
+            m => Console.WriteLine($"codex: {m}")).Apply(items));
 
     private static ProfileRunResult Launch(CodexServices s, string id)
     {

@@ -31,7 +31,7 @@ public static class ChatParentText
         return json[..(before + 1)] + (json[before] == '{' ? "" : ",") + "\"spawnedFrom\":" + link + json[(before + 1)..];
     }
 
-    private static (int Start, int Length)? ValueSpan(string json, string key)
+    internal static (int Start, int Length)? ValueSpan(string json, string key)
     {
         if (!json.Contains('"' + key + '"', StringComparison.Ordinal)) return null;
         var tokens = Tokens.Matches(json);

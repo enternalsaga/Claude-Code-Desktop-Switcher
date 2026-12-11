@@ -13,11 +13,12 @@ public sealed class ChatOpsTests : IDisposable
     private readonly BlockingCollection<JsonElement> posted = [];
     private readonly Dispatcher calls;
     private bool oldRunning;
+    private IReadOnlyList<string> cliFolders = [];
 
     public ChatOpsTests()
     {
         calls = new Dispatcher(new WriteGate(() => oldRunning), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
-        ChatOpsEndpoints.Register(calls, () => f.Pipeline);
+        ChatOpsEndpoints.Register(calls, () => f.Pipeline, () => cliFolders);
     }
 
     public void Dispose() => f.Dispose();
@@ -64,6 +65,31 @@ public sealed class ChatOpsTests : IDisposable
         Assert.Equal("done", result.GetProperty("rows")[0].GetProperty("status").GetString());
         Assert.True(File.Exists(f.Record("B", id)));
         Assert.Equal(["stop B", "launch B"], f.Events);
+    }
+
+    [Fact]
+    public async Task ARenameReportsEveryRowAndAsksForTheCommandLineFolders()
+    {
+        var id = f.Chat("A", "one", 10);
+        var items = $$"""{"items":[{"profileId":"A","chatId":"{{id}}","title":"New"}]}""";
+        cliFolders = ["*"];
+        var refused = (await Send("chats.rename", items)).GetProperty("result").GetProperty("rows")[0];
+        cliFolders = [];
+        var done = (await Send("chats.rename", items)).GetProperty("result").GetProperty("rows")[0];
+
+        Assert.Equal("skipped", refused.GetProperty("status").GetString());
+        Assert.Equal("done", done.GetProperty("status").GetString());
+        Assert.Equal("New", ChatHead.Read(f.Record("A", id))!.FirstValue("title"));
+    }
+
+    [Fact]
+    public async Task ARenameIsRefusedWhileTheOldSwitcherRuns()
+    {
+        oldRunning = true;
+
+        var reply = await Send("chats.rename", """{"items":[]}""");
+
+        Assert.Equal("old-switcher-running", reply.GetProperty("error").GetProperty("code").GetString());
     }
 
     [Fact]

@@ -170,6 +170,14 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface ChatsRenameRequest {
+  items: RenameItem[];
+}
+
+export interface ChatsRenameResult {
+  rows: RenameResult[];
+}
+
 export interface ChatsSizesRequest {
   profileId: string;
 }
@@ -184,6 +192,10 @@ export interface CodexChatsListRequest {
 
 export interface CodexChatsRefreshRequest {
   profileId: string;
+}
+
+export interface CodexChatsRenameRequest {
+  items: RenameItem[];
 }
 
 export interface CodexChatsSizesRequest {
@@ -573,6 +585,19 @@ export interface QuotaWindow {
   resetsAt: string | null;
 }
 
+export interface RenameItem {
+  profileId: string;
+  chatId: string;
+  title: string;
+}
+
+export interface RenameResult {
+  profileId: string;
+  chatId: string;
+  status: string;
+  reason: string;
+}
+
 export interface RepairResult {
   rows: RepairRow[];
   refused: string;
@@ -916,6 +941,7 @@ export interface Methods {
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'chats.rename': { params: ChatsRenameRequest; result: ChatsRenameResult };
   'chats.sizes': { params: ChatsSizesRequest; result: ChatSizesResult };
   'codex.addAccount': { params: CodexAddAccountRequest; result: ProfileRunResult };
   'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
@@ -924,6 +950,7 @@ export interface Methods {
   'codex.shortcuts': { params: CodexShortcutsRequest; result: ProfileRunResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codexChats.rename': { params: CodexChatsRenameRequest; result: ChatsRenameResult };
   'codexChats.sizes': { params: CodexChatsSizesRequest; result: ChatSizesResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };

@@ -2,17 +2,21 @@
 // ticks of one profile and is that profile's own.
 import { useEffect } from 'preact/hooks';
 import { Icon, type IconName } from '../../components/Icon';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { tickedText } from '../../components/selection';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
 import { harnesses, loadedAt, profiles } from '../../shell/store';
 import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
+import { RenameDialog } from './actions/RenameDialog';
+import { startRename } from './actions/renaming';
 import { Strip } from './actions/Strip';
 import { allId, bySource, chosenSources, oneProfile, profileData, sourcesOf, type Harness, type MergedData, type MergedRow } from './all';
 import { ChatList } from './ChatList';
 import { CommandBar } from './CommandBar';
 import { marksFor } from './driveStatus';
+import { renameBlock, type RenameTarget } from './rename';
 import { status, StatusText } from './status';
 import { chatsId, openChats, stateOf, update, type ProfileChats } from './store';
 import { Toolbar } from './Toolbar';
@@ -28,16 +32,25 @@ const needsOne: [label: string, icon: IconName, claude: boolean][] = [
 ];
 
 // no profile to act for: every action says why, none is split
-function Blocked({ why, count, hidden, claude }: { why: string; count: number; hidden: number; claude: boolean }) {
+function Blocked({ why, harness, targets, hidden }: { why: string; harness: Harness; targets: RenameTarget[]; hidden: number }) {
+  const claude = harness === 'claude';
+  const noRename = renameBlock(harness, targets);
+  // command-line chats have no profile, and can still be renamed
+  const more: MenuEntry[] = [{ label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(harness, targets) }];
   return (
     <div class="bar">
-      {count > 0 && <span class="cnt">{tickedText(count, hidden)}</span>}
+      {targets.length > 0 && <span class="cnt">{tickedText(targets.length, hidden)}</span>}
       {needsOne.filter(([, , only]) => claude || !only).map(([label, icon]) => (
         <button type="button" class="btn" aria-disabled="true" title={why}>
           <Icon name={icon} />
           {label}
         </button>
       ))}
+      <span class="ml">
+        <MenuButton label="More chat actions" up entries={more}>
+          <Icon name="dots" />
+        </MenuButton>
+      </span>
     </div>
   );
 }
@@ -47,7 +60,10 @@ function Actions({ harness, state, view }: { harness: Harness; state: ProfileCha
   const one = data ? oneProfile(data.chats, state.ticked) : { why: 'Reading chats…', profileId: undefined };
   const profile = profiles.value.find((p) => p.harness === harness && p.id === one.profileId);
   const hidden = view?.hiddenTicks ?? 0;
-  if (!data || !profile) return <Blocked why={one.why ?? 'Tick chats of one profile'} count={state.ticked.size} hidden={hidden} claude={harness === 'claude'} />;
+  if (!data || !profile) {
+    const targets = (data?.chats ?? []).filter((c) => state.ticked.has(c.id)).map((c) => ({ profileId: c.profileId, chatId: c.chatId, title: c.title }));
+    return <Blocked why={one.why ?? 'Tick chats of one profile'} harness={harness} targets={targets} hidden={hidden} />;
+  }
   const ticked = new Set(data.chats.filter((c) => state.ticked.has(c.id)).map((c) => c.chatId));
   // the profile's own state (its Move-to target), over its part of this list
   const own = { ...stateOf(chatsId(profile)), data: profileData(data, profile.id), ticked };
@@ -87,6 +103,7 @@ export function AllChats({ harness }: { harness: Harness }) {
       <PreviewDialog />
       <ParentDialog />
       <MergeDialog />
+      <RenameDialog />
     </>
   );
 }

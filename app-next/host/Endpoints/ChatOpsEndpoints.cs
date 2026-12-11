@@ -6,6 +6,11 @@ namespace Switcher;
 [Bridge("chats.pipeline.plan")] public sealed record ChatsPlanRequest(IReadOnlyList<ChatStep> Steps) : IJobRequest<BatchPlan>;
 [Bridge("chats.pipeline.apply", Write = true)] public sealed record ChatsApplyRequest(BatchPlan Plan) : IJobRequest<BatchResult>;
 
+/// <summary>Writes at once, with no plan: what is refused is told per row.</summary>
+[Bridge("chats.rename", Write = true)] public sealed record ChatsRenameRequest(IReadOnlyList<RenameItem> Items) : IRequest<ChatsRenameResult>;
+
+public sealed record ChatsRenameResult(IReadOnlyList<RenameResult> Rows);
+
 /// <summary>The next step of a handoff: the prompt onto the clipboard and the target profile opened (Start-HarnessHandoff).</summary>
 [Bridge("harness.handoff", Write = true)]
 public sealed record HarnessHandoffRequest(string Harness, string ProfileId, string Prompt, string? Url) : IRequest<ProfileRunResult>;
@@ -58,7 +63,7 @@ public static class ChatOpsEndpoints
 
     public static void Register(Dispatcher calls)
     {
-        Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)));
+        Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)), () => Machine.Here().CliFolders());
         RegisterHandoff(calls, () => HandoffServices.Windows(id => Reopen(Run.Value).LaunchAsync(id)));
     }
 
@@ -88,8 +93,9 @@ public static class ChatOpsEndpoints
     private static ReopenLauncher Reopen(ProfileRunServices s) => new(s.Launcher, s.List, s.Started);
 
     /// <summary>The pipeline is asked for on each call, so that a changed install or setting is seen.</summary>
-    public static void Register(Dispatcher calls, Func<ChatPipeline> pipeline)
+    public static void Register(Dispatcher calls, Func<ChatPipeline> pipeline, Func<IReadOnlyList<string>> cliFolders)
     {
+        calls.Handle<ChatsRenameRequest, ChatsRenameResult>(r => Task.Run(() => new ChatsRenameResult(pipeline().Rename(r.Items, cliFolders()))));
         calls.HandleJob<ChatsPlanRequest, BatchPlan>((r, _, cancel) => pipeline().BatchPlanAsync(r.Steps, cancel));
         calls.HandleJob<ChatsApplyRequest, BatchResult>((r, progress, cancel) => pipeline().BatchApplyAsync(r.Plan, progress, cancel));
     }
@@ -121,6 +127,13 @@ public static class ChatOpsEndpoints
             var (profiles, claudeHome, writer, state) = Parts();
             return new ChatPipeline(profiles, claudeHome, writer, state, launcher,
                 ArchiveFolder(Settings.Get("Storage.ArchiveTarget")), Log, Transfer(profiles, claudeHome, writer, state));
+        }
+
+        public IReadOnlyList<string> CliFolders()
+        {
+            try { return ClaudeCliFolders.Find(new WmiProcessSource(), RunningMap.DesktopExePattern(Install.Exe, Install.IsMsix)); }
+            // not knowing blocks: '*' stands for a CLI whose folder could not be read
+            catch (Exception ex) when (ex is System.Management.ManagementException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return ["*"]; }
         }
 
         private static void Log(string message) => Console.WriteLine($"chats: {message}");
