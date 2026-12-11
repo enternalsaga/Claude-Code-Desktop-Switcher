@@ -24,7 +24,7 @@ test('a click goes ascending, then descending, then back to the default', () => 
 
 test('a saved choice that is no choice means the default', () => {
   assert.deepEqual(parseSort('drive:desc'), { key: 'drive', desc: true });
-  for (const bad of [undefined, null, '', 'title', 'size:asc', 'title:up']) assert.equal(parseSort(bad), undefined);
+  for (const bad of [undefined, null, '', 'title', 'bytes:asc', 'title:up']) assert.equal(parseSort(bad), undefined);
 });
 
 test('the default leaves the groups as they were read', () => {

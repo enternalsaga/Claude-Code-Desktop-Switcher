@@ -8,6 +8,10 @@ export interface AgyChatsRefreshRequest {
   profileId: string;
 }
 
+export interface AgyChatsSizesRequest {
+  profileId: string;
+}
+
 export interface AgyLaunchRequest {
   profileId: string;
 }
@@ -63,6 +67,10 @@ export interface ChatRow {
   activity: number | null;
 }
 
+export interface ChatSizesResult {
+  bytes: Record<string, number>;
+}
+
 export interface ChatStep {
   stepId: string;
   kind: string;
@@ -100,6 +108,10 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface ChatsSizesRequest {
+  profileId: string;
+}
+
 export interface CodexAddAccountRequest {
   name: string;
 }
@@ -109,6 +121,10 @@ export interface CodexChatsListRequest {
 }
 
 export interface CodexChatsRefreshRequest {
+  profileId: string;
+}
+
+export interface CodexChatsSizesRequest {
   profileId: string;
 }
 
@@ -794,17 +810,20 @@ export interface Methods {
   'agy.profiles': { params: undefined; result: HarnessProfilesResult };
   'agyChats.list': { params: AgyChatsListRequest; result: ChatsListResult };
   'agyChats.refresh': { params: AgyChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'agyChats.sizes': { params: AgyChatsSizesRequest; result: ChatSizesResult };
   'app.info': { params: undefined; result: AppInfo };
   'chats.list': { params: ChatsListRequest; result: ChatsListResult };
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'chats.sizes': { params: ChatsSizesRequest; result: ChatSizesResult };
   'codex.addAccount': { params: CodexAddAccountRequest; result: ProfileRunResult };
   'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
   'codex.profiles': { params: undefined; result: HarnessProfilesResult };
   'codex.shortcuts': { params: CodexShortcutsRequest; result: ProfileRunResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codexChats.sizes': { params: CodexChatsSizesRequest; result: ChatSizesResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
   'cutover.apply': { params: undefined; result: CutoverResult };

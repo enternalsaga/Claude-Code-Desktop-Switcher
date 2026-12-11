@@ -4,6 +4,7 @@ import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { TreeGroup, TreeTitle } from '../../components/Tree';
+import { size } from '../storage/StoragePage';
 import { dragChat } from './actions/gestures';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
@@ -15,11 +16,11 @@ import { loadSorts, sorts, toggleSort } from './sorts';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
-const cols = '30px minmax(0,1fr) 84px 150px 190px';
-const head = ['', 'Title', 'Last active', 'Drive', 'Move to'];
+const cols = '30px minmax(0,1fr) 84px 72px 150px 190px';
+const head = ['', 'Title', 'Last active', 'Size', 'Drive', 'Move to'];
 // with a pinned chat in the list there is a Mirror column too
-const mirrorCols = '30px minmax(0,1fr) 84px 130px 160px 110px';
-const mirrorHead = ['', 'Title', 'Last active', 'Drive', 'Mirror', 'Move to'];
+const mirrorCols = '30px minmax(0,1fr) 84px 72px 130px 160px 110px';
+const mirrorHead = ['', 'Title', 'Last active', 'Size', 'Drive', 'Mirror', 'Move to'];
 // the From pane of the Transfer view
 const fromCols = '30px minmax(0,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
@@ -38,7 +39,7 @@ function DriveCell({ mark }: { mark?: Mark }) {
   );
 }
 
-function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; to?: ToPane }) {
+function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane }) {
   const mirror = to ? null : mirrorMarks(profileId, data.chats);
   const live = mirror?.get(chat.id);
   const on = ticked.has(chat.id);
@@ -54,7 +55,7 @@ function ChatLine({ profileId, chat, ticked, data, to }: { profileId: string; ch
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={() => update(profileId, { ticked: toggle(ticked, chat.id) })} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
         <span class="tm">{chat.when}</span>,
-        ...(to ? [] : [<DriveCell mark={marksOf(profileId)?.(chat.id)} />]),
+        ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={marksOf(profileId)?.(chat.id)} />]),
         ...(mirror ? [<span class="mt" title={live}>{live}</span>] : []),
         <span class="mt" title={mark}>{mark}</span>,
       ]}
@@ -75,7 +76,7 @@ function ProjectGroup({ profileId, group, state, narrowed, to }: { profileId: st
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
-      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} to={to} />)}
+      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} />)}
     </TreeGroup>
   );
 }
@@ -88,10 +89,11 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
   const mirrored = !!mirror;
   const marks = to ? undefined : marksOf(profileId);
   const kind = to ? 'from' : 'chats';
-  const keys = [undefined, 'title', 'active', ...(to ? [] : [marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
+  const keys = [undefined, 'title', 'active', ...(to ? [] : ['size', marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
   const values: Values<ChatRow> = {
     title: (c) => c.title,
     active: (c) => c.activity ?? 0,
+    size: (c) => state.sizes?.[c.id],
     drive: marks && ((c) => driveRank[marks(c.id)!.tone]),
     mirror: mirror ? (c) => mirror.get(c.id) ?? '' : undefined,
   };

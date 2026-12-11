@@ -18,14 +18,7 @@ public static partial class StorageInventory
         foreach (var home in homes)
         {
             if (scan.Ct.IsCancellationRequested || !Directory.Exists(home.Home)) continue;
-            var files = new Dictionary<string, List<FileInfo>>(Same);
-            foreach (var sub in new[] { "sessions", "archived_sessions" })
-                foreach (var file in DirMeasure.Files(Path.Combine(home.Home, sub), scan.Ct))
-                    if (Regex.Match(file.Name, $@"-({GuidPattern})\.jsonl(\.zst)?\z", RegexOptions.IgnoreCase) is { Success: true } m)
-                    {
-                        if (!files.TryGetValue(m.Groups[1].Value, out var list)) files[m.Groups[1].Value] = list = [];
-                        list.Add(file);
-                    }
+            var files = Rollouts(home.Home, scan.Ct);
             var database = Path.Combine(home.Home, "state_5.sqlite");
             var rows = Rows(database, scan, $"Codex database of profile '{home.Name}' could not be read", CodexRows, out var unreadable);
             var byId = new Dictionary<string, StorageCodexRow>(Same);
@@ -59,6 +52,20 @@ public static partial class StorageInventory
             }
         }
         return sessions;
+    }
+
+    // the rollout files of a Codex home by thread id
+    private static Dictionary<string, List<FileInfo>> Rollouts(string home, CancellationToken ct)
+    {
+        var files = new Dictionary<string, List<FileInfo>>(Same);
+        foreach (var sub in new[] { "sessions", "archived_sessions" })
+            foreach (var file in DirMeasure.Files(Path.Combine(home, sub), ct))
+                if (Regex.Match(file.Name, $@"-({GuidPattern})\.jsonl(\.zst)?\z", RegexOptions.IgnoreCase) is { Success: true } m)
+                {
+                    if (!files.TryGetValue(m.Groups[1].Value, out var list)) files[m.Groups[1].Value] = list = [];
+                    list.Add(file);
+                }
+        return files;
     }
 
     private static string? NotEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;

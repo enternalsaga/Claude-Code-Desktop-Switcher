@@ -5,6 +5,10 @@ namespace Switcher;
 
 [Bridge("chats.list")] public sealed record ChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("chats.refresh")] public sealed record ChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+[Bridge("chats.sizes")] public sealed record ChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
+
+/// <summary>Bytes on disk per chat id of the list read last; a chat with no file is left out.</summary>
+public sealed record ChatSizesResult(IReadOnlyDictionary<string, long> Bytes);
 
 /// <summary>A row of the tree, in the order to draw it. <paramref name="Project"/> is the key of the group it is drawn in.</summary>
 public sealed record ChatRow(string Id, string Title, string When, int Depth, bool HasChildren, string Project, double? Activity);
@@ -39,6 +43,8 @@ public sealed class ChatSnapshot
         return new ChatSnapshot(rows, projects, loadedAtUtc);
     }
 
+    public IEnumerable<ListedChat> Chats => rows.Select(r => r.Chat);
+
     public ChatsListResult Result(DateTime now, bool fromCache)
     {
         var keys = projects.ToDictionary(p => p.Key, p => p.Key, StringComparer.OrdinalIgnoreCase);
@@ -58,7 +64,15 @@ public static class ChatsEndpoints
         calls.Handle<ChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<ChatsRefreshRequest, ChatsListResult>((r, progress, cancel) => Task.FromResult(Refresh(r.ProfileId, progress, cancel)));
+        calls.Handle<ChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => Sizes(Read, r.ProfileId, chats => StorageInventory.ClaudeSizes(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects"),
+            chats.Where(c => !string.IsNullOrEmpty(c.Cli)).Select(c => (c.ChatId, c.Cli!))))));
     }
+
+    /// <summary>The sizes of the chats of a profile's list; none while it has not been read.</summary>
+    public static ChatSizesResult Sizes(ConcurrentDictionary<string, ChatSnapshot> read, string profileId,
+        Func<IEnumerable<ListedChat>, Dictionary<string, long>> measure) =>
+        new(read.TryGetValue(profileId, out var snapshot) ? measure(snapshot.Chats) : new Dictionary<string, long>());
 
     private static ChatsListResult Refresh(string profileId, IProgress<CoreProgress> progress, CancellationToken cancel)
     {

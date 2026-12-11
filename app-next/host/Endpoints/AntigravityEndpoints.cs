@@ -8,6 +8,7 @@ namespace Switcher;
 [Bridge("agy.launch", Write = true)] public sealed record AgyLaunchRequest(string ProfileId) : IRequest<ProfileRunResult>;
 [Bridge("agyChats.list")] public sealed record AgyChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("agyChats.refresh")] public sealed record AgyChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+[Bridge("agyChats.sizes")] public sealed record AgyChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
 
 /// <summary>What the Antigravity methods work with. Tests give temp folders and doubles, so no test starts Antigravity.</summary>
 public sealed record AgyServices(AgyProfiles Profiles, Func<int, bool> ShowWindow, Action<string> Start)
@@ -42,6 +43,8 @@ public static class AntigravityEndpoints
         calls.Handle<AgyChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<AgyChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
+        calls.Handle<AgyChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => ChatsEndpoints.Sizes(Read, r.ProfileId,
+            chats => StorageInventory.AgySizes(Profile(get(), r.ProfileId).DataDir, chats.Select(c => c.ChatId)))));
     }
 
     private static AgyProfile Profile(AgyServices s, string id) =>

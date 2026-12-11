@@ -19,16 +19,7 @@ public static partial class StorageInventory
         {
             var conversations = Path.Combine(folder.Home, "conversations");
             if (scan.Ct.IsCancellationRequested || folder.Home.Length == 0 || !Directory.Exists(conversations)) continue;
-            var byId = new Dictionary<string, List<(FileInfo File, string Role)>>(Same);
-            foreach (var file in DirMeasure.Entries(conversations).OfType<FileInfo>())
-            {
-                var m = Regex.Match(file.Name, @"\A(.+?)\.(db|pb)(-wal|-shm)?\z", RegexOptions.IgnoreCase);
-                if (!m.Success) continue;
-                if (!byId.TryGetValue(m.Groups[1].Value, out var list)) byId[m.Groups[1].Value] = list = [];
-                var role = Same.Equals(m.Groups[2].Value, "pb") ? "conversation-pb"
-                    : m.Groups[3].Value.ToLowerInvariant() switch { "-wal" => "conversation-wal", "-shm" => "conversation-shm", _ => "conversation-db" };
-                list.Add((file, role));
-            }
+            var byId = Conversations(folder.Home);
             var database = Path.Combine(folder.Home, "conversation_summaries.db");
             var rows = new Dictionary<string, StorageAgyRow>(Same);
             var read = Rows(database, scan, $"Antigravity summaries of '{folder.Name}' could not be read", AgyRows, out var unreadable);
@@ -62,6 +53,22 @@ public static partial class StorageInventory
             }
         }
         return sessions;
+    }
+
+    // the conversation files of an Antigravity data folder by conversation id
+    private static Dictionary<string, List<(FileInfo File, string Role)>> Conversations(string home)
+    {
+        var byId = new Dictionary<string, List<(FileInfo File, string Role)>>(Same);
+        foreach (var file in DirMeasure.Entries(Path.Combine(home, "conversations")).OfType<FileInfo>())
+        {
+            var m = Regex.Match(file.Name, @"\A(.+?)\.(db|pb)(-wal|-shm)?\z", RegexOptions.IgnoreCase);
+            if (!m.Success) continue;
+            if (!byId.TryGetValue(m.Groups[1].Value, out var list)) byId[m.Groups[1].Value] = list = [];
+            var role = Same.Equals(m.Groups[2].Value, "pb") ? "conversation-pb"
+                : m.Groups[3].Value.ToLowerInvariant() switch { "-wal" => "conversation-wal", "-shm" => "conversation-shm", _ => "conversation-db" };
+            list.Add((file, role));
+        }
+        return byId;
     }
 
     private static List<StorageAgyRow> AgyRows(SqliteReader reader)

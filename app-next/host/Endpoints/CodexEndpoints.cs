@@ -10,6 +10,7 @@ namespace Switcher;
 [Bridge("codex.shortcuts", Write = true)] public sealed record CodexShortcutsRequest(string ProfileId) : IRequest<ProfileRunResult>;
 [Bridge("codexChats.list")] public sealed record CodexChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("codexChats.refresh")] public sealed record CodexChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
+[Bridge("codexChats.sizes")] public sealed record CodexChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
 [Bridge("codexMissing.find")] public sealed record CodexMissingFindRequest(string ProfileId) : IJobRequest<MissingList>;
 [Bridge("codexMissing.repair", Write = true)]
 public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<string> Paths) : IJobRequest<RepairResult>;
@@ -63,6 +64,8 @@ public static class CodexEndpoints
         calls.Handle<CodexChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<CodexChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
+        calls.Handle<CodexChatsSizesRequest, ChatSizesResult>(r => Task.Run(() => ChatsEndpoints.Sizes(Read, r.ProfileId,
+            chats => StorageInventory.CodexSizes(Profile(get(), r.ProfileId).CodexHome, chats.Select(c => c.ChatId)))));
         calls.HandleJob<CodexMissingFindRequest, MissingList>((r, progress, cancel) =>
         {
             progress.Report(new CoreProgress(0, 0, "Reading rollouts…"));

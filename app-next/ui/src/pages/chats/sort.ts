@@ -1,6 +1,7 @@
 // The sort of the chat tables (UI-16). Pure: it orders the rows already read. A choice is "key:asc" or "key:desc"; none is the
 // order the rows came in, newest first.
-export type Values<T> = Partial<Record<string, (row: T) => string | number>>;
+/** A value that is not known yet (a size) sorts last, whichever way. */
+export type Values<T> = Partial<Record<string, (row: T) => string | number | undefined>>;
 
 export interface Sort {
   key: string;
@@ -8,7 +9,7 @@ export interface Sort {
 }
 
 export function parseSort(choice: string | null | undefined): Sort | undefined {
-  const [, key, way] = /^(title|active|drive|mirror):(asc|desc)$/.exec(choice ?? '') ?? [];
+  const [, key, way] = /^(title|active|drive|mirror|size):(asc|desc)$/.exec(choice ?? '') ?? [];
   return key ? { key, desc: way === 'desc' } : undefined;
 }
 
@@ -21,13 +22,15 @@ export function cycle(choice: string | null | undefined, key: string): string | 
 
 const words = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const compare = (a: string | number, b: string | number) => (typeof a === 'number' ? a - (b as number) : words.compare(a, b as string));
+const ranked = (a: string | number | undefined, b: string | number | undefined, way: number) =>
+  a === undefined || b === undefined ? Number(a === undefined) - Number(b === undefined) : compare(a, b) * way;
 
 /** A table without a tree. Ties stay as they were. */
 export function sortBy<T>(rows: T[], choice: string | null | undefined, values: Values<T>): T[] {
   const sort = parseSort(choice);
   const value = sort && values[sort.key];
   if (!value) return rows;
-  return [...rows].sort((a, b) => compare(value(a), value(b)) * (sort.desc ? -1 : 1));
+  return [...rows].sort((a, b) => ranked(value(a), value(b), sort.desc ? -1 : 1));
 }
 
 interface TreeRow {
@@ -62,7 +65,7 @@ export function sortGroups<T extends TreeRow, G extends { project: { name: strin
   const way = sort.desc ? -1 : 1;
   const above = chains(all ?? groups.flatMap((g) => g.rows));
   const newer = (a: T, b: T) => (b.activity ?? 0) - (a.activity ?? 0);
-  const order = (a: T, b: T) => compare(value(a), value(b)) * way || newer(a, b);
+  const order = (a: T, b: T) => ranked(value(a), value(b), way) || newer(a, b);
 
   const sorted = groups.map((group) => {
     const shown = new Set(group.rows.map((r) => r.id));
@@ -85,5 +88,5 @@ export function sortGroups<T extends TreeRow, G extends { project: { name: strin
     const key = sort.key === 'title' ? group.project.name : sort.key === 'active' ? newest : value(rows[0]);
     return { group: { ...group, rows }, key, newest };
   });
-  return sorted.sort((a, b) => compare(a.key, b.key) * way || b.newest - a.newest).map((s) => s.group);
+  return sorted.sort((a, b) => ranked(a.key, b.key, way) || b.newest - a.newest).map((s) => s.group);
 }

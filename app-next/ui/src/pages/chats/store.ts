@@ -13,6 +13,8 @@ export interface Refresh {
 
 export interface ProfileChats {
   data?: ChatsListResult;
+  /** Bytes on disk per chat id, filled in after the list; what was known stays until the new answer. */
+  sizes?: Record<string, number>;
   refresh?: Refresh;
   ticked: Set<string>;
   collapsed: Set<string>;
@@ -38,8 +40,8 @@ export const chatsId = (p: { key: string; id: string; harness: string }) => (p.h
 function source(chats: string) {
   const [harness, id] = chats.includes('|') ? (chats.split('|') as ['codex' | 'agy', string]) : [null, chats];
   return harness
-    ? { list: `${harness}Chats.list` as const, refresh: `${harness}Chats.refresh` as const, params: { profileId: id } }
-    : { list: 'chats.list' as const, refresh: 'chats.refresh' as const, params: { profileId: id } };
+    ? { list: `${harness}Chats.list` as const, refresh: `${harness}Chats.refresh` as const, sizes: `${harness}Chats.sizes` as const, params: { profileId: id } }
+    : { list: 'chats.list' as const, refresh: 'chats.refresh' as const, sizes: 'chats.sizes' as const, params: { profileId: id } };
 }
 
 export const stateOf =(profileId: string) => chats.value[profileId] ?? fresh;
@@ -78,10 +80,23 @@ export async function refreshChats(profileId: string) {
   try {
     show(profileId, await job.result);
     hideNotice('chats');
+    void readSizes(profileId);
   } catch (error) {
     report(error);
   } finally {
     update(profileId, { refresh: undefined });
+  }
+}
+
+// asked for after the list is drawn, so that it does not wait; an answer for an older list is dropped
+async function readSizes(profileId: string) {
+  const { sizes, params } = source(profileId);
+  const data = stateOf(profileId).data;
+  try {
+    const { bytes } = await call(sizes, params);
+    if (stateOf(profileId).data === data) update(profileId, { sizes: bytes });
+  } catch (error) {
+    report(error);
   }
 }
 
