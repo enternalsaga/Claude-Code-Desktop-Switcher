@@ -29,7 +29,7 @@ public sealed class TraySettingsTests : IDisposable
         TrayMenu.Fill(strip.Items, TrayMenu.Items(profiles, startWithWindows: true, signInRouting: false), _ => null, i => ran.Add(i.Command));
         var rows = strip.Items.OfType<ToolStripMenuItem>().ToList();
 
-        Assert.Equal(["Default", "R&&D", "Add account...", "Chats and Drive...", "Open Session Manager", "Start with Windows",
+        Assert.Equal(["Default", "R&&D", "Add account...", "Chats and Drive...", "Open SessionJanus", "Start with Windows",
             "Send sign-ins to the right account", "Exit"], rows.Select(r => r.Text));
         Assert.All(rows, r => Assert.True(r.Enabled));
         Assert.True(rows[5].Checked);

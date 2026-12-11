@@ -23,7 +23,7 @@ export function RoutingQuestion({ onAnswer, onClose }: { onAnswer: (send: boolea
         <b>Send browser sign-ins to the account that asked for them?</b>
       </p>
       <p>
-        Signing in to Claude finishes with a claude:// link, and Windows sends all of those to your original account. With this on, the switcher handles those
+        Signing in to Claude finishes with a claude:// link, and Windows sends all of those to your original account. With this on, SessionJanus handles those
         links and passes each sign-in to the new account instead. Other links still go to your original account.
       </p>
       <p>This changes which program Windows uses for claude:// links. The original is saved, and turning it off in Settings puts it back.</p>

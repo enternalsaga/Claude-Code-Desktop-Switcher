@@ -33,7 +33,7 @@ public static class ShortcutRetarget
                     && !shell.Equals("conhost.exe", StringComparison.OrdinalIgnoreCase)) continue;
                 if (Moved.IsMatch(link.Arguments))
                 {
-                    found.Add(new(file, "left", "Already runs Session Manager."));
+                    found.Add(new(file, "left", "Already runs SessionJanus."));
                     continue;
                 }
                 if (Old.Match(link.Arguments) is not { Success: true } match) continue;

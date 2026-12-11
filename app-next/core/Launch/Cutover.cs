@@ -44,7 +44,7 @@ public static class Cutover
 
         // first the ProgID alone, which leaves the scheme to whoever holds it; the whole registration only where the scheme is ours
         var router = Row("claude:// router (ProgId)", progId, "Does not run the old switcher.", links.RegisterProgId);
-        var handler = Row("claude:// links", scheme, links.IsRegistered() ? "Session Manager already handles them." : "The old switcher does not hold them.",
+        var handler = Row("claude:// links", scheme, links.IsRegistered() ? "SessionJanus already handles them." : "The old switcher does not hold them.",
             links.Register);
         return [handler, router];
     }

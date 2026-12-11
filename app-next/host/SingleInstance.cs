@@ -107,7 +107,7 @@ public sealed class SingleInstance : IDisposable
             var line = reader.ReadLine() ?? throw new IOException("it closed without an answer.");
             failure = JsonSerializer.Deserialize<string?>(line);
         }
-        catch (Exception ex) when (ex is IOException or JsonException) { failure = $"The running Session Manager did not answer: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or JsonException) { failure = $"The running SessionJanus did not answer: {ex.Message}"; }
         return true;
     }
 

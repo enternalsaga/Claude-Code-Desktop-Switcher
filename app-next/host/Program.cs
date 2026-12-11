@@ -30,7 +30,7 @@ internal static class Program
         if (options.DevUrl is null && instance is null)
         {
             if (options.AddAccount && !SingleInstance.TryForward(AddAccountRequest, out _))
-                MessageBox.Show("The running Session Manager did not answer. Add the account from its tray icon.", "Session Manager");
+                MessageBox.Show("The running SessionJanus did not answer. Add the account from its tray icon.", "SessionJanus");
             return;
         }
         // with nothing running, -AddAccount starts into the tray and asks there
@@ -74,7 +74,7 @@ internal static class Program
         {
             // never the link: a sign-in link carries a code
             log.Write($"A claude:// link could not be opened: {ex.Message}");
-            MessageBox.Show(ex.Message, "Session Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ex.Message, "SessionJanus", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -96,7 +96,7 @@ internal static class Program
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         // a shortcut that fails without a box looks like nothing happening
-        MessageBox.Show($"{failure}\r\n\r\nDetails written to:\r\n{log}", "Session Manager", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show($"{failure}\r\n\r\nDetails written to:\r\n{log}", "SessionJanus", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return 1;
     }
 }

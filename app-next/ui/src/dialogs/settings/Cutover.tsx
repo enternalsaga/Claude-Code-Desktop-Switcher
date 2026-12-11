@@ -24,7 +24,7 @@ export const CutoverAction = ({ open }: { open: () => void }) => {
   return (
     <div class="cut">
       <button type="button" class="btn" disabled={!ready || blocked !== null} onClick={open}>
-        Move shortcuts and sign-in links to Session Manager
+        Move shortcuts and sign-in links to SessionJanus
       </button>
       {(blocked ?? failed) && <div class="mut">{blocked ?? failed}</div>}
     </div>
@@ -57,7 +57,7 @@ export function CutoverDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       wide
-      title="Move shortcuts and sign-in links to Session Manager"
+      title="Move shortcuts and sign-in links to SessionJanus"
       summary={result && (moved ? `${result.rows.filter((r) => r.status === 'moved').length} moved` : `${moves} to move`)}
       onClose={onClose}
       actions={

@@ -29,7 +29,7 @@ public static class TrayMenu
         new("Add account...", TrayCommand.AddAccount),
         new("Chats and Drive...", TrayCommand.Open),
         .. (harnesses ?? []).Select(Submenu),
-        new("Open Session Manager", TrayCommand.Open),
+        new("Open SessionJanus", TrayCommand.Open),
         new("Start with Windows", TrayCommand.StartWithWindows, Checked: startWithWindows),
         new("Send sign-ins to the right account", TrayCommand.SignIns, Checked: signInRouting),
         new(null),

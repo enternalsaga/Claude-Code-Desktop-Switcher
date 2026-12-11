@@ -25,7 +25,7 @@ public sealed class MainForm : Form
         startHidden = options.Tray;
         this.started = started;
         SuspendLayout();
-        Text = "Session Manager";
+        Text = "SessionJanus";
         // sizes here are for 96 DPI: WinForms scales them to the DPI of the monitor, and again when the window moves
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;

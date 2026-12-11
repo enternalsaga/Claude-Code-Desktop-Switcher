@@ -153,7 +153,7 @@ if (what === 'rude') {
     ['change a record signature', 'core/Claude/ProfileStore.cs', 'string SessionRoot, string[] UsageDirs);', 'string SessionRoot, string[] UsageDirs, int Extra = 0);'],
     ['add an interface to a type', 'host/Endpoints/AppEndpoints.cs', 'public sealed record PingResult(string Reply);', 'public sealed record PingResult(string Reply) : IComparable<PingResult> { public int CompareTo(PingResult? o) => 0; }'],
     ['change a P/Invoke declaration', 'core/Claude/RestartManager.cs', 'private static extern int RmEndSession(uint session);', 'private static extern long RmEndSession(uint session);'],
-    ['change the startup path', 'host/MainForm.cs', 'Text = "Session Manager";', 'Text = "Session Manager 2";'],
+    ['change the startup path', 'host/MainForm.cs', 'Text = "SessionJanus";', 'Text = "SessionJanus 2";'],
   ];
   for (const [label, file, from, to] of cases) {
     const url = new URL(file, root);

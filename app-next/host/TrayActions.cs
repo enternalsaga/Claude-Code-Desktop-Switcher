@@ -17,7 +17,7 @@ public sealed class TrayActions(Func<string, object, Task<string?>> send, Func<s
     public const string RoutingQuestion =
         "Send browser sign-ins to the account that asked for them?\n\n" +
         "Signing in to Claude finishes with a claude:// link, and Windows sends all of those to your original account. With this on, " +
-        "the switcher handles those links and passes each sign-in to the new account instead. Other links still go to your original account.\n\n" +
+        "SessionJanus handles those links and passes each sign-in to the new account instead. Other links still go to your original account.\n\n" +
         "This changes which program Windows uses for claude:// links. The original is saved, and turning it off puts it back.";
 
     private const string PickQuestion =

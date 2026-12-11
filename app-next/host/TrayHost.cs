@@ -39,11 +39,11 @@ public sealed class TrayHost : IDisposable
         icons = new ProfileIcons(Path.Combine(root, ".switcher", "icons"), () => detection.Resolve(settings, allowCache: true)?.Exe ?? "", Colour);
 
         actions = new TrayActions(Send,
-            text => MessageBox.Show(text, "Session Manager", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
-            (text, warn) => notify!.ShowBalloonTip(5000, "Session Manager", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info),
+            text => MessageBox.Show(text, "SessionJanus", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes,
+            (text, warn) => notify!.ShowBalloonTip(5000, "SessionJanus", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info),
             AskName);
         // the stock icon until Claude's own is read: that would delay the window
-        notify = new NotifyIcon { Icon = SystemIcons.Application, Text = "Session Manager", ContextMenuStrip = new ContextMenuStrip(), Visible = true };
+        notify = new NotifyIcon { Icon = SystemIcons.Application, Text = "SessionJanus", ContextMenuStrip = new ContextMenuStrip(), Visible = true };
         notify.ContextMenuStrip.Opening += (_, e) =>
         {
             Fill();
@@ -89,7 +89,7 @@ public sealed class TrayHost : IDisposable
         // once a run: remembering it in the settings would be a write
         if (hinted || Switched("TrayHintShown", whenMissing: false)) return;
         hinted = true;
-        notify.ShowBalloonTip(4000, "Still here", "Session Manager is in the notification area. Right-click it to switch accounts or exit.", ToolTipIcon.Info);
+        notify.ShowBalloonTip(4000, "Still here", "SessionJanus is in the notification area. Right-click it to switch accounts or exit.", ToolTipIcon.Info);
     }
 
     private bool Switched(string name, bool whenMissing) =>

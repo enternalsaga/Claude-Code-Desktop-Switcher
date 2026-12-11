@@ -24,7 +24,7 @@ public sealed class ThemeTests
         var ui = new Thread(() =>
         {
             using var menu = new ContextMenuStrip();
-            menu.Items.Add(new ToolStripMenuItem("Open Session Manager"));
+            menu.Items.Add(new ToolStripMenuItem("Open SessionJanus"));
             TrayTheme.Apply(menu, dark: true);
             menu.Show(new Point(100, 100));
             menu.Items[0].Select();

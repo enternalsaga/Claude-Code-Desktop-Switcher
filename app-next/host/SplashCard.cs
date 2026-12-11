@@ -59,7 +59,7 @@ internal sealed class SplashCard : Control
         using var app = new SolidBrush(App);
         g.DrawString("Sessions", word, ink, 12, 26);
         g.FillRectangle(app, 22, 184, 9, 9);
-        g.DrawString("SESSION MANAGER", name, ink, 36, 181);
+        g.DrawString("SESSIONJANUS", name, ink, 36, 181);
         g.DrawString("Starting…", sub, muted, 20, 202);
     }
 }
