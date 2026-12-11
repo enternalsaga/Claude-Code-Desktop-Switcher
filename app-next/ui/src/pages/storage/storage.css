@@ -4,6 +4,10 @@
 .num{display:block;text-align:right}
 .stto{color:var(--ink)}
 .stsearch{margin-left:auto}
+/* six filters do not fit a narrow window: the row wraps, and nothing in it is cut */
+.stfilters{flex-wrap:wrap}
+/* the source names are short: the menu need not be as wide as the project one, and so stays in the window */
+.stfilters .pj .menu{min-width:200px}
 .stend{margin-left:auto}
 .bar .btn[aria-pressed="true"]{background:var(--sel);font-weight:600}
 .stbar .cnt{flex:0 1 auto;min-width:0;line-height:1.2}

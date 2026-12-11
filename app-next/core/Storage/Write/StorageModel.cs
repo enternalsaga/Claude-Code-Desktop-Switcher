@@ -5,7 +5,8 @@ public sealed class StorageException(string message) : IOException(message);
 
 public sealed record StorageClaudeRoot(string Id, string Name, string SessionRoot, bool IsDefault, string DataDir = "");
 
-public sealed record StorageHome(string Id, string Name, string Home);
+/// <summary>Kind is Antigravity's: "app" or "ide".</summary>
+public sealed record StorageHome(string Id, string Name, string Home, string Kind = "app");
 
 /// <summary>The folders a session may be read from, removed from and restored into.</summary>
 public sealed record StorageRoots(string ClaudeProjects, IReadOnlyList<StorageClaudeRoot> ClaudeProfiles,

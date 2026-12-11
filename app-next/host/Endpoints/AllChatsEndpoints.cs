@@ -96,8 +96,7 @@ public static class AllChatsEndpoints
 
     public static IReadOnlyList<ChatSource> Codex(CodexProfiles profiles) => profiles.Get()
         .Select(p => new ChatSource(p.Id, p.Name, () => CodexEndpoints.Cached(p.Id), _ => CodexEndpoints.ReadProfile(p),
-            // a source that is a JSON object names a kind of its own
-            c => c.Source is { Length: > 0 } source && source[0] != '{' ? source : "other"))
+            c => CodexChats.SourceName(c.Source)))
         .ToList();
 
     public static IReadOnlyList<ChatSource> Antigravity(AgyProfiles profiles) => profiles.Get()

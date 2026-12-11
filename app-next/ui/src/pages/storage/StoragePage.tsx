@@ -8,12 +8,13 @@ import { size } from '../../shell/format';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
 import { loadSorts, sorts, toggleSort } from '../chats/sorts';
+import { SourceFilter } from '../chats/Toolbar';
 import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
   startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
-import { type Filter, matches, noFilter, profileOptions } from './filter';
+import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptions } from './filter';
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
@@ -43,6 +44,7 @@ function Session({ row }: { row: StorageRow }) {
           onChange={(e) => tickBox(e, row.key, picks())} />,
         <span title={row.title}>{row.title}</span>,
         harnessName[row.harness] ?? row.harness,
+        <span title={row.source}>{row.source}</span>,
         row.profiles.join(', ') || 'CLI only',
         <span class="tm">{size(row.bytes)}</span>,
         <span class="tm">{row.when}</span>,
@@ -89,14 +91,14 @@ function Live({ filter }: { filter: Filter }) {
   const all = view?.sessions ?? [];
   // with no choice the order is the host's: biggest first
   const choice = sorts.value.storage;
-  const rows = sortBy(all.filter((r) => matches(r, filter)), choice, { title: (r) => r.title, active: (r) => r.lastActivity ?? 0 });
+  const rows = sortBy(all.filter((r) => matches(r, filter)), choice, sortValues);
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
   useSelectionKeys(picks(), JSON.stringify([filter, choice]));
   return (
-    <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 120px 70px 80px minmax(0,176px) 76px"
-      head={['', 'Title', 'Harness', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
-      sort={{ keys: [undefined, 'title', undefined, undefined, undefined, 'active'], choice, onSort: (key) => toggleSort('storage', key) }}>
+    <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 76px 120px 70px 80px minmax(0,176px) 76px"
+      head={['', 'Title', 'Harness', 'Source', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
+      sort={{ keys: [undefined, 'title', undefined, 'source', undefined, undefined, 'active'], choice, onSort: (key) => toggleSort('storage', key) }}>
       {rows.map((row) => <Session key={row.key} row={row} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
@@ -143,7 +145,7 @@ function Archived({ filter }: { filter: Filter }) {
 }
 
 export function StoragePage() {
-  const [filter, setFilter] = useState<Filter>(noFilter);
+  const [chosenFilter, setFilter] = useState<Filter>(noFilter);
   const set = (part: Partial<Filter>) => setFilter((f) => ({ ...f, ...part }));
   useEffect(() => void loadTarget(), []);
   useEffect(() => void loadSorts(), []);
@@ -151,6 +153,9 @@ export function StoragePage() {
   const view = scan.value;
   const old = showArchived.value;
   const profiles = profileOptions(view?.sessions ?? []);
+  const sources = sourceOptions(view?.sessions ?? []);
+  // a source the last scan no longer has would hide every row with no entry to untick
+  const filter = { ...chosenFilter, sources: chosenFilter.sources.filter((s) => sources.includes(s)) };
   const chosen = (view?.sessions ?? []).filter((r) => ticked.value.has(r.key));
   const listed = (view?.sessions ?? []).filter((r) => matches(r, filter));
   const shown = listed.length;
@@ -186,6 +191,7 @@ export function StoragePage() {
         {!old && (
           <>
             <Select label="Profile" value={filter.profile} options={[['', 'All'], ...profiles.map((name): [string, string] => [name, name])]} onPick={(profile) => set({ profile })} />
+            <SourceFilter all={sources} chosen={filter.sources} choose={(next) => set({ sources: next })} />
             <Select label="Size ≥" value={String(filter.minMb)} options={[['0', 'Any'], ['10', '10 MB'], ['50', '50 MB'], ['100', '100 MB']]} onPick={(v) => set({ minMb: Number(v) })} />
             <Select label="Idle ≥" value={String(filter.idleDays)} options={[['0', 'Any'], ['7', '1 week'], ['30', '1 month']]} onPick={(v) => set({ idleDays: Number(v) })} />
             <Select label="State" value={filter.state} options={[['', 'Any'], ['idle', 'Idle'], ['recent', 'Recent'], ['unreadable', 'Unreadable']]} onPick={(state) => set({ state })} />

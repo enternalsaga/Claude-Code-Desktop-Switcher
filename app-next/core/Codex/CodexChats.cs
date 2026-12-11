@@ -12,6 +12,18 @@ public static class CodexChats
 {
     private const string Database = "state_5.sqlite";
 
+    /// <summary>
+    /// A thread's source as a list names it, in title case: "CLI" is spelled as Claude's. No source, or one that is a JSON
+    /// object, is "Other".
+    /// </summary>
+    public static string SourceName(string? source) => source switch
+    {
+        null or "" or ['{', ..] => "Other",
+        "cli" => "CLI",
+        "vscode" => "VS Code",
+        _ => char.ToUpperInvariant(source[0]) + source[1..],
+    };
+
     /// <summary>Codex stores some paths with the \\?\ extended prefix.</summary>
     public static string FromCodexPath(string? path) =>
         path is null ? "" : path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;

@@ -43,6 +43,7 @@ public static partial class StorageInventory
         public readonly List<StoragePart> Parts = [];
         public readonly List<StorageProfile> Profiles = [];
         public string? RefTitle, AltTitle, Cwd;
+        public string Source = "";
         public long RefAt = -1, Activity;
         public long? Created;
         public StorageFlags Flags = new();
@@ -60,7 +61,7 @@ public static partial class StorageInventory
         }
 
         public StorageSession Build() => new(Key(harness, id, tag), harness, id, RefTitle ?? AltTitle ?? id, Cwd,
-            Activity > 0 ? Activity : null, Parts.Sum(p => p.Bytes), Parts, Profiles, Flags, Created);
+            Activity > 0 ? Activity : null, Parts.Sum(p => p.Bytes), Parts, Profiles, Flags, Created, Source);
     }
 
     private static long Milliseconds(long ticks) => new DateTimeOffset(new DateTime(ticks, DateTimeKind.Utc)).ToUnixTimeMilliseconds();

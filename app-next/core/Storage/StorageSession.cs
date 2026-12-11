@@ -11,10 +11,12 @@ public sealed record StorageFlags(bool DbUnreadable = false, bool NoRow = false,
 
 /// <summary>
 /// The one record of a session of the Storage page: the inventory fills it and the writes read it. Times are Unix
-/// milliseconds.
+/// milliseconds. Source is where the chat was made: "Desktop" or "CLI" (Claude), the thread's own (Codex), "App" or "IDE"
+/// (Antigravity).
 /// </summary>
 public sealed record StorageSession(string Key, string Harness, string Id, string Title, string? Cwd, long? LastActivity, long Bytes,
-    IReadOnlyList<StoragePart> Parts, IReadOnlyList<StorageProfile> Profiles, StorageFlags? Flags = null, long? Created = null)
+    IReadOnlyList<StoragePart> Parts, IReadOnlyList<StorageProfile> Profiles, StorageFlags? Flags = null, long? Created = null,
+    string Source = "")
 {
     public StorageFlags Is => Flags ?? new StorageFlags();
 }

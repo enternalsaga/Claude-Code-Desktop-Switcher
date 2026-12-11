@@ -716,6 +716,7 @@ export interface StorageRow {
   when: string;
   folder: string;
   state: string;
+  source: string;
 }
 
 export interface StorageSummaryOpenRequest {

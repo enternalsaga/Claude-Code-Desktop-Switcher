@@ -66,6 +66,8 @@ public static partial class StorageInventory
             scan.Step("claude");
         }
         var unreadable = refs.Any(r => r.Unreadable);
+        // what a record lists, now or before a resume, was made in Desktop; the same rule as the merged chat list
+        var listed = refs.SelectMany(r => (r.Meta.Prior ?? []).Prepend(Current(r))).ToHashSet(Same);
         // a record that cannot be read may list any of them as its current one, so then nothing is joined
         if (!unreadable) JoinPrior(by, refs);
         return by.Select(pair =>
@@ -73,6 +75,7 @@ public static partial class StorageInventory
             var (id, b) = (pair.Key, pair.Value);
             // it may belong to the profile file that could not be read
             if (b.Profiles.Count == 0 && unreadable) b.Flags = b.Flags with { DbUnreadable = true };
+            b.Source = listed.Contains(id) ? "Desktop" : "CLI";
             b.Flags = b.Flags with { Trimmable = b.Parts.Any(p => p.Role == "transcript") };
             if (b.AltTitle is null && b.RefTitle is null && id.Length >= 8) b.AltTitle = "Chat " + id[..8];
             return b.Build();

@@ -29,7 +29,7 @@ public static partial class StorageInventory
             foreach (var id in ids)
             {
                 if (scan.Ct.IsCancellationRequested) break;
-                var b = new Builder("codex", id, home.Id) { Flags = new StorageFlags(DbUnreadable: unreadable) };
+                var b = new Builder("codex", id, home.Id) { Flags = new StorageFlags(DbUnreadable: unreadable), Source = CodexChats.SourceName(null) };
                 b.Profile(home.Id, home.Name);
                 var rollouts = files.GetValueOrDefault(id) ?? [];
                 foreach (var file in rollouts)
@@ -39,6 +39,7 @@ public static partial class StorageInventory
                 if (byId.TryGetValue(id, out var row))
                 {
                     b.Parts.Add(new StoragePart("threads-row", database, "row", Files: 0));
+                    b.Source = CodexChats.SourceName(row.Source);
                     b.AltTitle = NotEmpty(row.Name) ?? NotEmpty(row.Title);
                     b.Cwd = NotEmpty(row.Cwd);
                     b.Activity = row.UpdatedMs ?? (long)((row.Updated ?? 0) * 1000);
