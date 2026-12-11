@@ -13,6 +13,7 @@ import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
 import { harnessOfAll, listOf, type MergedRow } from './all';
+import { CodexArchiveDialog } from './actions/CodexArchive';
 import { RowMenu } from './mirror/RowMenu';
 import { mirrorMarks, openRowMenu, ownerOf, useMirrorPins } from './mirror/store';
 import { sortGroups, type Values } from './sort';
@@ -169,6 +170,7 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
       {empty && <div class="emp">{empty}</div>}
     </ListView>
     {!to && <RowMenu />}
+    {!to && <CodexArchiveDialog />}
     </>
   );
 }

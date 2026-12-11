@@ -238,6 +238,22 @@ export interface CodexAddAccountRequest {
   name: string;
 }
 
+export interface CodexArchiveResult {
+  rows: CodexArchiveRow[];
+}
+
+export interface CodexArchiveRow {
+  profileId: string;
+  chatId: string;
+  status: string;
+  reason: string;
+  rollout: string | null;
+}
+
+export interface CodexChatsArchiveRequest {
+  items: CodexThreadRef[];
+}
+
 export interface CodexChatsListRequest {
   profileId: string;
 }
@@ -274,6 +290,15 @@ export interface CodexRenameRequest {
 
 export interface CodexShortcutsRequest {
   profileId: string;
+}
+
+export interface CodexStorageUnarchiveRequest {
+  keys: string[];
+}
+
+export interface CodexThreadRef {
+  profileId: string;
+  chatId: string;
 }
 
 export interface CutoverResult {
@@ -813,6 +838,7 @@ export interface StorageRow {
   folder: string;
   state: string;
   source: string;
+  archived: boolean;
 }
 
 export interface StorageSummaryOpenRequest {
@@ -1023,12 +1049,14 @@ export interface Methods {
   'codex.profiles': { params: undefined; result: HarnessProfilesResult };
   'codex.rename': { params: CodexRenameRequest; result: ProfileRunResult };
   'codex.shortcuts': { params: CodexShortcutsRequest; result: ProfileRunResult };
+  'codexChats.archive': { params: CodexChatsArchiveRequest; result: CodexArchiveResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'codexChats.rename': { params: CodexChatsRenameRequest; result: ChatsRenameResult };
   'codexChats.sizes': { params: CodexChatsSizesRequest; result: ChatSizesResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };
   'codexMissing.repair': { params: CodexMissingRepairRequest; result: JobStarted; job: RepairResult };
+  'codexStorage.unarchive': { params: CodexStorageUnarchiveRequest; result: StorageApplyView };
   'cutover.apply': { params: undefined; result: CutoverResult };
   'cutover.plan': { params: undefined; result: CutoverResult };
   'dialog.pickFolder': { params: PickFolderRequest; result: PickedFolder };

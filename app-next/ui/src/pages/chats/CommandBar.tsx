@@ -7,6 +7,7 @@ import { openSync } from '../../dialogs/sync/store';
 import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
+import { archiveFor } from './actions/CodexArchive';
 import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
 import { startRename } from './actions/renaming';
@@ -107,6 +108,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     'separator',
     off('Choose folder…', 'folder'),
     'separator',
+    ...(profile.harness === 'codex' ? [needs('Archive…', 'archive', n > 0, () => (archiveFor.value = names)), 'separator' as const] : []),
     ...storageEntries(profile.harness as Harness, names),
   ];
 

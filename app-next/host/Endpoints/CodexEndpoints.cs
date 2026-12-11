@@ -97,7 +97,7 @@ public static class CodexEndpoints
     }
 
     private static CodexProfile Profile(CodexServices s, string id) =>
-        s.Profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+        s.Profiles.Known().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
         ?? throw new BridgeException(BridgeError.Invalid, $"no Codex profile '{id}'");
 
     private static HarnessProfilesResult List(CodexServices s) => new(s.Profiles.Get().Select(p => new HarnessProfile(
@@ -144,7 +144,7 @@ public static class CodexEndpoints
     }
 
     private static ChatsRenameResult RenameChats(CodexServices s, IReadOnlyList<RenameItem> items) =>
-        new(new CodexRename(() => s.Profiles.Get(), s.Guard,
+        new(new CodexRename(() => s.Profiles.Known(), s.Guard,
             s.Server ?? throw new BridgeException(BridgeError.Internal, "codex app-server cannot be started."),
             m => Console.WriteLine($"codex: {m}")).Apply(items));
 
@@ -172,7 +172,7 @@ public static class CodexEndpoints
     }
 
     private static CodexRepair Repair(CodexServices s, Action<string>? log = null) =>
-        new(() => s.Profiles.Get(), s.Writer(), s.Guard, s.Register, log ?? (m => Console.WriteLine($"codex: {m}")));
+        new(() => s.Profiles.Known(), s.Writer(), s.Guard, s.Register, log ?? (m => Console.WriteLine($"codex: {m}")));
 
     private static List<MissingChat> Find(CodexServices s, CodexProfile profile, CancellationToken cancel)
     {

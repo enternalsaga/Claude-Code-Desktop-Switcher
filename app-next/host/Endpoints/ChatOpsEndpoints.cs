@@ -45,7 +45,7 @@ public sealed record HandoffServices(Action<string> Copy, Action<string> Open, F
             if (harness == "codex")
             {
                 var codex = CodexServices.Windows();
-                var profile = codex.Profiles.Get().FirstOrDefault(p => Same(p.Id))
+                var profile = codex.Profiles.Known().FirstOrDefault(p => Same(p.Id))
                     ?? throw new BridgeException(BridgeError.Invalid, $"no Codex profile '{id}'");
                 return new ProfileRunResult(codex.App.Start(profile));
             }

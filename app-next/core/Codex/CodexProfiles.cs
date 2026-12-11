@@ -17,9 +17,16 @@ public sealed class CodexProfiles(string userProfile, SettingsStore settings, Fu
     public string Root => Path.Combine(userProfile, ".codex-profiles");
 
     /// <summary>Folders named spike* are test profiles: listed only with <paramref name="includeTest"/>, which lookups by name use.</summary>
-    public List<CodexProfile> Get(bool includeTest = false)
+    public List<CodexProfile> Get(bool includeTest = false) => List(running(), includeTest);
+
+    /// <summary>
+    /// The same profiles without asking Windows what runs: every Pid is null. For finding one and its folders; whoever shows
+    /// the running status takes <see cref="Get"/>, and a write asks its guard.
+    /// </summary>
+    public List<CodexProfile> Known(bool includeTest = false) => List(new Dictionary<string, int>(), includeTest);
+
+    private List<CodexProfile> List(IReadOnlyDictionary<string, int> pids, bool includeTest)
     {
-        var pids = running();
         var labels = Labels();
         int? Pid(string key) => pids.TryGetValue(key, out var pid) ? pid : null;
         string Name(string id) => labels.GetValueOrDefault(id) is { Length: > 0 } label ? label : id;
@@ -37,7 +44,7 @@ public sealed class CodexProfiles(string userProfile, SettingsStore settings, Fu
         return list;
     }
 
-    public CodexProfile? Resolve(string name) => Get(includeTest: true).FirstOrDefault(p => Same.Equals(p.Id, name) || Same.Equals(p.Name, name));
+    public CodexProfile? Resolve(string name) => Known(includeTest: true).FirstOrDefault(p => Same.Equals(p.Id, name) || Same.Equals(p.Name, name));
 
     public Dictionary<string, string> Labels() => ProfileLabels.Read(settings, "codex");
 
@@ -45,13 +52,13 @@ public sealed class CodexProfiles(string userProfile, SettingsStore settings, Fu
 
     /// <summary>Why a name cannot be used, or null. <paramref name="exceptId"/> is the profile being renamed.</summary>
     public string? NameProblem(string name, string? exceptId = null) =>
-        ProfileNames.Problem(name, () => Get().Where(p => !Same.Equals(p.Id, exceptId)).Select(p => (p.Id, p.Name)));
+        ProfileNames.Problem(name, () => Known().Where(p => !Same.Equals(p.Id, exceptId)).Select(p => (p.Id, p.Name)));
 
     public CodexProfile Create(string name)
     {
         if (NameProblem(name) is { } problem) throw new CodexException(problem);
         Directory.CreateDirectory(Path.Combine(Root, name, "electron"));
-        return Get().First(p => Same.Equals(p.Id, name));
+        return Known().First(p => Same.Equals(p.Id, name));
     }
 
     public void Rename(CodexProfile profile, string newName)

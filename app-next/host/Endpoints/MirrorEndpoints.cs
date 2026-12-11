@@ -41,9 +41,9 @@ public sealed record MirrorServices(
             CodexAppServer.Start(CodexServices.Windows().App.Find().CodexExe ?? throw new CodexException("codex.exe was not found."), home), claudeHome);
         return new MirrorServices(folder, new WriteGate(), (harness, profileId, chatId) => FindChat(claudeHome, harness, profileId, chatId),
             () => new MirrorService(folder, MirrorReaders.Default(),
-                MirrorCodexSync.Through(import, () => CodexServices.Windows().Profiles.Get()),
-                () => CodexServices.Windows().Profiles.Get().Select(p => new MirrorCodexProfile(p.Id, p.IsDefault)).ToList()),
-            id => CodexServices.Windows().Profiles.Get().Any(p => p.IsDefault && p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)),
+                MirrorCodexSync.Through(import, () => CodexServices.Windows().Profiles.Known()),
+                () => CodexServices.Windows().Profiles.Known().Select(p => new MirrorCodexProfile(p.Id, p.IsDefault)).ToList()),
+            id => CodexServices.Windows().Profiles.Known().Any(p => p.IsDefault && p.Id.Equals(id, StringComparison.OrdinalIgnoreCase)),
             target => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(),
             TimeSpan.FromMilliseconds(500));
     }
@@ -75,7 +75,7 @@ public sealed record MirrorServices(
                 return new MirrorChat("claude", chatId, head.FirstValue("title", "name", "summary", "customTitle", "displayName") ?? "",
                     head.FirstValue("cwd", "originCwd", "workingDirectory") ?? "", profile.Id, head.FirstValue("cliSessionId") ?? "", claudeHome);
             case "codex":
-                var codex = CodexServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
+                var codex = CodexServices.Windows().Profiles.Known().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
                 return codex is null ? null : CodexChat(codex, chatId);
             case "agy":
                 var app = AgyServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));

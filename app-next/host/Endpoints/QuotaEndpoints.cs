@@ -42,7 +42,7 @@ public static class QuotaEndpoints
         if (harness == "codex")
         {
             // a rollout is read the same whether Codex runs or not
-            var codex = CodexServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            var codex = CodexServices.Windows().Profiles.Known().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
             return codex is null ? null : (new QuotaProfile(codex.Id, codex.Name, CodexHome: codex.CodexHome), true);
         }
         var all = ProfilesList.Local();

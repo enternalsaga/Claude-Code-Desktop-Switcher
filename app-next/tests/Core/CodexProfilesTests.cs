@@ -116,4 +116,20 @@ public sealed class CodexProfilesTests : IDisposable
 
         ParityAssert.Golden("Codex", "configs", results);
     }
+
+    [Fact]
+    public void Finding_a_profile_asks_nothing_about_processes()
+    {
+        using var fx = new CodexFixture();
+        var asked = 0;
+        var profiles = new CodexProfiles(fx.Temp.Path, fx.Settings, () => { asked++; return new Dictionary<string, int>(); }, new ProfileGuard(fx.Map));
+        Directory.CreateDirectory(Path.Combine(profiles.Root, "work"));
+
+        Assert.Equal("work", profiles.Resolve("work")?.Id);
+        Assert.Equal(2, profiles.Known().Count);
+        profiles.Create("other");
+        Assert.Equal(0, asked);
+        profiles.Get();
+        Assert.Equal(1, asked);
+    }
 }

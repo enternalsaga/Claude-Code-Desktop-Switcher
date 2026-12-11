@@ -26,6 +26,7 @@ const reasons: Record<string, string> = {
   empty: 'The new name is empty',
   'transcript-in-use': 'A running profile has this chat too',
   'file-in-use': 'Another program has its file open',
+  'already-archived': 'Already archived',
 };
 
 export const reasonText = (reason: string) => reasons[reason] ?? reason;

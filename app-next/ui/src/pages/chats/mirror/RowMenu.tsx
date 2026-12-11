@@ -1,6 +1,7 @@
 // The menu of a chat row (Add-MirrorChatContextMenu), at the pointer. "Reflect to" lists its targets in the menu itself.
 import { PointerMenu, type MenuEntry } from '../../../components/Menu';
 import { profiles } from '../../../shell/store';
+import { archiveFor } from '../actions/CodexArchive';
 import { useFileEntries } from '../actions/files';
 import { cliMenu, startRename } from '../actions/renaming';
 import { storageEntries } from '../actions/storage';
@@ -51,5 +52,9 @@ export function RowMenu() {
   if (!m) return null;
   // like Rename, these take the row the menu is on, never the ticks
   const storage = storageEntries(m.harness, [{ profileId: m.profileId, chatId: m.chatId, title: m.title }]);
-  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files, 'separator', ...storage]} onClose={() => (rowMenu.value = null)} />;
+  // Codex's own Archive only hides the chat; it sits apart from "Archive to storage…" in the block below
+  const hide: MenuEntry[] = m.harness === 'codex'
+    ? [{ label: 'Archive…', onSelect: () => (archiveFor.value = [{ profileId: m.profileId, chatId: m.chatId, title: m.title }]) }, 'separator']
+    : [];
+  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files, 'separator', ...hide, ...storage]} onClose={() => (rowMenu.value = null)} />;
 }

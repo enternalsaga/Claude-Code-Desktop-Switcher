@@ -12,7 +12,7 @@ public sealed record StorageTargetView(string? Text);
 
 /// <summary>State: idle, recent (used in the last 30 minutes) or unreadable (its profile's database could not be read).</summary>
 public sealed record StorageRow(string Key, string Title, string Harness, IReadOnlyList<string> Profiles, long Bytes,
-    double? LastActivity, string When, string Folder, string State, string Source);
+    double? LastActivity, string When, string Folder, string State, string Source, bool Archived);
 
 /// <summary>Null <paramref name="Shared"/> and <paramref name="AppData"/>: the group has none of its own (CLI / no profile).</summary>
 public sealed record StorageProfileRow(string Name, string Harness, int Sessions, long Bytes, long? Shared, long? AppData);
@@ -111,7 +111,8 @@ public static class StorageEndpoints
                      s.LastActivity is > 0 and var last && now.ToUnixTimeMilliseconds() - last < RecentMinutes * 60000L;
         return new(s.Key, s.Title, s.Harness, s.Profiles.Select(p => p.Name).ToList(), s.Bytes, s.LastActivity,
             s.LastActivity is { } at ? ChatStatuses.FormatWhen(at, now.LocalDateTime) : "",
-            Path.GetFileName((s.Cwd ?? "").TrimEnd('\\', '/')), s.Is.DbUnreadable ? "unreadable" : recent ? "recent" : "idle", s.Source);
+            Path.GetFileName((s.Cwd ?? "").TrimEnd('\\', '/')), s.Is.DbUnreadable ? "unreadable" : recent ? "recent" : "idle", s.Source,
+            s.Harness == "codex" && s.Is.CodexArchived);
     }
 
     private static StorageArchivedView Archived(StorageContext c, CancellationToken cancel)

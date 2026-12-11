@@ -14,6 +14,7 @@ import {
   startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
+import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
 import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptions } from './filter';
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
@@ -39,6 +40,13 @@ function Session({ row }: { row: StorageRow }) {
       data-sel={open ? row.key : undefined}
       onClick={open ? (e) => clickRow(e, row.key, 'storage') : undefined}
       onMouseDown={noTextSelect}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        // the Menu key sends no pointer position
+        const [x, y] = e.clientX || e.clientY ? [e.clientX, e.clientY] : [box.left + 40, box.bottom];
+        storageMenu.value = { x, y, row };
+      }}
       cells={[
         <input type="checkbox" class="cx" checked={on} disabled={!open} aria-label={`Tick ${row.title}`}
           onChange={(e) => tickBox(e, row.key, picks())} />,
@@ -49,7 +57,7 @@ function Session({ row }: { row: StorageRow }) {
         <span class="tm">{size(row.bytes)}</span>,
         <span class="tm">{row.when}</span>,
         row.folder || 'no folder',
-        stateText(row),
+        row.archived ? `${stateText(row)} · archived` : stateText(row),
       ]}
     />
   );
@@ -224,6 +232,7 @@ export function StoragePage() {
                 <Icon name="plusc" />
                 Include anyway
               </button>
+              <StorageMore ticked={chosen} />
             </LiveActions>
           </>
         )}
@@ -246,6 +255,7 @@ export function StoragePage() {
         </span>
       </div>
       <ActionDialogs />
+      <StorageRowMenu />
     </>
   );
 }

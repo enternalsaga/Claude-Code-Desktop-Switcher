@@ -23,6 +23,7 @@ public static class Registry
         ProfileEndpoints.Register(calls);
         StorageEndpoints.Register(calls);
         CodexEndpoints.Register(calls);
+        CodexArchiveEndpoints.Register(calls);
         AntigravityEndpoints.Register(calls);
         McpEndpoints.Register(calls);
         StorageWriteEndpoints.Register(calls);

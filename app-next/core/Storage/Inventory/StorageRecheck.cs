@@ -170,6 +170,18 @@ public static partial class StorageInventory
         return newer with { Sessions = [.. held.Sessions.Where(s => !keys.Contains(s.Key)), .. newer.Sessions], Earlier = earlier };
     }
 
+    /// <summary>The held scan after we archived or unarchived a Codex thread: the flag, and the rollout where it is now.</summary>
+    public static StorageInventoryResult CodexArchived(StorageInventoryResult held, string profileId, string threadId, bool archived, string? rollout) =>
+        held with
+        {
+            Sessions = held.Sessions.Select(s =>
+            {
+                if (s.Harness != "codex" || !Same.Equals(s.Id, threadId) || s.Profiles.Count == 0 || !Same.Equals(s.Profiles[0].Id, profileId)) return s;
+                var parts = s.Parts.Select(p => p.Role != "rollout" || rollout is null ? p : Measured(p with { Path = rollout }) ?? p).ToList();
+                return s with { Parts = parts, Bytes = parts.Sum(p => p.Bytes), Flags = s.Is with { CodexArchived = archived } };
+            }).ToList(),
+        };
+
     /// <summary>The held scan without sessions that were removed.</summary>
     public static StorageInventoryResult Remove(StorageInventoryResult held, IReadOnlyList<string> keys)
     {

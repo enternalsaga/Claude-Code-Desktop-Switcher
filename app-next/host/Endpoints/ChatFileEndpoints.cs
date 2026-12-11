@@ -119,7 +119,7 @@ public static class ChatFileEndpoints
                 return Claude(chat, name, claudeProjects);
             case "codex":
                 if (Listed(CodexEndpoints.Cached(profileId)) is not { } thread) return null;
-                var codex = CodexServices.Windows().Profiles.Get().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
+                var codex = CodexServices.Windows().Profiles.Known().FirstOrDefault(p => p.Id.Equals(profileId, StringComparison.OrdinalIgnoreCase));
                 return codex is null ? null : Codex(thread, codex.Name, MirrorServices.CodexChat(codex, thread.ChatId)?.RolloutPath);
             case "agy":
                 if (Listed(AntigravityEndpoints.Cached(profileId)) is not { } talk) return null;

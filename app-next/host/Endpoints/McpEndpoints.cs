@@ -24,7 +24,7 @@ public sealed record McpServices(
         return new McpServices(
             McpCli.Runner(exe => exe == "codex" ? codex.App.Find().CodexExe : null),
             McpRegister.ServerPath(Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), ".."))), McpCli.Resolve("node"),
-            () => codex.Profiles.Get(),
+            () => codex.Profiles.Known(),
             McpAgyConfig.DefaultPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             () => agy.Profiles.Get().Any(p => p.Pid is not null));
     }

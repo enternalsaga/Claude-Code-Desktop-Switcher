@@ -130,10 +130,29 @@ function finished(title: string, view: StorageApplyView, rescanning = false) {
   phase.value = { kind: 'results', title: `${title}: result`, view };
 }
 
+/** Codex's own archive taken back (UI-42B): no plan or question, it only shows the chats again. */
+export async function unarchive(keys: string[]) {
+  if (!keys.length || phase.value?.kind === 'busy') return;
+  say = (text) => (problem.value = text);
+  problem.value = '';
+  notice.value = '';
+  try {
+    busy('Unarchiving…');
+    const view = await call('codexStorage.unarchive', { keys });
+    const done = new Set(view.results.filter((r) => r.status === 'done').map((r) => r.key));
+    const now = scan.value;
+    if (now) scan.value = { ...now, sessions: now.sessions.map((s) => (done.has(s.key) ? { ...s, archived: false } : s)) };
+    finished('Unarchive', view, true);
+  } catch (error) {
+    fail(error);
+  }
+}
+
 export async function planArchived(action: ArchivedAction) {
   const row = selected.value;
   if (!row || phase.value?.kind === 'busy') return;
   const params = { action, source: row.source, key: row.key, archivedAt: row.archivedAt };
+  say = (text) => (problem.value = text);
   problem.value = '';
   notice.value = '';
   try {

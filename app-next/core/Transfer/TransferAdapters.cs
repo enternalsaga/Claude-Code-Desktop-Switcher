@@ -66,11 +66,11 @@ public sealed class CodexTransfer(Func<bool> installed, CodexProfiles profiles, 
 {
     public string Name => "codex";
     public bool Installed() => installed();
-    public IReadOnlyList<TransferProfile> Profiles() => profiles.Get().Select(p => new TransferProfile(Name, p.Id, p.Name)).ToList();
+    public IReadOnlyList<TransferProfile> Profiles() => profiles.Known().Select(p => new TransferProfile(Name, p.Id, p.Name)).ToList();
     public bool ImportsClaude => true;
     public bool NeedsClose(string profileId) => !guard.TestCodex(Profile(profileId).IsDefault, Profile(profileId).UserDataDir).Idle;
 
-    private CodexProfile Profile(string id) => profiles.Get(includeTest: true).FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+    private CodexProfile Profile(string id) => profiles.Known(includeTest: true).FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
         ?? throw new IOException($"There is no Codex profile '{id}'.");
 
     public void Export(string profileId, string chatId, string bundlePath)
