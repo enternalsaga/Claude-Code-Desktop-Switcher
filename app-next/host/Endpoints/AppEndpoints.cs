@@ -9,7 +9,7 @@ public sealed record PingResult(string Reply);
 public sealed record AppInfo(string? AppUserModelId, int Pid, bool WritesBlocked);
 
 [Bridge("profiles.list")] public sealed record ProfilesListRequest : IRequest<IReadOnlyList<ProfileSummary>>;
-public sealed record ProfileSummary(string Id, string Name, bool IsDefault);
+public sealed record ProfileSummary(string Id, string Name, bool IsDefault, string? Account);
 
 [Bridge("locks.who")] public sealed record LocksWhoRequest(string ProfileId) : IRequest<LockHolders>;
 public sealed record LockHolders(string File, IReadOnlyList<FileHolder> Holders);
@@ -17,14 +17,14 @@ public sealed record LockHolders(string File, IReadOnlyList<FileHolder> Holders)
 [Bridge("ui.rendered")] public sealed record UiRenderedRequest(int Rows, double RenderMs) : IRequest<UiRendered>;
 public sealed record UiRendered(long SinceStartMs);
 
-/// <summary>The app's own methods and the profile list. Everything here only reads.</summary>
+/// <summary>The app's own methods and the profile list. Only the list writes: it remembers Claude Code's account (UI-31).</summary>
 public static class AppEndpoints
 {
     public static void Register(Dispatcher calls, HostContext host)
     {
         calls.Handle<PingRequest, PingResult>(_ => Task.FromResult(new PingResult(Pong())));
         calls.Handle<AppInfoRequest, AppInfo>(_ => Task.FromResult(new AppInfo(Win32.GetWindowAppId(host.WindowHandle()), Environment.ProcessId, calls.WritesBlocked)));
-        calls.Handle<ProfilesListRequest, IReadOnlyList<ProfileSummary>>(_ => Task.Run(ListProfiles));
+        calls.Handle<ProfilesListRequest, IReadOnlyList<ProfileSummary>>(_ => Task.Run(() => ListProfiles(!calls.WritesBlocked)));
         calls.Handle<LocksWhoRequest, LockHolders>(r => Task.Run(() => WhoLocks(r.ProfileId)));
         calls.Handle<UiRenderedRequest, UiRendered>(r =>
         {
@@ -45,8 +45,15 @@ public static class AppEndpoints
     }
 
     // without status, so Windows is not asked for processes
-    private static IReadOnlyList<ProfileSummary> ListProfiles() =>
-        ProfilesList.Local().Get(skipStatus: true).Select(p => new ProfileSummary(p.Id, p.Name, p.IsDefault)).ToList();
+    private static IReadOnlyList<ProfileSummary> ListProfiles(bool mayWrite)
+    {
+        var all = ProfilesList.Local();
+        var cli = ProfileAccounts.ClaudeCode(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude.json"));
+        var settings = new SettingsStore(Path.Combine(InstallFolders.Current().LocalAppData, "ClaudeProfiles", "settings.json"));
+        var known = ProfileAccounts.Remember(settings, cli, mayWrite);
+        return all.Get(skipStatus: true)
+            .Select(p => new ProfileSummary(p.Id, p.Name, p.IsDefault, ProfileAccounts.ClaudeProfile(all.SessionRoot(p), known))).ToList();
+    }
 
     private static LockHolders WhoLocks(string profileId)
     {

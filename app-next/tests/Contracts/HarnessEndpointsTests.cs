@@ -79,7 +79,10 @@ public sealed class HarnessEndpointsTests : IDisposable
     [Fact]
     public async Task CodexListsItsProfilesAndLaunchAndRepairAreGated()
     {
+        Directory.CreateDirectory(f.At(".codex"));
+        File.WriteAllText(f.At(@".codex\config.toml"), "model_provider = \"local\"");
         var listed = (await Send("codex.profiles", new { })).GetProperty("result").GetProperty("profiles");
+        Assert.Equal("API key", listed[0].GetProperty("account").GetString());
         Assert.Equal("Default", listed[0].GetProperty("id").GetString());
         Assert.False(listed[0].GetProperty("running").GetBoolean());
         Assert.Equal("codex", listed[0].GetProperty("quota").GetProperty("harness").GetString());

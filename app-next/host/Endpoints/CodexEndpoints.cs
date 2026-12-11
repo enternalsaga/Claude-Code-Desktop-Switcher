@@ -24,7 +24,7 @@ public sealed record HarnessActions(bool Rename, bool Shortcuts, bool Remove);
 /// <paramref name="Can"/> and <paramref name="SignedIn"/> are said for Antigravity only; SignedIn only for an added account.
 /// </summary>
 public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota,
-    HarnessActions? Can = null, bool? SignedIn = null);
+    HarnessActions? Can = null, bool? SignedIn = null, string? Account = null);
 /// <summary><paramref name="Installed"/> is false where the app itself is not on this computer: the tray then leaves it out.</summary>
 public sealed record HarnessProfilesResult(IReadOnlyList<HarnessProfile> Profiles, bool Installed = true);
 
@@ -99,7 +99,8 @@ public static class CodexEndpoints
 
     private static HarnessProfilesResult List(CodexServices s) => new(s.Profiles.Get().Select(p => new HarnessProfile(
         p.Id, p.Name, p.IsDefault, p.Pid is not null,
-        Quotas.Read("codex", new QuotaProfile(p.Id, p.Name, CodexHome: p.CodexHome), DateTime.UtcNow))).ToList(), s.App.Find().Installed);
+        Quotas.Read("codex", new QuotaProfile(p.Id, p.Name, CodexHome: p.CodexHome), DateTime.UtcNow),
+        Account: ProfileAccounts.Codex(p.CodexHome))).ToList(), s.App.Find().Installed);
 
     // "codex login" is waited for, so this answers only when the sign-in ended
     private static ProfileRunResult AddAccount(CodexServices s, string name)

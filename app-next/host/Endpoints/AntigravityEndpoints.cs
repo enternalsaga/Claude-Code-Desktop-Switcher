@@ -18,7 +18,8 @@ public sealed record AgyQuotaResult(string? CapturedAt, IReadOnlyList<AgyUsageGr
 
 /// <summary>What the Antigravity methods work with. Tests give temp folders and doubles, so no test starts Antigravity.</summary>
 public sealed record AgyServices(
-    AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders, AgyUsage Usage)
+    AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders, AgyUsage Usage,
+    string AppData = "")
 {
     /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
     public static AgyServices Windows()
@@ -35,7 +36,7 @@ public sealed record AgyServices(
             ProfileShortcuts.UserDirectories(), new AgyUsage(
                 () => AgyUsage.FindCli(Environment.GetEnvironmentVariable("PATH"), folders.LocalAppData,
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
-                AgyUsage.Run, Path.Combine(root, ".switcher", "agy-quota")));
+                AgyUsage.Run, Path.Combine(root, ".switcher", "agy-quota")), folders.AppData);
     }
 }
 
@@ -82,7 +83,11 @@ public static class AntigravityEndpoints
     // the IDE has launch only; the app of the computer cannot be removed
     private static HarnessProfile Row(AgyServices s, AgyProfile p) => new(p.Id, p.Name, p.IsDefault, p.Pid is not null,
         Quotas.Read("antigravity", s.Usage.Quota(p), DateTime.UtcNow), new(p.Kind == "app", p.Kind == "app", !p.IsDefault),
-        AgyApp.SignedIn(p));
+        AgyApp.SignedIn(p), ProfileAccounts.Antigravity(DataDir(p, s.AppData)));
+
+    // an added account runs on its own folder; the two apps keep theirs under %APPDATA%
+    private static string? DataDir(AgyProfile p, string appData) =>
+        p.UserDataDir ?? (appData.Length == 0 ? null : Path.Combine(appData, p.Id == "ide" ? "Antigravity IDE" : "Antigravity"));
 
     private static ProfileRunResult AddAccount(AgyServices s, string name)
     {

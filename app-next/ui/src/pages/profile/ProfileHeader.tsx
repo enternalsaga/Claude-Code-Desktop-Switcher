@@ -65,7 +65,7 @@ export function ProfileHeader({ profile }: { profile: ShellProfile }) {
   const doing = busy.value[profile.key];
   const menu = profileMenu(profile);
   const label = harnesses.find((h) => h.id === profile.harness)!.label;
-  const meta = [label, profile.running ? 'running' : 'idle', profile.isOriginal && 'your original', profile.signedIn === false && 'not signed in yet'].filter(Boolean).join(' · ');
+  const meta = [label, profile.running ? 'running' : 'idle', profile.isOriginal && 'your original', profile.signedIn === false && 'not signed in yet', profile.account].filter(Boolean).join(' · ');
   return (
     <div class="ph">
       <div class="tl">

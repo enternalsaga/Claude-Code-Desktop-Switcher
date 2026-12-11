@@ -27,7 +27,7 @@ const resets = (q: ProfileQuota | null) => (q?.harness === 'codex' && !q.stale &
 const initials = (name: string) => name.split(/\s+/).map((w) => (/^\d+$/.test(w) ? w : w[0]?.toUpperCase())).join('').slice(0, 3);
 
 const title = (harness: string, p: ShellProfile) =>
-  [harness, p.name, p.signedIn === false && 'not signed in yet', p.quota && quotaLine(p.quota), asOf(p.quota), resets(p.quota), p.quota?.note].filter(Boolean).join(' · ');
+  [harness, p.name, p.account, p.signedIn === false && 'not signed in yet', p.quota && quotaLine(p.quota), asOf(p.quota), resets(p.quota), p.quota?.note].filter(Boolean).join(' · ');
 
 const isOn = (p: ShellProfile) => page.value === 'chats' && selected.value === p.key;
 
@@ -80,6 +80,7 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
         </span>
         {(asOf(p.quota) || resets(p.quota)) && <span class="rs">{asOf(p.quota) || resets(p.quota)}</span>}
       </span>
+      {p.account && <span class="ac">{p.account}</span>}
       {p.quota && (
         <span class="qb">
           <Bar window="5h" value={used(p.quota.fiveHour)} />

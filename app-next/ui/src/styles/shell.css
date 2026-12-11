@@ -12,6 +12,7 @@
 .pr.on .nm{font-weight:600}
 .nm{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .rs{font:11px var(--fm);color:var(--muted);font-weight:400}
+.ac{grid-column:2;font:400 11px/14px var(--fm);color:var(--muted);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--bar);flex:none;display:inline-block}
 .dot.run{background:var(--run);border-color:var(--run)}
 .qb{grid-column:2;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px 0 1px}
@@ -49,3 +50,4 @@
 .ph h1{margin:0;font:600 20px/1.15 var(--fs)}
 .meta{color:var(--muted)}
 .tl{flex:1;min-width:0}
+.tl .meta{overflow-wrap:anywhere}

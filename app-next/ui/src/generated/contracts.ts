@@ -281,6 +281,7 @@ export interface HarnessProfile {
   quota: ProfileQuota | null;
   can: HarnessActions | null;
   signedIn: boolean | null;
+  account: string | null;
 }
 
 export interface HarnessProfilesResult {
@@ -534,6 +535,7 @@ export interface ProfileSummary {
   id: string;
   name: string;
   isDefault: boolean;
+  account: string | null;
 }
 
 export interface ProfileWriteResult {

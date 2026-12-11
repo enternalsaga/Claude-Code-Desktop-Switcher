@@ -23,6 +23,8 @@ export interface ShellProfile {
   /** Antigravity only: what may be done with the row, and whether an added account has signed in. */
   can?: HarnessActions | null;
   signedIn?: boolean | null;
+  /** Who the profile is signed in as; null when that cannot be told. */
+  account?: string | null;
 }
 
 export interface Notice {
@@ -132,7 +134,7 @@ export async function refresh() {
     const [found, { quotas }] = await Promise.all([call('profiles.list'), call('quota.all')]);
     const list = found.map((p) => {
       const key = `claude|${p.id}`;
-      return { id: p.id, key, harness: 'claude' as const, name: p.name, isOriginal: p.isDefault, running: known.get(key) ?? false, quota: quotas.find((q) => q.profileId === p.id) ?? null };
+      return { id: p.id, key, harness: 'claude' as const, name: p.name, isOriginal: p.isDefault, running: known.get(key) ?? false, account: p.account, quota: quotas.find((q) => q.profileId === p.id) ?? null };
     });
     if (run !== latest) return;
     // the other harnesses keep what was read before until their new list is there

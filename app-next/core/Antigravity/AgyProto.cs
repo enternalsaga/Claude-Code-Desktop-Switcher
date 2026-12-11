@@ -19,6 +19,41 @@ public static class AgyProto
         return Walk(bytes, 0, bytes.Length, "", 0, leaves) ? leaves : null;
     }
 
+    /// <summary>The bytes of a length-delimited field, one number per level; null when it is not there.</summary>
+    public static byte[]? Field(byte[] message, params int[] path)
+    {
+        var current = message;
+        foreach (var number in path)
+        {
+            var found = Child(current, number);
+            if (found is null) return null;
+            current = found;
+        }
+        return current;
+    }
+
+    private static byte[]? Child(byte[] b, int number)
+    {
+        var p = 0;
+        while (p < b.Length)
+        {
+            if (!Varint(b, ref p, b.Length, out var tag)) return null;
+            switch (tag & 7)
+            {
+                case 0: if (!Varint(b, ref p, b.Length, out _)) return null; break;
+                case 1: p += 8; break;
+                case 5: p += 4; break;
+                case 2:
+                    if (!Varint(b, ref p, b.Length, out var length) || length > (ulong)(b.Length - p)) return null;
+                    if ((int)(tag >> 3) == number) return b.AsSpan(p, (int)length).ToArray();
+                    p += (int)length;
+                    break;
+                default: return null;
+            }
+        }
+        return null;
+    }
+
     private static bool Varint(byte[] b, ref int p, int end, out ulong value)
     {
         value = 0;
