@@ -37,7 +37,7 @@ public sealed class AntigravityAppTests : IDisposable
     {
         profiles = new AgyProfiles(fx.At("Programs"), fx.At("user"), new SettingsStore(fx.At("settings.json")),
             exe => fx.Map.AntigravityProfiles(exe, fresh: true), _ => "1.2.3");
-        app = new AgyApp(profiles, system, fx.Guard);
+        app = new AgyApp(profiles, system, fx.Guard, fx.LoginLock);
         fx.Temp.Write(@"Programs\Antigravity\Antigravity.exe", "");
         fx.Temp.Write(@"Programs\Antigravity\resources\bin\language_server.exe", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE");
         Directory.CreateDirectory(fx.At("user"));
@@ -149,7 +149,7 @@ public sealed class AntigravityAppTests : IDisposable
         using var release = new ManualResetEventSlim();
         var other = new Thread(() =>
         {
-            using var mutex = new Mutex(false, @"Local\HarnessSwitcher-AgyLogin");
+            using var mutex = new Mutex(false, fx.LoginLock);
             mutex.WaitOne();
             taken.Set();
             release.Wait();

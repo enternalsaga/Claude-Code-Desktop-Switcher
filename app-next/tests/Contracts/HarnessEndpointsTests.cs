@@ -182,7 +182,7 @@ public sealed class HarnessEndpointsTests : IDisposable
             {
                 var agy = new AgyProfiles(f.At("programs"), f.At("user"), _ => null, _ => "1.0");
                 var guard = new ProfileGuard(f.Map);
-                return new AgyServices(agy, new AgyApp(agy, new Opened(opened), guard), guard,
+                return new AgyServices(agy, new AgyApp(agy, new Opened(opened), guard, f.LoginLock), guard,
                     new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), [], new AgyUsage(() => null, AgyUsage.Run, f.At("agy-quota")));
             });
 
@@ -200,7 +200,7 @@ public sealed class HarnessEndpointsTests : IDisposable
         var guard = new ProfileGuard(f.Map);
         var profiles = new AgyProfiles(f.At("programs"), f.At("user"), new SettingsStore(f.At("agy-settings.json")),
             exe => f.Map.AntigravityProfiles(exe, fresh: true), _ => "1.0");
-        return new(profiles, new AgyApp(profiles, new Opened(opened), guard), guard,
+        return new(profiles, new AgyApp(profiles, new Opened(opened), guard, f.LoginLock), guard,
             new LauncherCommand(f.At("ClaudeSwitcher.ps1"), @"C:\Windows", Headless: true), [f.At("desktop")], new AgyUsage(() => null, AgyUsage.Run, f.At("agy-quota")));
     }
 

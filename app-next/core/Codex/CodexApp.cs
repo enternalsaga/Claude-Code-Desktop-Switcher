@@ -62,7 +62,8 @@ public sealed class WindowsCodexSystem : ICodexSystem
 }
 
 /// <summary>Find, launch, sign in and shortcut (src\Harness.Codex.Profiles.ps1). auth.json is only tested for, never read.</summary>
-public sealed class CodexApp(CodexProfiles profiles, ICodexSystem system, Func<int, bool> showWindow)
+/// <param name="loginLock">"codex login" has one fixed port, so one at a time, machine wide. Tests give a name of their own.</param>
+public sealed class CodexApp(CodexProfiles profiles, ICodexSystem system, Func<int, bool> showWindow, string? loginLock = null)
 {
     private const string LoginMutex = @"Local\HarnessSwitcher-CodexLogin";
 
@@ -120,7 +121,7 @@ public sealed class CodexApp(CodexProfiles profiles, ICodexSystem system, Func<i
     public string Login(CodexProfile profile)
     {
         var codex = Find().CodexExe ?? throw new CodexException("Could not find codex.exe (neither in the Codex app nor on PATH).");
-        using var mutex = new Mutex(false, LoginMutex);
+        using var mutex = new Mutex(false, loginLock ?? LoginMutex);
         var held = false;
         try
         {

@@ -36,7 +36,8 @@ public sealed class WindowsAgySystem(Func<int, bool> showWindow) : IAgySystem
 /// Start, add account and shortcut of Antigravity. The two apps are started as the user would; an isolated profile gets its
 /// own user folder and Electron folder. The sign-in token of a profile is only tested for, never read.
 /// </summary>
-public sealed class AgyApp(AgyProfiles profiles, IAgySystem system, ProfileGuard guard)
+/// <param name="loginLock">One account is added at a time, machine wide. Tests give a name of their own.</param>
+public sealed class AgyApp(AgyProfiles profiles, IAgySystem system, ProfileGuard guard, string? loginLock = null)
 {
     private const string LoginMutex = @"Local\HarnessSwitcher-AgyLogin";
     private static readonly string[] Inherited = ["ANTIGRAVITY_GEMINI_DIR", "ANTIGRAVITY_APP_DATA_DIR", "JETSKI_OAUTH_TOKEN"];
@@ -82,7 +83,7 @@ public sealed class AgyApp(AgyProfiles profiles, IAgySystem system, ProfileGuard
     /// </summary>
     public string AddAccount(string name)
     {
-        using var mutex = new Mutex(false, LoginMutex);
+        using var mutex = new Mutex(false, loginLock ?? LoginMutex);
         var held = false;
         try
         {

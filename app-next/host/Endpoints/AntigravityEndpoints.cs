@@ -21,16 +21,38 @@ public sealed record AgyServices(
     AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders, AgyUsage Usage,
     string AppData = "")
 {
-    /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
+    /// <summary>
+    /// Made anew for each call: the process map is a cache and not shared between threads. Asks Windows again whenever the
+    /// last answer is old, so it fits a job that goes on for a while (the chat transfer).
+    /// </summary>
     public static AgyServices Windows()
+    {
+        var live = new WmiProcessSource();
+        var map = new RunningMap(live);
+        return Over(exe => map.AntigravityProfiles(exe), new ProfileGuard(map));
+    }
+
+    /// <summary>For one request of the page, and dropped with it: the list takes both apps from one query (UI-41).</summary>
+    public static AgyServices ForRequest()
+    {
+        var (list, guard) = ProcessChecks(new WmiProcessSource());
+        return Over(list, guard);
+    }
+
+    /// <summary>The list reads one snapshot, taken on first use; the guard, asked right before a write, never does.</summary>
+    public static (Func<string, AgyRunning> List, ProfileGuard Guard) ProcessChecks(IProcessSource live)
+    {
+        var seen = new RunningMap(new ProcessSnapshot(live));
+        return (exe => seen.AntigravityProfiles(exe), new ProfileGuard(new RunningMap(live)));
+    }
+
+    private static AgyServices Over(Func<string, AgyRunning> running, ProfileGuard guard)
     {
         var folders = InstallFolders.Current();
         var root = Path.Combine(folders.LocalAppData, "ClaudeProfiles");
-        var map = new RunningMap(new WmiProcessSource());
         var profiles = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new SettingsStore(Path.Combine(root, "settings.json")),
-            exe => map.AntigravityProfiles(exe));
-        var guard = new ProfileGuard(map);
+            running);
         var app = new AgyApp(profiles, new WindowsAgySystem(new WindowsClaudeShell().ShowWindow), guard);
         return new AgyServices(profiles, app, guard, ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
             ProfileShortcuts.UserDirectories(), new AgyUsage(
@@ -51,7 +73,7 @@ public static class AntigravityEndpoints
 
     public static void Register(Dispatcher calls, Func<AgyServices>? services = null)
     {
-        var get = services ?? AgyServices.Windows;
+        var get = services ?? AgyServices.ForRequest;
         calls.Handle<AgyProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() =>
         {
             var s = get();

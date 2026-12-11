@@ -8,6 +8,8 @@ public sealed class AntigravityFixture : IProcessSource, IDisposable
 {
     public readonly TempFolder Temp = new();
     public readonly List<ProcessInfo> Processes = [];
+    /// <summary>A sign-in lock of this test alone: with the real name another test, or another run, makes it "busy".</summary>
+    public string LoginLock { get; } = @"Local\SwitcherTest-Login-" + Guid.NewGuid().ToString("N");
 
     public AntigravityFixture()
     {

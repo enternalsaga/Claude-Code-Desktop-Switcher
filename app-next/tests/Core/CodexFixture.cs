@@ -18,9 +18,11 @@ public sealed class CodexFixture : IProcessSource, ICodexSystem, IDisposable
     {
         Settings = new SettingsStore(At("settings.json"));
         Profiles = new CodexProfiles(Temp.Path, Settings, () => Map.Codex(fresh: true), new ProfileGuard(Map = new RunningMap(this)));
-        App = new CodexApp(Profiles, this, _ => true);
+        App = new CodexApp(Profiles, this, _ => true, LoginLock);
     }
 
+    /// <summary>A sign-in lock of this test alone: with the real name another test, or another run, makes it "busy".</summary>
+    public string LoginLock { get; } = @"Local\SwitcherTest-Login-" + Guid.NewGuid().ToString("N");
     public SettingsStore Settings { get; }
     public RunningMap Map { get; private set; } = null!;
     public CodexProfiles Profiles { get; }

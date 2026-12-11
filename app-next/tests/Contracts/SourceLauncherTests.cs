@@ -80,8 +80,17 @@ public sealed class SourceLauncherTests
             using var process = Process.Start(start)!;
             if (!process.WaitForExit(60_000)) { process.Kill(entireProcessTree: true); Assert.Fail("The script did not end."); }
             // without -Wait the host may still be writing
-            Assert.True(SpinWait.SpinUntil(() => File.Exists(got), 20_000), "The host was not started.");
-            return (process.ExitCode, File.ReadAllLines(got));
+            string[] args = [];
+            Assert.True(SpinWait.SpinUntil(() => TryRead(got, out args), 20_000), "The host was not started.");
+            return (process.ExitCode, args);
+        }
+
+        // there is not yet readable: the host's rename shows the file while it still has it open
+        private static bool TryRead(string file, out string[] lines)
+        {
+            lines = [];
+            try { lines = File.ReadAllLines(file); return true; }
+            catch (IOException) { return false; }
         }
 
         public void Dispose() => temp.Dispose();

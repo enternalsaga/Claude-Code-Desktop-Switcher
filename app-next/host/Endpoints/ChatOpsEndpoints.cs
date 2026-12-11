@@ -131,7 +131,7 @@ public static class ChatOpsEndpoints
 
         public IReadOnlyList<string> CliFolders()
         {
-            try { return ClaudeCliFolders.Find(new WmiProcessSource(), RunningMap.DesktopExePattern(Install.Exe, Install.IsMsix)); }
+            try { return ClaudeCliFolders.Find(new ProcessSnapshot(new WmiProcessSource()), RunningMap.DesktopExePattern(Install.Exe, Install.IsMsix)); }
             // not knowing blocks: '*' stands for a CLI whose folder could not be read
             catch (Exception ex) when (ex is System.Management.ManagementException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return ["*"]; }
         }
