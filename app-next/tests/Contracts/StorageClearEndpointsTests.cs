@@ -142,6 +142,24 @@ public sealed class StorageClearEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task AChatOnlyTheCacheStillHasIsSaidToBeGoneForGood()
+    {
+        CodexChatClearEditsItself();
+        var home = Path.Combine(temp.Path, "codex");
+        foreach (var rollout in Directory.GetFiles(Path.Combine(home, "sessions"), "*.jsonl", SearchOption.AllDirectories)) File.Delete(rollout);
+        CodexFixture.Execute(Path.Combine(home, "thread_history_1.sqlite"), $"insert into thread_items (thread_id) values ('{Id}')");
+
+        var plan = await Plan(Codex);
+
+        Assert.Equal("frees no space", Text(Assert.Single(plan.GetProperty("rows").EnumerateArray()), "note"));
+        var text = Text(plan, "text");
+        Assert.Contains("1 of them exists only in Codex's cache: their history is deleted for good, nothing goes to the Recycle Bin.", text);
+        Assert.DoesNotContain("Codex resets such a chat itself", text);
+        Assert.DoesNotContain("cached copy", text);
+        Assert.Equal(("done", "only Codex's cached copy existed; it is removed"), await Apply(Codex));
+    }
+
+    [Fact]
     public async Task AChatWhoseDatabaseCannotBeReadIsRefusedInThePlan()
     {
         CodexChat();

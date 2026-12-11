@@ -1,7 +1,8 @@
 namespace Switcher.Core;
 
-/// <summary>What Clear would do to one chat: why it is refused ("" when it is not), and the bytes its history files hold.</summary>
-public sealed record ClearPreview(string Refusal, long Bytes = 0, bool FreesNoSpace = false);
+/// <summary>What Clear would do to one chat: why it is refused ("" when it is not), and the bytes its history files hold.
+/// <c>CacheOnly</c>: only Codex's cache still has the history, so nothing of it can be brought back.</summary>
+public sealed record ClearPreview(string Refusal, long Bytes = 0, bool FreesNoSpace = false, bool CacheOnly = false);
 
 public sealed partial class StorageClearer
 {
@@ -82,6 +83,7 @@ public sealed partial class StorageClearer
     {
         if (DirectFiles(session, CodexHome(session), out var rollout, out var mode, out var busy))
         {
+            if (rollout.Length == 0) return new("", FreesNoSpace: true, CacheOnly: true);
             if (Emptied(rollout, mode, session.Id) is not null) return new("", RolloutFiles(rollout).Sum(path => new FileInfo(path).Length));
         }
         else if (busy.Length > 0) return new(busy);

@@ -409,6 +409,62 @@ public sealed partial class StorageClearerCodexFilesTests : IDisposable
         Assert.Equal(("", new FileInfo(packed).Length, false), (preview.Refusal, preview.Bytes, preview.FreesNoSpace));
     }
 
+    private const string CacheOnly = "only Codex's cached copy existed; it is removed";
+
+    private StorageResult ClearGone(StorageGuardOptions? options = null) => Assert.Single(
+        new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", Home)] }, Probes()) { BusyTimeoutMs = 200 }
+            .Clear([Session()], options ?? new()));
+
+    [Fact]
+    public void AThreadWithoutARolloutLosesItsCacheRowsAndTitle()
+    {
+        Seed("paginated");
+        File.Delete(Rollout(A));
+        var other = File.ReadAllBytes(Rollout(B));
+
+        var result = ClearGone(new(new StorageRunning(Codex: ["Default"])));
+
+        Assert.Equal((true, true, CacheOnly), (result.Ok, result.FreesNoSpace, result.Reason));
+        Assert.Empty(result.Warnings);
+        Assert.Equal(["0000"], Cached(HistoryFile, A));
+        Assert.Equal(["1111"], Cached(HistoryFile, B));
+        Assert.Equal(["(cleared)|(cleared)"], Query(StateFile, $"select title || '|' || first_user_message from threads where id='{A}'"));
+        Assert.Equal([$"MANGO {B}"], Query(StateFile, $"select title from threads where id='{B}'"));
+        Assert.Equal(other, File.ReadAllBytes(Rollout(B)));
+        Assert.False(File.Exists(Rollout(A)));
+        Assert.Empty(f.Recycled);
+        Assert.Equal("already-empty", ClearGone().Reason);
+    }
+
+    [Fact]
+    public void ACacheThatIsBusyLeavesAThreadWithoutARolloutAsItWas()
+    {
+        Seed("paginated");
+        File.Delete(Rollout(A));
+        CodexFixture.Execute(HistoryFile, "pragma journal_mode = wal");
+        using (new Held(HistoryFile, "begin immediate"))
+        {
+            var result = ClearGone();
+
+            Assert.Equal((false, true, "Codex is busy; try again"), (result.Ok, result.Skipped, result.Reason));
+        }
+        Assert.Equal(["1111"], Cached(HistoryFile, A));
+        Assert.Equal([$"MANGO {A}"], Query(StateFile, $"select title from threads where id='{A}'"));
+    }
+
+    [Fact]
+    public void AThreadWithoutARolloutFreesNoSpaceInThePlanWhileCodexRuns()
+    {
+        Seed("paginated");
+        File.Delete(Rollout(A));
+        var clearer = new StorageClearer(f.Roots with { CodexHomes = [new("Default", "Default", Home)] }, Probes());
+
+        var preview = clearer.Preview(Session(), new(new StorageRunning(Codex: ["Default"])));
+
+        Assert.Equal(("", 0L, true), (preview.Refusal, preview.Bytes, preview.FreesNoSpace));
+        Assert.Equal(["1111"], Cached(HistoryFile, A));
+    }
+
     // Opt-in, not part of the check: SWITCHER_CODEX_CLEAR = "<throwaway CODEX_HOME below %TEMP%>|<thread id>,...[|zst]";
     // zst compresses the rollouts of those threads first, as Codex does with older ones
     [Fact]

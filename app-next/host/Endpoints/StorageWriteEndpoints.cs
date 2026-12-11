@@ -163,9 +163,12 @@ public static class StorageWriteEndpoints
     {
         var text = $"Clear {rows.Count} chat{(rows.Count == 1 ? "" : "s")}: their history goes to the Recycle Bin; the chats stay in the list, empty. " +
                    $"Frees {Size(rows.Where(p => !p.FreesNoSpace).Sum(p => p.Bytes))}.";
-        if (rows.Count(p => p.FreesNoSpace) is > 0 and var none)
+        if (rows.Count(p => p.FreesNoSpace && !p.CacheOnly) is > 0 and var none)
             text += $"\n\n{none} of them free{(none == 1 ? "s" : "")} no space: Codex resets such a chat itself and keeps its old files, " +
                     "so nothing of it goes to the Recycle Bin.";
+        if (rows.Count(p => p.CacheOnly) is > 0 and var cacheOnly)
+            text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: their history is deleted for good, " +
+                    "nothing goes to the Recycle Bin.";
         text += "\n\nNo archive is made: it cannot be undone from the Archived view, only from the Recycle Bin.";
         // a chat whose files Clear edits itself loses its rows of the history cache, which no Recycle Bin gets
         if (sessions.Zip(rows).Any(c => c.First.Harness == "codex" && !c.Second.FreesNoSpace))

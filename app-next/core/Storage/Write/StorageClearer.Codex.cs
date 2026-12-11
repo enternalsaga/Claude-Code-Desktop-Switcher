@@ -33,7 +33,8 @@ public sealed partial class StorageClearer
     /// is replaced. Null when the files are not the ones this was built for: then Codex is asked to revert the chat.
     /// Both databases are shared by every chat and can be gigabytes, so each is edited where it is, in one transaction, and
     /// only the rollout is copied. Only the active rollout is replaced: an older one left by a revert keeps its text. A
-    /// compressed twin of a plain rollout goes to the Recycle Bin with it.
+    /// compressed twin of a plain rollout goes to the Recycle Bin with it. A thread whose rollout is gone altogether has
+    /// only its cache rows and its title to lose.
     /// </summary>
     private StorageResult? ClearCodexFiles(StorageSession session, string home, CancellationToken cancel)
     {
@@ -42,6 +43,7 @@ public sealed partial class StorageClearer
         var state = Path.Combine(home, "state_5.sqlite");
         var history = Path.Combine(home, "thread_history_1.sqlite");
         var cached = File.Exists(history);
+        if (rollout.Length == 0) return ForgetCacheOnly(session, state, history);
         if (Emptied(rollout, mode, session.Id) is not var (lines, already)) return null;
         var originals = RolloutFiles(rollout);
         if (already && originals.Count == 1) return StorageArchiver.Skip(session, "already-empty");
@@ -67,21 +69,50 @@ public sealed partial class StorageClearer
 
         // last: if it fails, the chat is already empty and only its old title is left
         List<string> warnings = [];
+        erased &= ClearTitle(state, session.Id, warnings);
+        var reason = "the preview in Codex's list still shows the first message";
+        if (!erased) reason += LaterErase;
+        return new StorageResult(session.Key, true, false, reason, warnings);
+    }
+
+    // nothing on disk but the cache: no rollout to write, and nothing for the Recycle Bin
+    private StorageResult ForgetCacheOnly(StorageSession session, string state, string history)
+    {
+        bool cached;
+        try { cached = HasCache(history, session.Id); }
+        catch (SqliteBusyException) { return StorageArchiver.Skip(session, CodexBusy); }
+        if (!cached) return StorageArchiver.Skip(session, "already-empty");
+        if (!Forget(history, session.Id, out var erased)) return StorageArchiver.Skip(session, CodexBusy);
+        List<string> warnings = [];
+        erased &= ClearTitle(state, session.Id, warnings);
+        var reason = "only Codex's cached copy existed; it is removed";
+        if (!erased) reason += LaterErase;
+        return new StorageResult(session.Key, true, false, reason, warnings) { FreesNoSpace = true };
+    }
+
+    private bool HasCache(string history, string thread)
+    {
+        if (!File.Exists(history)) return false;
+        using var look = new SqliteWriter(history, readOnly: true, BusyTimeoutMs);
+        return CachedTables.Any(table => look.Query($"select 1 from {table} where thread_id = ? limit 1", thread).Count > 0);
+    }
+
+    // false while the old title still waits for a checkpoint
+    private bool ClearTitle(string state, string thread, List<string> warnings)
+    {
         try
         {
             using var edit = new SqliteWriter(state, busyTimeoutMs: BusyTimeoutMs);
             ZeroWhatIsDeleted(edit);
-            edit.Transaction(() => edit.Query("update threads set title = ?, first_user_message = ? where id = ?", Cleared, Cleared, session.Id));
-            erased &= edit.TryCheckpoint();
+            edit.Transaction(() => edit.Query("update threads set title = ?, first_user_message = ? where id = ?", Cleared, Cleared, thread));
+            return edit.TryCheckpoint();
         }
         catch (IOException ex) { warnings.Add($"The chat is cleared, but its title could not be updated: {ex.Message}"); }
-        var reason = "the preview in Codex's list still shows the first message";
-        if (!erased) reason += "; deleted text is erased from the file at Codex's next checkpoint";
-        return new StorageResult(session.Key, true, false, reason, warnings);
+        return true;
     }
 
     /// <summary>
-    /// The read-only gates of the direct edit. False with no <paramref name="busy"/> reason: these are not files it was built
+    /// The read-only gates of the direct edit. True with an empty <paramref name="rollout"/>: the thread has no rollout file. False with no <paramref name="busy"/> reason: these are not files it was built
     /// for, and Codex is asked instead.
     /// </summary>
     private bool DirectFiles(StorageSession session, string home, out string rollout, out string mode, out string busy)
@@ -100,8 +131,11 @@ public sealed partial class StorageClearer
             if (mode is not ("paginated" or "legacy")) return false;
             // Codex compresses an older rollout and leaves rollout_path naming the .jsonl
             rollout = CodexChats.ResolveRollout(path) ?? "";
-            if (!rollout.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) && !rollout.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase)) return false;
-            if (!StorageGuard.PathAllowed(rollout, [Path.Combine(home, "sessions")])) return false;
+            var named = rollout.Length > 0 ? rollout : CodexChats.FromCodexPath(path);
+            if (!named.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) && !named.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!StorageGuard.PathAllowed(named, [Path.Combine(home, "sessions")])) return false;
+            // another file of this thread: the cache is not the only copy, and Codex knows what to do with it
+            if (rollout.Length == 0 && session.Parts.Any(p => p.Role == "rollout" && File.Exists(p.Path))) return false;
             if (File.Exists(history))
             {
                 using var cache = new SqliteWriter(history, readOnly: true, BusyTimeoutMs);
@@ -113,7 +147,7 @@ public sealed partial class StorageClearer
             busy = CodexBusy;
             return false;
         }
-        if (!RolloutFiles(rollout).Any(machine.Locked)) return true;
+        if (rollout.Length == 0 || !RolloutFiles(rollout).Any(machine.Locked)) return true;
         busy = CodexOpen;
         return false;
     }
@@ -146,6 +180,8 @@ public sealed partial class StorageClearer
 
     // the rollout and, when it is plain, a .zst of it that is still there and still holds the whole chat
     private static List<string> RolloutFiles(string rollout) => File.Exists(rollout + ".zst") ? [rollout, rollout + ".zst"] : [rollout];
+
+    private const string LaterErase = "; deleted text is erased from the file at Codex's next checkpoint";
 
     private static bool Packed(string rollout) => rollout.EndsWith(".zst", StringComparison.OrdinalIgnoreCase);
 
