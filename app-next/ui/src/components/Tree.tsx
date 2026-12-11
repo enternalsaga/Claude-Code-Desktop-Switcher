@@ -60,7 +60,7 @@ export function TreeTitle({ node, children }: { node: { depth: number; hasChildr
   return (
     <span class="ttl" style={{ paddingLeft: 6 + node.depth * 18 }}>
       {node.hasChildren ? <span class="tw"><Icon name="chevD" /></span> : <span class="tsp" />}
-      {children}
+      <span class="tn" title={typeof children === 'string' ? children : undefined}>{children}</span>
     </span>
   );
 }

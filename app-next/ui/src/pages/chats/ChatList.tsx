@@ -18,21 +18,21 @@ import { loadSorts, sorts, toggleSort } from './sorts';
 import { toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
-const cols = '30px minmax(0,1fr) 84px 72px 150px 190px';
+const cols = '30px minmax(200px,1fr) 84px 72px 150px 190px';
 // over its numbers, which are right-aligned
 const sizeHead = <span class="num">Size</span>;
 const head = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Move to'];
 // with a pinned chat in the list there is a Mirror column too
-const mirrorCols = '30px minmax(0,1fr) 84px 72px 130px 160px 110px';
+const mirrorCols = '30px minmax(200px,1fr) 84px 72px 130px 160px 110px';
 const mirrorHead = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Mirror', 'Move to'];
-// the From pane of the Transfer view
-const fromCols = '30px minmax(0,1fr) 78px 96px';
+// the From pane of the Transfer view: half a window, so its Title asks for less
+const fromCols = '30px minmax(160px,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
 
 // the merged list says whose each chat is and where it was made
-const allCols = '30px minmax(120px,1fr) 90px 64px 78px 64px 110px 90px';
+const allCols = '30px minmax(200px,1fr) 90px 64px 78px 64px 110px 90px';
 const allHead = ['', 'Title', 'Profile', 'Source', 'Last active', sizeHead, 'Drive', 'Move to'];
-const allMirrorCols = '30px minmax(120px,1fr) 90px 64px 78px 64px 110px 120px 90px';
+const allMirrorCols = '30px minmax(180px,1fr) 90px 64px 78px 64px 110px 120px 90px';
 const allMirrorHead = ['', 'Title', 'Profile', 'Source', 'Last active', sizeHead, 'Drive', 'Mirror', 'Move to'];
 
 // where a row of the list on screen lives: in a merged list, its own profile's list

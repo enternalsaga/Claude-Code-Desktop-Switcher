@@ -2,6 +2,8 @@
 /* ListView */
 .lv{flex:1;min-height:0;margin:0 14px;border:1px solid var(--line);background:var(--panel);overflow:auto;position:relative}
 .lh,.lr{display:grid;grid-template-columns:var(--cols);align-items:center;min-height:24px}
+/* a list too narrow for its columns scrolls sideways: header, rows and group bands keep one width */
+.lh,.lr,.lg{min-width:var(--minw,0)}
 .sh{all:unset;display:flex;align-items:center;gap:2px;width:100%;cursor:pointer}
 .sh:hover{text-decoration:underline}
 .sh>.num{flex:1}
@@ -23,6 +25,7 @@
 .ttl{display:flex !important;align-items:center;gap:3px}
 .ttl.ch{padding-left:24px !important}
 .tw{color:var(--muted)}.tsp{width:14px;flex:none}
+.tn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cx{width:14px;height:14px;accent-color:var(--accent-fill);margin:0 0 0 2px;vertical-align:middle}
 .ds{display:inline-flex !important;align-items:center;gap:5px}
 .ds.ok>.ic,.ds.push>.ic{color:var(--run)}.ds.both>.ic{color:var(--warn)}.ds.off>.ic,.ds.skip>.ic,.ds.here>.ic{color:var(--icon-faint)}.ds.pull>.ic,.ds.newer>.ic{color:var(--info)}.ds.del>.ic{color:var(--err)}

@@ -1,6 +1,7 @@
 // The ListView of the mockup: a sticky header and rows on one column template.
 import type { ComponentChildren, JSX } from 'preact';
 import { Icon } from './Icon';
+import { minWidth } from './listWidth';
 
 /** Which columns sort and how they are sorted now ("key:asc" | "key:desc" | none). */
 export interface Sorting {
@@ -36,7 +37,7 @@ function Head({ cell, name, sort }: { cell: ComponentChildren; name?: string; so
 
 export function ListView({ label, cols, head, children, id, sort }: Props) {
   return (
-    <div class="lv" id={id} role="table" aria-label={label} style={{ '--cols': cols }}>
+    <div class="lv" id={id} role="table" aria-label={label} style={{ '--cols': cols, '--minw': `${minWidth(cols)}px` }}>
       <div class="lh" role="row">
         {head.map((cell, i) => <Head cell={cell} name={sort?.keys[i]} sort={sort} />)}
       </div>

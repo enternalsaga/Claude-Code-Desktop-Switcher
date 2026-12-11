@@ -54,7 +54,7 @@ function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: s
   useEffect(() => void loadSorts(), []);
   const groups = view && sortGroups(view.groups, sorts.value.to, { title: (c: ChatRow) => c.title, active: (c: ChatRow) => c.activity ?? 0 }, pane.data.chats);
   return (
-    <ListView id="to" label={`To ${name}`} cols="minmax(0,1fr) 78px 76px" head={['Title', 'Last active', 'State']}
+    <ListView id="to" label={`To ${name}`} cols="minmax(200px,1fr) 78px 76px" head={['Title', 'Last active', 'State']}
       sort={{ keys: ['title', 'active', undefined], choice: sorts.value.to, onSort: (key) => toggleSort('to', key) }}>
       {groups?.map(({ project, rows }) => (
         <TreeGroup
