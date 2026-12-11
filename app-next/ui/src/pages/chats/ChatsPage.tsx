@@ -1,8 +1,8 @@
 // The chats page of a profile (scenes sc01-sc05, sc18-sc26, P27, P28).
 import { useEffect } from 'preact/hooks';
-import { dragHint } from '../../components/treeDrag/treeDrag';
-import { tickedText } from '../../components/selection';
 import { MergeDialog } from '../../dialogs/merge/MergeDialog';
+import { AllChats, allOf } from './AllChats';
+import { status, StatusText } from './status';
 import { loadedAt, loading, profiles, selected, type ShellProfile } from '../../shell/store';
 import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
@@ -18,18 +18,8 @@ import { AgyQuota } from './harness/AgyQuota';
 import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './store';
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
-import { viewOf, type View } from './view';
+import { viewOf } from './view';
 import './chats.css';
-
-function status(state: ProfileChats, view: View | undefined) {
-  if (!view) return '';
-  const q = state.search.trim();
-  const n = state.ticked.size;
-  const ticks = n ? ` · ${tickedText(n, view.hiddenTicks)}` : '';
-  if (q) return `${view.shown} match “${q}” · ${view.total} chats${ticks}`;
-  const count = view.shown < view.total && state.show !== 'all' ? `${view.shown} of ${view.total}` : view.total;
-  return `${count} chats${ticks}`;
-}
 
 const toCount = (profile: ShellProfile, state: ProfileChats) => {
   const target = targetOf(profile, state.target);
@@ -37,10 +27,12 @@ const toCount = (profile: ShellProfile, state: ProfileChats) => {
   return total === undefined ? '' : ` · To ${total} chats`;
 };
 
-// alone reads the drag, so that the page is not drawn again while the pointer moves
-const StatusText = ({ text }: { text: string }) => <span class="sst">{dragHint.value || text}</span>;
-
 export function ChatsPage() {
+  const all = allOf(selected.value);
+  return all ? <AllChats harness={all} /> : <ProfileChatsPage />;
+}
+
+function ProfileChatsPage() {
   const profile = profiles.value.find((x) => x.key === selected.value) ?? profiles.value[0];
   // a refresh of the shell (F5, the button) reads the chats again too
   const at = loadedAt.value;

@@ -36,6 +36,14 @@ function choose(p: ShellProfile) {
   page.value = 'chats';
 }
 
+const allKey = (h: ShellProfile['harness']) => `${h}|*`;
+const allOn = (h: ShellProfile['harness']) => page.value === 'chats' && selected.value === allKey(h);
+
+function chooseAll(h: ShellProfile['harness']) {
+  selected.value = allKey(h);
+  page.value = 'chats';
+}
+
 const menuAt = signal<{ key: string; x: number; y: number } | null>(null);
 
 // the context-menu key and Shift+F10 come as the same event, some without a pointer: then at the row
@@ -145,6 +153,9 @@ function Rail() {
       {harnesses.filter((h) => profiles.value.some((p) => p.harness === h.id)).map((h) => (
         <>
           <span class="rsep" aria-hidden="true" />
+          <button type="button" class={`rp${allOn(h.id) ? ' on' : ''}`} aria-label={`${h.label} · All chats`} title={`${h.label} · All chats`} onClick={() => chooseAll(h.id)}>
+            All
+          </button>
           {profiles.value.filter((p) => p.harness === h.id).map((p) => (
             <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
               {initials(p.name)}
@@ -187,6 +198,12 @@ function Full() {
               <Icon name={icons[h.id]} />
               {h.label}
             </div>
+            {list.length > 0 && (
+              <button type="button" data-all={h.id} class={`pr${allOn(h.id) ? ' on' : ''}`} aria-current={allOn(h.id) ? 'page' : undefined} title={`${h.label} · every chat of every profile`} onClick={() => chooseAll(h.id)}>
+                <span class="dot all" aria-hidden="true" />
+                <span class="nm">All</span>
+              </button>
+            )}
             {list.map((p) => <ProfileRow key={p.key} harness={h.label} p={p} />)}
             {h.id !== 'claude' && !list.length && <span class="none">Not found on this computer</span>}
             {h.id === 'claude' && (

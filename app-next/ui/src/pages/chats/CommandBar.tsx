@@ -54,13 +54,14 @@ function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why
   );
 }
 
-export function CommandBar({ profile, state, transfer, hidden }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number }) {
+export function CommandBar({ profile, state, transfer, hidden, untick }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number; untick?: () => void }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
   const claude = profile.harness === 'claude';
   const rows = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id));
   const refs = rows.map((c) => ({ id: c.id, title: c.title }));
-  const clear = () => update(chatsId(profile), { ticked: new Set() });
+  // the merged list keeps its ticks apart from the profile's own page
+  const clear = untick ?? (() => update(chatsId(profile), { ticked: new Set() }));
   const from = movable(profile.harness);
   const why = !from ? later : !n ? 'Tick a chat first' : target ? whyNot(profile, target, n) : 'Add another profile first';
   const canMove = !why && !busy();
@@ -78,7 +79,7 @@ export function CommandBar({ profile, state, transfer, hidden }: { profile: Shel
     stageArchive(profile.id, refs);
     clear();
   };
-  const openMerge = (mode: MergeMode) => (mergeFor.value = { profileId: profile.id, mode, chats: rows, data: state.data! });
+  const openMerge = (mode: MergeMode) => (mergeFor.value = { profileId: profile.id, mode, chats: rows, data: state.data!, untick });
   const merges: MenuEntry[] = [
     { label: 'Into the newer', icon: 'merge', onSelect: () => openMerge('newer') },
     { label: 'Content…', icon: 'layers', onSelect: () => openMerge('append') },
@@ -117,7 +118,7 @@ export function CommandBar({ profile, state, transfer, hidden }: { profile: Shel
         <>
           <span class="sep" />
           <Act label="Archive…" icon="archive" onClick={archive} />
-          <Act label="Set parent…" icon="tree" onClick={() => (parentFor.value = { profileId: profile.id, chats: refs, data: state.data! })} />
+          <Act label="Set parent…" icon="tree" onClick={() => (parentFor.value = { profileId: profile.id, chats: refs, data: state.data!, untick })} />
           {n < 2 ? (
             <Act label="Merge" icon="merge" why="Tick two chats or more" onClick={() => {}} />
           ) : (

@@ -9,7 +9,8 @@ import { dragChat } from './actions/gestures';
 import { size } from '../../shell/format';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
-import { driveWords, marksOf, type Mark, type Tone } from './driveStatus';
+import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
+import { harnessOfAll, listOf, type MergedRow } from './all';
 import { RowMenu } from './mirror/RowMenu';
 import { mirrorMarks, openRowMenu, useMirrorPins } from './mirror/store';
 import { sortGroups, type Values } from './sort';
@@ -27,6 +28,20 @@ const mirrorHead = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Mirror', 'Mo
 // the From pane of the Transfer view
 const fromCols = '30px minmax(0,1fr) 78px 96px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
+
+// the merged list says whose each chat is and where it was made
+const allCols = '30px minmax(120px,1fr) 90px 64px 78px 64px 110px 90px';
+const allHead = ['', 'Title', 'Profile', 'Source', 'Last active', sizeHead, 'Drive', 'Move to'];
+const allMirrorCols = '30px minmax(120px,1fr) 90px 64px 78px 64px 110px 120px 90px';
+const allMirrorHead = ['', 'Title', 'Profile', 'Source', 'Last active', sizeHead, 'Drive', 'Mirror', 'Move to'];
+
+// where a row of the list on screen lives: in a merged list, its own profile's list
+function own(list: string, chat: ChatRow) {
+  const harness = harnessOfAll(list);
+  if (!harness) return { list, id: chat.id, profile: true };
+  const row = chat as MergedRow;
+  return { list: listOf(harness, row.profileId), id: row.chatId, profile: !!row.profileId };
+}
 
 // Drive order: what needs action comes first when descending
 const driveRank: Record<Tone, number> = { off: 0, ok: 1, push: 2, pull: 3, both: 4 };
@@ -48,18 +63,19 @@ function DriveCell({ mark }: { mark?: Mark }) {
   );
 }
 
-function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane }) {
-  const mirror = to ? null : mirrorMarks(profileId, data.chats);
-  const live = mirror?.get(chat.id);
+function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: drive }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane; mirror: Map<string, string> | null; mark?: Mark }) {
+  const merged = harnessOfAll(profileId) ? (chat as MergedRow) : undefined;
+  const at = own(profileId, chat);
+  const live = mirror?.get(at.id);
   const on = ticked.has(chat.id);
-  const mark = markOf(staged.value, copied.value, profileId, chat.id, !!to);
+  const mark = at.profile ? markOf(staged.value, copied.value, at.list, at.id, !!to) : '';
   return (
     <Row
       class={`${mark.startsWith('✓') ? 'cp' : mark ? 'sg' : ''}${lit(to ? 'from' : 'chats', chat.id) ? ' hl' : ''}`}
-      data-chat={chat.id}
+      data-chat={merged ? undefined : chat.id}
       data-sel={chat.id}
       onClick={(e) => clickRow(e, chat.id, to ? 'from' : 'chats')}
-      onContextMenu={to ? undefined : (e) => void openRowMenu(e, profileId, chat)}
+      onContextMenu={to || !at.profile ? undefined : (e) => void openRowMenu(e, at.list, { id: at.id, title: chat.title })}
       // dragging stages a Claude move; other harnesses ("codex|work") have none yet
       onMouseDown={(e) => {
         noTextSelect(e);
@@ -68,8 +84,9 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: str
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
         <TreeTitle node={chat}>{chat.title}</TreeTitle>,
+        ...(merged ? [<span title={merged.profileName}>{merged.profileName || '—'}</span>, <span>{merged.source}</span>] : []),
         <span class="tm">{chat.when}</span>,
-        ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={marksOf(profileId)?.(chat.id)} />]),
+        ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),
         ...(mirror ? [<span class="mt" title={live}>{live}</span>] : []),
         <span class="mt" title={mark}>{mark}</span>,
       ]}
@@ -77,7 +94,7 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to }: { profileId: str
   );
 }
 
-function ProjectGroup({ profileId, group, state, narrowed, to }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean; to?: ToPane }) {
+function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean; to?: ToPane; mirror: Map<string, string> | null; marks?: (id: string) => Mark | undefined }) {
   const { project, rows } = group;
   // a search opens every group, so that no match stays out of sight
   const open = narrowed || !state.collapsed.has(project.key);
@@ -90,35 +107,41 @@ function ProjectGroup({ profileId, group, state, narrowed, to }: { profileId: st
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
-      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} />)}
+      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} mirror={mirror} mark={marks?.(chat.id)} />)}
     </TreeGroup>
   );
 }
 
 export function ChatList({ profileId, name, state, view, to }: { profileId: string; name: string; state: ProfileChats; view?: View; to?: ToPane }) {
-  const empty = !view ? 'Reading chats…' : !view.total ? 'This profile has no chats.' : !view.shown ? 'No chat matches.' : '';
+  const all = harnessOfAll(profileId);
+  const empty = !view ? 'Reading chats…' : !view.total ? (all ? 'There are no chats.' : 'This profile has no chats.') : !view.shown ? 'No chat matches.' : '';
   useMirrorPins();
   useEffect(() => void loadSorts(), []);
-  const mirror = to || !state.data ? null : mirrorMarks(profileId, state.data.chats);
+  const mirror = to || !state.data ? null
+    : all ? mirrorMarks(listOf(all, ''), (state.data.chats as MergedRow[]).map((c) => ({ id: c.chatId })))
+    : mirrorMarks(profileId, state.data.chats);
   const mirrored = !!mirror;
-  const marks = to ? undefined : marksOf(profileId);
+  const marks = to || !state.data ? undefined : marksFor(profileId, state.data.chats);
   const kind = to ? 'from' : 'chats';
   useSelectionKeys(picksOf(profileId, state.ticked, to),
-    JSON.stringify([profileId, state.search, state.show, state.projects, [...state.collapsed], sorts.value[kind]]));
-  const keys = [undefined, 'title', 'active', ...(to ? [] : ['size', marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
+    JSON.stringify([profileId, state.search, state.show, state.projects, state.sources, [...state.collapsed], sorts.value[kind]]));
+  const keys = [undefined, 'title', ...(all ? ['profile', 'source'] : []), 'active', ...(to ? [] : ['size', marks && 'drive']), ...(mirrored ? ['mirror'] : []), undefined];
   const values: Values<ChatRow> = {
     title: (c) => c.title,
     active: (c) => c.activity ?? 0,
     size: (c) => state.sizes?.[c.id],
     drive: marks && ((c) => driveRank[marks(c.id)!.tone]),
-    mirror: mirror ? (c) => mirror.get(c.id) ?? '' : undefined,
+    mirror: mirror ? (c) => mirror.get(own(profileId, c).id) ?? '' : undefined,
+    profile: (c) => (c as MergedRow).profileName,
+    source: (c) => (c as MergedRow).source,
   };
   const groups = view && sortGroups(view.groups, sorts.value[kind], values, state.data!.chats);
   return (
     <>
-    <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : mirrored ? mirrorCols : cols} head={to ? fromHead : mirrored ? mirrorHead : head}
+    <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : all ? (mirrored ? allMirrorCols : allCols) : mirrored ? mirrorCols : cols}
+      head={to ? fromHead : all ? (mirrored ? allMirrorHead : allHead) : mirrored ? mirrorHead : head}
       sort={{ keys, choice: sorts.value[kind], onSort: (key) => toggleSort(kind, key) }}>
-      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marksOf(profileId))} to={to} />)}
+      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marks) || state.sources.length > 0} to={to} mirror={mirror} marks={marks} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
     {!to && <RowMenu />}

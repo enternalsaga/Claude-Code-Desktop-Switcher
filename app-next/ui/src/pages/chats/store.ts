@@ -1,9 +1,10 @@
 // The chats page's state, per profile, kept for as long as the window is open. What was read is drawn at once; a job reads again.
 import { signal } from '@preact/signals';
-import { BridgeFailure, call, runJob, type ChatsListResult } from '../../bridge';
+import { BridgeFailure, call, runJob, type AllChatsResult, type ChatsListResult } from '../../bridge';
 import { statusText } from '../../shell/statusText';
 import { hideNotice, showNotice } from '../../shell/store';
 import type { Show } from './driveStatus';
+import { harnessOfAll, listOf, mergedData, rowKey, type MergedData } from './all';
 
 export interface Refresh {
   done: number;
@@ -21,13 +22,15 @@ export interface ProfileChats {
   /** Project keys the list is narrowed to; none for all. */
   projects: string[];
   search: string;
+  /** The Source filter of a merged list; none for all. */
+  sources: string[];
   /** The Show filter, on where the chats stand against Drive. */
   show: Show;
   /** The profile id chosen in the Move-to menu; the next profile until one is chosen. */
   target?: string;
 }
 
-const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], search: '', show: 'all' };
+const fresh: ProfileChats = { ticked: new Set(), collapsed: new Set(), projects: [], sources: [], search: '', show: 'all' };
 
 export const chats = signal<Record<string, ProfileChats>>({});
 /** List | Transfer, for the window as long as it is open. */
@@ -74,11 +77,14 @@ function report(error: unknown) {
 export async function refreshChats(profileId: string) {
   if (stateOf(profileId).refresh) return;
   const cancel = (): void => job.cancel();
+  const all = harnessOfAll(profileId);
   const { refresh, params } = source(profileId);
-  const job = runJob(refresh, params,(p) => update(profileId, { refresh: { done: p.done, total: p.total, cancel } }));
+  const progress = (p: { done: number; total: number }) => update(profileId, { refresh: { done: p.done, total: p.total, cancel } });
+  const job = all ? runJob('allChats.refresh', { harness: all }, progress) : runJob(refresh, params, progress);
   update(profileId, { refresh: { done: 0, total: 0, cancel } });
   try {
-    show(profileId, await job.result);
+    const result = await job.result;
+    show(profileId, 'unread' in result ? mergedData(result as AllChatsResult) : result);
     hideNotice('chats');
     void readSizes(profileId);
   } catch (error) {
@@ -88,12 +94,24 @@ export async function refreshChats(profileId: string) {
   }
 }
 
+const sizesOf = async (profileId: string) => {
+  const { sizes, params } = source(profileId);
+  return (await call(sizes, params)).bytes;
+};
+
+// a merged list asks each of its profiles; a chat no profile has stays without a size
+async function mergedSizes(list: string, data: MergedData) {
+  const harness = harnessOfAll(list)!;
+  const profiles = [...new Set(data.chats.map((c) => c.profileId))].filter(Boolean);
+  const parts = await Promise.all(profiles.map(async (id) => Object.entries(await sizesOf(listOf(harness, id))).map(([chat, n]) => [rowKey(id, chat), n] as const)));
+  return Object.fromEntries(parts.flat());
+}
+
 // asked for after the list is drawn, so that it does not wait; an answer for an older list is dropped
 async function readSizes(profileId: string) {
-  const { sizes, params } = source(profileId);
   const data = stateOf(profileId).data;
   try {
-    const { bytes } = await call(sizes, params);
+    const bytes = harnessOfAll(profileId) ? await mergedSizes(profileId, data as MergedData) : await sizesOf(profileId);
     if (stateOf(profileId).data === data) update(profileId, { sizes: bytes });
   } catch (error) {
     report(error);
@@ -103,8 +121,9 @@ async function readSizes(profileId: string) {
 /** The page shows this profile: what the host read before comes first. */
 export async function openChats(profileId: string) {
   try {
+    const all = harnessOfAll(profileId);
     const { list, params } = source(profileId);
-    const cached = await call(list, params);
+    const cached = all ? mergedData(await call('allChats.list', { harness: all })) : await call(list, params);
     if (cached.loadedAt) show(profileId, cached);
   } catch (error) {
     report(error);

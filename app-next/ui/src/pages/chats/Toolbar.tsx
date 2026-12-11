@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { refreshByUser } from '../../shell/store';
 import { clock } from '../../shell/time';
-import { marksOf, shows, type Show } from './driveStatus';
+import { marksFor, shows, type Show } from './driveStatus';
 import { transferView, update, type ProfileChats, type Refresh } from './store';
 
 const driveUnread = 'Drive has not been read: set up Drive sync or refresh it on the Drive page';
@@ -45,6 +45,23 @@ export function ProjectFilter({ all, chosen, choose }: { all: ChatProject[]; cho
   );
 }
 
+export function SourceFilter({ all, chosen, choose }: { all: string[]; chosen: string[]; choose: (sources: string[]) => void }) {
+  const label = !chosen.length ? 'All sources' : chosen.length === 1 ? `Source: ${chosen[0]}` : `Source: ${chosen.length} selected`;
+  const entries: MenuEntry[] = [
+    { label: 'All sources', checked: !chosen.length, stay: true, onSelect: () => choose([]) },
+    'separator',
+    ...all.map((s) => ({ label: s, checked: chosen.includes(s), stay: true, onSelect: () => choose(chosen.includes(s) ? chosen.filter((x) => x !== s) : [...chosen, s]) })),
+  ];
+  return (
+    <span class={`pj${chosen.length ? ' on' : ''}`}>
+      <MenuButton label="Filter by source" class="btn" left entries={entries}>
+        <span class="pjl">{label}</span>
+        <Icon name="chevD" small />
+      </MenuButton>
+    </span>
+  );
+}
+
 function Progress({ refresh }: { refresh: Refresh }) {
   const { done, total, cancel } = refresh;
   return (
@@ -73,16 +90,16 @@ function Loaded({ at }: { at?: string | null }) {
   );
 }
 
-export function Toolbar({ profileId, state, claude, moves }: { profileId: string; state: ProfileChats; claude: boolean; moves: boolean }) {
+export function Toolbar({ profileId, state, claude, moves, noMove = 'Available in a later version', sources }: { profileId: string; state: ProfileChats; claude: boolean; moves: boolean; noMove?: string; sources?: { all: string[]; chosen: string[] } }) {
   const transfer = moves && transferView.value;
-  const read = claude && !!marksOf(profileId);
+  const read = claude && !!marksFor(profileId, state.data?.chats ?? []);
   return (
     <div class="tool">
       <div class="seg" role="group" aria-label="View">
         <button type="button" aria-pressed={!transfer} onClick={() => (transferView.value = false)}>
           List
         </button>
-        <button type="button" aria-pressed={transfer} aria-disabled={!moves} title={moves ? undefined : 'Available in a later version'} onClick={() => moves && (transferView.value = true)}>
+        <button type="button" aria-pressed={transfer} aria-disabled={!moves} title={moves ? undefined : noMove} onClick={() => moves && (transferView.value = true)}>
           Transfer
         </button>
       </div>
@@ -94,6 +111,7 @@ export function Toolbar({ profileId, state, claude, moves }: { profileId: string
         ))}
       </select>
       <ProjectFilter all={state.data?.projects ?? []} chosen={state.projects} choose={(projects) => update(profileId, { projects })} />
+      {sources && <SourceFilter all={sources.all} chosen={sources.chosen} choose={(next) => update(profileId, { sources: next })} />}
       <label class="srch">
         <Icon name="search" />
         <input type="search" placeholder="Search chats" aria-label="Search chats" value={state.search} onInput={(e) => update(profileId, { search: e.currentTarget.value })} />

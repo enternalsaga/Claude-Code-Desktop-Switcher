@@ -9,7 +9,7 @@ export interface Sort {
 }
 
 export function parseSort(choice: string | null | undefined): Sort | undefined {
-  const [, key, way] = /^(title|active|drive|mirror|size):(asc|desc)$/.exec(choice ?? '') ?? [];
+  const [, key, way] = /^(title|active|drive|mirror|size|profile|source):(asc|desc)$/.exec(choice ?? '') ?? [];
   return key ? { key, desc: way === 'desc' } : undefined;
 }
 

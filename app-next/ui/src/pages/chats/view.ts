@@ -15,12 +15,12 @@ export interface View {
   hiddenTicks: number;
 }
 
-export function viewOf(data: ChatsListResult, projects: string[], search: string, ticked: Set<string>, show: Show = 'all', markOf?: MarkOf): View {
+export function viewOf(data: ChatsListResult, projects: string[], search: string, ticked: Set<string>, show: Show = 'all', markOf?: MarkOf, also: (c: ChatRow) => boolean = () => true): View {
   const q = search.trim().toLowerCase();
   const chosen = new Set(projects);
   // the Show filter says nothing while Drive has not been read
   const keep = (c: ChatRow) =>
-    (!chosen.size || chosen.has(c.project)) && (!q || c.title.toLowerCase().includes(q)) && (!markOf || showsChat(show, markOf(c.id)!));
+    also(c) && (!chosen.size || chosen.has(c.project)) && (!q || c.title.toLowerCase().includes(q)) && (!markOf || showsChat(show, markOf(c.id)!));
   const byProject = new Map<string, ChatRow[]>();
   for (const chat of data.chats.filter(keep)) {
     const rows = byProject.get(chat.project);

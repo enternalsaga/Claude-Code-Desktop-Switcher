@@ -1,7 +1,9 @@
 // Where each chat of a profile stands against Drive, taken from the rows the Drive page reads.
 import { computed } from '@preact/signals';
 import type { IconName } from '../../components/Icon';
+import type { ChatRow } from '../../bridge';
 import { drive } from '../drive/store';
+import { harnessOfAll, type MergedRow } from './all';
 
 export type Tone = 'ok' | 'push' | 'pull' | 'both' | 'off';
 export type Show = 'all' | 'need' | 'off' | 'on';
@@ -45,6 +47,19 @@ export function marksOf(profileId: string): MarkOf | undefined {
   if (!all || profileId.includes('|')) return undefined;
   const marks = all.get(profileId);
   return (chatId) => marks?.get(chatId) ?? { tone: 'off', from: '' };
+}
+
+/** The marks of the list on screen: a merged list asks each row's own profile. */
+export function marksFor(list: string, rows: ChatRow[]): MarkOf | undefined {
+  const all = harnessOfAll(list);
+  if (!all) return marksOf(list);
+  // only Claude has Drive copies
+  if (all !== 'claude' || !byProfile.value) return undefined;
+  const byId = new Map((rows as MergedRow[]).map((r) => [r.id, r]));
+  return (id) => {
+    const row = byId.get(id)!;
+    return marksOf(row.profileId)!(row.chatId);
+  };
 }
 
 export function showsChat(show: Show, mark: Mark): boolean {

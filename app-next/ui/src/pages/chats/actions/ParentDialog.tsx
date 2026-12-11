@@ -8,7 +8,7 @@ import { ListView, Row } from '../../../components/ListView';
 import { update } from '../store';
 import { profileName, stageParent, type ChatRef } from './staging';
 
-export const parentFor = signal<{ profileId: string; chats: ChatRef[]; data: ChatsListResult } | null>(null);
+export const parentFor = signal<{ profileId: string; chats: ChatRef[]; data: ChatsListResult; untick?: () => void } | null>(null);
 
 /** The chats that can take these: all but themselves and what is under them. The rows are in tree order. */
 export function candidates(rows: ChatRow[], moving: Set<string>): ChatRow[] {
@@ -20,7 +20,7 @@ export function candidates(rows: ChatRow[], moving: Set<string>): ChatRow[] {
   });
 }
 
-function Open({ profileId, chats, data }: { profileId: string; chats: ChatRef[]; data: ChatsListResult }) {
+function Open({ profileId, chats, data, untick }: NonNullable<typeof parentFor.value>) {
   const [pick, setPick] = useState('');
   const [query, setQuery] = useState('');
   const close = () => (parentFor.value = null);
@@ -31,7 +31,8 @@ function Open({ profileId, chats, data }: { profileId: string; chats: ChatRef[];
 
   const stage = (parent: ChatRef | null) => {
     stageParent(profileId, chats, parent);
-    update(profileId, { ticked: new Set() });
+    if (untick) untick();
+    else update(profileId, { ticked: new Set() });
     close();
   };
 

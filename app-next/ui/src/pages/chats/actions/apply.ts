@@ -3,7 +3,8 @@ import { signal } from '@preact/signals';
 import { BridgeFailure, runJob, type BatchPlan, type BatchResult, type BatchRow } from '../../../bridge';
 import { statusText } from '../../../shell/statusText';
 import { refresh } from '../../../shell/store';
-import { refreshChats } from '../store';
+import { refreshChats, stateOf } from '../store';
+import { allId } from '../all';
 import { reasonText } from './reasons';
 import { handoffsOf, notesOf, showHandoffs } from './handoffs';
 import { idsOf, profileName, uiName } from './targets';
@@ -110,7 +111,10 @@ export async function apply(approved: BatchPlan) {
     const result = await runJob('chats.pipeline.apply', { plan: approved }, (p) => show(p.done, p.total, p.text)).result;
     finish(approved, result);
     // the lists of every profile that was written to are read again
-    for (const id of new Set(result.rows.filter((r) => r.status === 'done').map((r) => listOf(approved, r)))) void refreshChats(id);
+    const written = [...new Set(result.rows.filter((r) => r.status === 'done').map((r) => listOf(approved, r)))];
+    // and the merged list of their app, once it has been opened
+    const merged = [...new Set(written.map((id) => allId(idsOf(id).harness)))].filter((id) => stateOf(id).data);
+    for (const id of [...written, ...merged]) void refreshChats(id);
     void refresh();
   } catch (error) {
     failed(error);
