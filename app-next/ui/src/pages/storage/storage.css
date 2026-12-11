@@ -10,5 +10,7 @@
 .stfilters .pj .menu{min-width:200px}
 .stend{margin-left:auto}
 .bar .btn[aria-pressed="true"]{background:var(--sel);font-weight:600}
-.stbar .cnt{flex:0 1 auto;min-width:0;line-height:1.2}
+/* the selection reads on a line of its own, so the buttons keep the whole width */
+.stbar .cnt{flex:1 0 100%;line-height:1.2}
+.stbar .seg{margin-left:auto}
 .stbar .btn{padding:0 8px}

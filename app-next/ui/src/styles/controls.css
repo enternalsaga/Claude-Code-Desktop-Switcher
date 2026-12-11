@@ -23,7 +23,7 @@
 .stg>.ic{color:var(--info)}
 .stg .tx{flex:1}
 /* command bar and status bar */
-.bar{display:flex;align-items:center;gap:6px;padding:8px 14px;flex:none}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 14px;flex:none}
 .cnt{color:var(--muted);min-width:0;line-height:1.2;margin-right:2px}
 .split{display:inline-flex}
 .split>.btn:first-child{border-radius:3px 0 0 3px}
