@@ -9,13 +9,16 @@ namespace Switcher;
 [Bridge("agy.rename", Write = true)] public sealed record AgyRenameRequest(string ProfileId, string Name) : IRequest<ProfileWriteResult>;
 [Bridge("agy.remove", Write = true)] public sealed record AgyRemoveRequest(string ProfileId) : IRequest<ProfileWriteResult>;
 [Bridge("agy.shortcuts", Write = true)] public sealed record AgyShortcutsRequest(string ProfileId) : IRequest<ProfileWriteResult>;
+// read only: what the last "Refresh quota" kept, with every group of models
+[Bridge("agy.quota")] public sealed record AgyQuotaRequest(string ProfileId) : IRequest<AgyQuotaResult>;
+public sealed record AgyQuotaResult(string? CapturedAt, IReadOnlyList<AgyUsageGroup> Groups);
 [Bridge("agyChats.list")] public sealed record AgyChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("agyChats.refresh")] public sealed record AgyChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
 [Bridge("agyChats.sizes")] public sealed record AgyChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
 
 /// <summary>What the Antigravity methods work with. Tests give temp folders and doubles, so no test starts Antigravity.</summary>
 public sealed record AgyServices(
-    AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders)
+    AgyProfiles Profiles, AgyApp App, ProfileGuard Guard, LauncherCommand Launcher, IReadOnlyList<string> ShortcutFolders, AgyUsage Usage)
 {
     /// <summary>Made anew for each call: the process map is a cache and not shared between threads.</summary>
     public static AgyServices Windows()
@@ -29,24 +32,29 @@ public sealed record AgyServices(
         var guard = new ProfileGuard(map);
         var app = new AgyApp(profiles, new WindowsAgySystem(new WindowsClaudeShell().ShowWindow), guard);
         return new AgyServices(profiles, app, guard, ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
-            ProfileShortcuts.UserDirectories());
+            ProfileShortcuts.UserDirectories(), new AgyUsage(
+                () => AgyUsage.FindCli(Environment.GetEnvironmentVariable("PATH"), folders.LocalAppData,
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                AgyUsage.Run, Path.Combine(root, ".switcher", "agy-quota")));
     }
 }
 
 /// <summary>
 /// The Antigravity page: the apps and added accounts with their run state, their chats and launch, add, rename, remove and
-/// shortcuts. No quota, no account switch. Whatever writes or launches is refused while the old switcher runs.
+/// shortcuts, and the quota last read. No account switch. Whatever writes or launches is refused while the old switcher runs.
 /// </summary>
 public static class AntigravityEndpoints
 {
     private static readonly ConcurrentDictionary<string, ChatSnapshot> Read = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly QuotaService Quotas = new();
 
     public static void Register(Dispatcher calls, Func<AgyServices>? services = null)
     {
         var get = services ?? AgyServices.Windows;
         calls.Handle<AgyProfilesRequest, HarnessProfilesResult>(_ => Task.Run(() =>
         {
-            var apps = get().Profiles.Get().Select(Row).ToList();
+            var s = get();
+            var apps = s.Profiles.Get().Select(p => Row(s, p)).ToList();
             return new HarnessProfilesResult(apps, apps.Count > 0);
         }));
         calls.Handle<AgyLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
@@ -54,6 +62,12 @@ public static class AntigravityEndpoints
         calls.Handle<AgyRenameRequest, ProfileWriteResult>(r => Task.Run(() => Rename(get(), r.ProfileId, r.Name)));
         calls.Handle<AgyRemoveRequest, ProfileWriteResult>(r => Task.Run(() => Remove(get(), r.ProfileId)));
         calls.Handle<AgyShortcutsRequest, ProfileWriteResult>(r => Task.Run(() => Shortcuts(get(), r.ProfileId)));
+        calls.Handle<AgyQuotaRequest, AgyQuotaResult>(r => Task.Run(() =>
+        {
+            var s = get();
+            var read = AgyUsage.Read(s.Usage.CacheFile(Profile(s, r.ProfileId)));
+            return new AgyQuotaResult(read?.CapturedAt, read?.Groups ?? []);
+        }));
         calls.Handle<AgyChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<AgyChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
@@ -66,8 +80,9 @@ public static class AntigravityEndpoints
         ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
 
     // the IDE has launch only; the app of the computer cannot be removed
-    private static HarnessProfile Row(AgyProfile p) => new(p.Id, p.Name, p.IsDefault, p.Pid is not null, null,
-        new(p.Kind == "app", p.Kind == "app", !p.IsDefault), AgyApp.SignedIn(p));
+    private static HarnessProfile Row(AgyServices s, AgyProfile p) => new(p.Id, p.Name, p.IsDefault, p.Pid is not null,
+        Quotas.Read("antigravity", s.Usage.Quota(p), DateTime.UtcNow), new(p.Kind == "app", p.Kind == "app", !p.IsDefault),
+        AgyApp.SignedIn(p));
 
     private static ProfileRunResult AddAccount(AgyServices s, string name)
     {
@@ -109,6 +124,9 @@ public static class AntigravityEndpoints
     // the profile is gone already: a link that stays only says so when it is clicked
     private static void RemoveShortcuts(AgyServices s, AgyProfile profile)
     {
+        // a later account of the same name must not show these numbers
+        try { s.Usage.Forget(profile); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.WriteLine($"agy: old quota kept: {ex.Message}"); }
         foreach (var folder in s.ShortcutFolders)
             try { AgyApp.RemoveShortcut(profile, folder); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)

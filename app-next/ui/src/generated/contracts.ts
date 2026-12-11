@@ -20,6 +20,15 @@ export interface AgyLaunchRequest {
   profileId: string;
 }
 
+export interface AgyQuotaRequest {
+  profileId: string;
+}
+
+export interface AgyQuotaResult {
+  capturedAt: string | null;
+  groups: AgyUsageGroup[];
+}
+
 export interface AgyRemoveRequest {
   profileId: string;
 }
@@ -31,6 +40,13 @@ export interface AgyRenameRequest {
 
 export interface AgyShortcutsRequest {
   profileId: string;
+}
+
+export interface AgyUsageGroup {
+  name: string;
+  gemini: boolean;
+  fiveHour: QuotaWindow | null;
+  sevenDay: QuotaWindow | null;
 }
 
 export interface AppInfo {
@@ -854,6 +870,7 @@ export interface Methods {
   'agy.addAccount': { params: AgyAddAccountRequest; result: ProfileRunResult };
   'agy.launch': { params: AgyLaunchRequest; result: ProfileRunResult };
   'agy.profiles': { params: undefined; result: HarnessProfilesResult };
+  'agy.quota': { params: AgyQuotaRequest; result: AgyQuotaResult };
   'agy.remove': { params: AgyRemoveRequest; result: ProfileWriteResult };
   'agy.rename': { params: AgyRenameRequest; result: ProfileWriteResult };
   'agy.shortcuts': { params: AgyShortcutsRequest; result: ProfileWriteResult };

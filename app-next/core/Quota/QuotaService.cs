@@ -6,7 +6,7 @@ namespace Switcher.Core;
 
 /// <summary>
 /// The 5-hour and weekly quota of a profile, read from files on this machine (Harness.Quota.ps1): Claude Desktop's usage
-/// history, the newest Codex rollout, nothing for Antigravity. Read only, no network, never throws.
+/// history, the newest Codex rollout, the last answer of agy that <see cref="AgyUsage"/> kept. Read only, no network, never throws.
 /// Parsed files are remembered per instance while their size and write time stay the same, so keep one instance: a warm call
 /// costs a few milliseconds and is safe on the UI thread. Listing profiles (<see cref="ReadAll(IReadOnlyDictionary{string, Func{IReadOnlyList{QuotaProfile}}}, DateTime)"/>)
 /// is for the background only.
@@ -25,6 +25,7 @@ public sealed partial class QuotaService
             {
                 "codex" => ReadCodex(profile, id, nowUtc),
                 "claude" => ReadClaude(profile, id, nowUtc),
+                "antigravity" => ReadAntigravity(profile, id, nowUtc),
                 _ => None(harness, id, "not available"),
             };
         }

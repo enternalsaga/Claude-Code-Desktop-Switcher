@@ -86,6 +86,8 @@ export async function refreshQuota(p: ShellProfile) {
   try {
     const { quota, trayHint, running } = await call('quota.refresh', { profileKey: p.key });
     setQuota(p.key, quota);
+    // why agy gave no new numbers
+    if (p.harness === 'agy' && quota.note) showNotice({ id, kind: 'warn', text: `${p.name}: ${quota.note}`, dismiss: () => hideNotice(id) });
     const newer = profiles.value.find((x) => x.key === p.key)?.quota?.capturedAt !== quota.capturedAt;
     if (trayHint && !newer)
       showNotice({ id, kind: 'info', text: staleNotice(p.name, running, quota.capturedAt ? stamp(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
@@ -109,6 +111,13 @@ export async function checkWrites() {
 
 async function isRunning(profileId: string) {
   return (await call('locks.who', { profileId })).holders.length > 0;
+}
+
+/** F5 and the Refresh button: on an Antigravity page they ask agy for its quota too. */
+export function refreshByUser() {
+  const shown = profiles.value.find((p) => p.key === selected.value);
+  if (page.value === 'chats' && shown?.harness === 'agy' && shown.can?.rename) void refreshQuota(shown);
+  return refresh();
 }
 
 let latest = 0;

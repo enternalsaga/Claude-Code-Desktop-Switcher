@@ -180,7 +180,7 @@ public sealed class HarnessEndpointsTests : IDisposable
                 var agy = new AgyProfiles(f.At("programs"), f.At("user"), _ => null, _ => "1.0");
                 var guard = new ProfileGuard(f.Map);
                 return new AgyServices(agy, new AgyApp(agy, new Opened(opened), guard), guard,
-                    new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), []);
+                    new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), [], new AgyUsage(() => null, AgyUsage.Run, f.At("agy-quota")));
             });
 
         await launches.RunAsync("codex:default", stay: true);
@@ -198,7 +198,7 @@ public sealed class HarnessEndpointsTests : IDisposable
         var profiles = new AgyProfiles(f.At("programs"), f.At("user"), new SettingsStore(f.At("agy-settings.json")),
             exe => f.Map.AntigravityProfiles(exe, fresh: true), _ => "1.0");
         return new(profiles, new AgyApp(profiles, new Opened(opened), guard), guard,
-            new LauncherCommand(f.At("ClaudeSwitcher.ps1"), @"C:\Windows", Headless: true), [f.At("desktop")]);
+            new LauncherCommand(f.At("ClaudeSwitcher.ps1"), @"C:\Windows", Headless: true), [f.At("desktop")], new AgyUsage(() => null, AgyUsage.Run, f.At("agy-quota")));
     }
 
     [Fact]
@@ -239,6 +239,34 @@ public sealed class HarnessEndpointsTests : IDisposable
         Assert.Equal("done", await Status("agy.remove", new { profileId = "Work" }));
         Assert.False(Directory.Exists(f.At(@"user\.agy-profiles\Work")));
         Assert.False(File.Exists(f.At(@"desktop\Antigravity - Work.lnk")));
+    }
+
+    [Fact]
+    public async Task AntigravityQuotaIsAskedOnRefreshAndThenReadFromWhatWasKept()
+    {
+        f.Temp.Write(@"programs\Antigravity\Antigravity.exe", "");
+        var runs = 0;
+        AgyServices Services() => Antigravity([]) with
+        {
+            Usage = new AgyUsage(() => "agy.exe", (_, _) =>
+            {
+                runs++;
+                return new(0, AgyUsageTests.Answer);
+            }, f.At("agy-quota")),
+        };
+        AntigravityEndpoints.Register(calls, Services);
+        QuotaEndpoints.Register(calls, antigravity: Services);
+        async Task<JsonElement> Result(string method, object parameters) => (await Send(method, parameters)).GetProperty("result");
+
+        var before = (await Result("agy.profiles", new { })).GetProperty("profiles")[0].GetProperty("quota");
+        Assert.Equal("no reading yet", before.GetProperty("note").GetString());
+        Assert.Equal(0, (await Result("agy.quota", new { profileId = "app" })).GetProperty("groups").GetArrayLength());
+        Assert.Equal(0, runs);
+
+        var quota = (await Result("quota.refresh", new { profileKey = "agy|app" })).GetProperty("quota");
+        Assert.Equal(25, quota.GetProperty("sevenDay").GetProperty("usedPercent").GetDouble());
+        Assert.Equal(2, (await Result("agy.quota", new { profileId = "app" })).GetProperty("groups").GetArrayLength());
+        Assert.Equal(1, runs);
     }
 
     private sealed class Opened(List<string> exes) : IAgySystem

@@ -5,7 +5,7 @@ import { SettingsDialog } from '../dialogs/settings/SettingsDialog';
 import { Notices } from './Notices';
 import { CurrentPage } from './Pages';
 import { Sidebar } from './Sidebar';
-import { checkWrites, page, rail, refresh } from './store';
+import { checkWrites, page, rail, refresh, refreshByUser } from './store';
 
 export function App() {
   useEffect(() => {
@@ -13,7 +13,7 @@ export function App() {
       if (e.key !== 'F5') return;
       // F5 reads the data again; it must not reload the page, which WebView2 would do
       e.preventDefault();
-      void refresh();
+      void refreshByUser();
     };
     const onFocus = () => void checkWrites();
     addEventListener('keydown', onKey);

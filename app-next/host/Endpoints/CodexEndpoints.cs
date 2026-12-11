@@ -20,7 +20,7 @@ public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<s
 public sealed record HarnessActions(bool Rename, bool Shortcuts, bool Remove);
 
 /// <summary>
-/// A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none (Antigravity).
+/// A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none.
 /// <paramref name="Can"/> and <paramref name="SignedIn"/> are said for Antigravity only; SignedIn only for an added account.
 /// </summary>
 public sealed record HarnessProfile(string Id, string Name, bool IsOriginal, bool Running, ProfileQuota? Quota,

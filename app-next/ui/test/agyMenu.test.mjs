@@ -11,12 +11,12 @@ test('the IDE has nothing but launch', () => {
 });
 
 test('the app of the computer cannot be deleted', () => {
-  assert.deepEqual(ids({ rename: true, shortcuts: true, remove: false }), ['add', 'rename', 'shortcuts']);
+  assert.deepEqual(ids({ rename: true, shortcuts: true, remove: false }), ['add', 'rename', 'shortcuts', 'quota']);
 });
 
 test('an added account can be deleted once it is closed', () => {
   const can = { rename: true, shortcuts: true, remove: true };
-  assert.deepEqual(ids(can), ['add', 'rename', 'shortcuts', 'delete']);
+  assert.deepEqual(ids(can), ['add', 'rename', 'shortcuts', 'quota', 'delete']);
   assert.equal(agyMenu({ can, running: false }).at(-1).disabled, undefined);
   assert.equal(agyMenu({ can, running: true }).at(-1).disabled, 'Close it first');
 });

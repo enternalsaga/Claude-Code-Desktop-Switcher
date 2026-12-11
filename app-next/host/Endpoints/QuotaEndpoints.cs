@@ -18,12 +18,16 @@ public static class QuotaEndpoints
     private static readonly QuotaService Quotas = new();
 
     /// <summary><paramref name="find"/> answers a harness and profile id: the profile and whether it runs. Tests give temp folders.</summary>
-    public static void Register(Dispatcher calls, Func<string, string, (QuotaProfile Profile, bool Running)?>? find = null, QuotaWatch? watch = null)
+    public static void Register(Dispatcher calls, Func<string, string, (QuotaProfile Profile, bool Running)?>? find = null, QuotaWatch? watch = null,
+        Func<AgyServices>? antigravity = null)
     {
+        var agy = antigravity ?? AgyServices.Windows;
         var profiles = find ?? Find;
         var watches = watch ?? new QuotaWatch();
         calls.Handle<QuotaAllRequest, QuotaAllResult>(_ => Task.Run(ReadAll));
-        calls.Handle<QuotaRefreshRequest, QuotaRefreshResult>(r => Task.Run(() => Refresh(calls, profiles, watches, r.ProfileKey)));
+        calls.Handle<QuotaRefreshRequest, QuotaRefreshResult>(r => Task.Run(() => r.ProfileKey.StartsWith("agy|", StringComparison.Ordinal)
+            ? Ask(agy(), r.ProfileKey)
+            : Refresh(calls, profiles, watches, r.ProfileKey)));
     }
 
     private static QuotaAllResult ReadAll()
@@ -44,6 +48,16 @@ public static class QuotaEndpoints
         var all = ProfilesList.Local();
         var claude = all.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
         return claude is null ? null : (new QuotaProfile(claude.Id, claude.Name, all.UsageDirs(claude)), claude.Pid is not null);
+    }
+
+    // the one place agy is run: the user asked. Why it gave no new numbers is the note over the kept ones
+    private static QuotaRefreshResult Ask(AgyServices s, string key)
+    {
+        var profile = s.Profiles.Get().FirstOrDefault(p => p.Id.Equals(key["agy|".Length..], StringComparison.OrdinalIgnoreCase))
+            ?? throw new BridgeException(BridgeError.Invalid, $"no profile '{key}'");
+        var failure = s.Usage.Refresh(profile, DateTime.UtcNow);
+        var quota = Quotas.Read("antigravity", s.Usage.Quota(profile), DateTime.UtcNow);
+        return new(failure is null ? quota : quota with { Note = failure }, false, profile.Pid is not null);
     }
 
     private static QuotaRefreshResult Refresh(Dispatcher calls, Func<string, string, (QuotaProfile Profile, bool Running)?> find, QuotaWatch watches, string key)

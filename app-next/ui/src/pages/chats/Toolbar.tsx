@@ -2,7 +2,7 @@
 import type { ChatProject } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
-import { refresh as refreshShell } from '../../shell/store';
+import { refreshByUser } from '../../shell/store';
 import { clock } from '../../shell/time';
 import { marksOf, shows, type Show } from './driveStatus';
 import { transferView, update, type ProfileChats, type Refresh } from './store';
@@ -66,7 +66,7 @@ function Loaded({ at }: { at?: string | null }) {
       <span class="ld" role="status">
         {at ? `Loaded ${clock(new Date(at))}` : ''}
       </span>
-      <button type="button" class="ib bd" aria-label="Refresh (F5)" title="Refresh (F5)" onClick={() => void refreshShell()}>
+      <button type="button" class="ib bd" aria-label="Refresh (F5)" title="Refresh (F5)" onClick={() => void refreshByUser()}>
         <Icon name="refresh" />
       </button>
     </>

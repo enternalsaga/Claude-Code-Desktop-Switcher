@@ -235,7 +235,8 @@ public sealed class AntigravityAppTests : IDisposable
         app.AddAccount("Work");
         var work = profiles.Resolve("Work")!;
         system.Starts.Clear();
-        var services = new AgyServices(profiles, app, fx.Guard, new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), []);
+        var services = new AgyServices(profiles, app, fx.Guard, new LauncherCommand("s.ps1", @"C:\Windows", Headless: true), [],
+            new AgyUsage(() => null, AgyUsage.Run, fx.At("agy-quota")));
 
         await new CommandLaunch(() => throw new InvalidOperationException(), () => throw new InvalidOperationException(), () => services)
             .RunAsync("antigravity:Work", stay: true);

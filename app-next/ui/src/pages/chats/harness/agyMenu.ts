@@ -2,7 +2,7 @@
 import type { HarnessActions } from '../../../generated/contracts';
 
 export interface AgyEntry {
-  id: 'add' | 'rename' | 'shortcuts' | 'delete';
+  id: 'add' | 'rename' | 'shortcuts' | 'quota' | 'delete';
   label: string;
   /** Why it cannot be picked now. */
   disabled?: string;
@@ -16,6 +16,7 @@ export function agyMenu(row: { can?: HarnessActions | null; running: boolean }):
   if (can.shortcuts) entries.push({ id: 'add', label: 'Add account' });
   if (can.rename) entries.push({ id: 'rename', label: 'Rename…' });
   if (can.shortcuts) entries.push({ id: 'shortcuts', label: 'Add shortcuts' });
+  if (can.rename) entries.push({ id: 'quota', label: 'Refresh quota' });
   if (can.remove) entries.push({ id: 'delete', label: 'Delete…', disabled: row.running ? 'Close it first' : undefined });
   return entries;
 }

@@ -9,6 +9,8 @@ public sealed record ProfileQuota(
 
 /// <summary>
 /// What the readers need of a profile. <paramref name="UsageDirs"/> are the folders that may hold a Claude profile's usage
-/// history, best first (<see cref="QuotaService.ClaudeUsageDirs"/>); <paramref name="CodexHome"/> is a Codex profile's home.
+/// history, best first (<see cref="QuotaService.ClaudeUsageDirs"/>); <paramref name="CodexHome"/> is a Codex profile's home;
+/// <paramref name="CacheFile"/> is where an Antigravity account's last reading is kept.
 /// </summary>
-public sealed record QuotaProfile(string? Id = null, string? Name = null, IReadOnlyList<string>? UsageDirs = null, string? CodexHome = null);
+public sealed record QuotaProfile(string? Id = null, string? Name = null, IReadOnlyList<string>? UsageDirs = null, string? CodexHome = null,
+    string? CacheFile = null);

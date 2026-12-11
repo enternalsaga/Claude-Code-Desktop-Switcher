@@ -18,7 +18,8 @@ const quotaEntry = (p: ShellProfile): MenuEntry => ({ label: 'Refresh quota', ic
 
 // as agyMenu.ts says, with what each entry does
 const agyEntry = (p: ShellProfile, e: AgyEntry): MenuEntry => {
-  const does: Record<AgyEntry['id'], { icon: IconName; keys?: string; onSelect: () => void }> = {
+  if (e.id === 'quota') return quotaEntry(p);
+  const does: Record<Exclude<AgyEntry['id'], 'quota'>, { icon: IconName; keys?: string; onSelect: () => void }> = {
     add: { icon: 'plus', onSelect: () => (agyAdding.value = true) },
     rename: { icon: 'pencil', keys: 'F2', onSelect: () => renameProfile(p) },
     shortcuts: { icon: 'shortcut', onSelect: () => void addAgyShortcuts(p) },

@@ -23,3 +23,6 @@
 #to .lr{cursor:default}
 #to .lr.gs{font-style:italic}
 #to .lr.cp{background:var(--done-bg)}
+
+.aq { padding: 0 16px 8px; font-size: 12px; }
+.aq .at { opacity: 0.7; }

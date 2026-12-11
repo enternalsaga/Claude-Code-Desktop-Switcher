@@ -13,6 +13,7 @@ import { ChatList } from './ChatList';
 import { CommandBar, targetOf } from './CommandBar';
 import { marksOf } from './driveStatus';
 import { ProfileHeader } from '../profile/ProfileHeader';
+import { AgyQuota } from './harness/AgyQuota';
 import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './store';
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
@@ -71,6 +72,7 @@ export function ChatsPage() {
   return (
     <>
       <ProfileHeader profile={profile} />
+      {profile.harness === 'agy' && profile.can?.rename && <AgyQuota profile={profile} />}
       <Toolbar profileId={id} state={state} claude={claude} moves={moves} />
       <Strip />
       {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
