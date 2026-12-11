@@ -43,8 +43,6 @@ export function keyTicks(ticks: Set<string>, highlighted: string[], id: string) 
   return setTo(ticks, rows, rows.includes(id) ? !ticks.has(id) : !rows.every((row) => ticks.has(row)));
 }
 
-export const addAll = (order: string[], set: Set<string>) => new Set([...set, ...order]);
-
 /** How many ticked rows are not among those the filter lets through. */
 export function hiddenOf(set: Set<string>, shown: Iterable<string>) {
   const there = new Set(shown);
@@ -126,27 +124,31 @@ export function rowKeys(e: KeyboardEvent, id: string, { list, set, save }: Picks
   }
 }
 
-/** Ctrl+A highlights and ticks every row on screen, Esc drops the highlight; not while typing or in a dialog or menu. */
-export function useSelectionKeys({ list, set, save }: Picks, view: string) {
+/**
+ * Ctrl+A highlights every row on screen, Esc drops the highlight; not while typing or in a dialog or menu. Neither
+ * changes a tick: a box inside the highlight does.
+ */
+export function selectionKey(e: KeyboardEvent, list: string) {
+  if (e.defaultPrevented || document.querySelector('dialog[open],[role=menu]')) return;
+  if ((e.target as Element).matches?.('input:not([type=checkbox]),select,textarea')) return;
+  const view = document.getElementById(list);
+  if (!view) return;
+  if (e.key === 'Escape') {
+    anchors.delete(list);
+    highlight(list, new Set());
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    highlight(list, new Set(rowsIn(view)));
+  }
+}
+
+/** The keys of the list on screen, and the end of the highlight when what it shows changes. */
+export function useSelectionKeys({ list }: Picks, view: string) {
   // at commit, not after the paint: the next box click must already find the highlight gone
   useLayoutEffect(() => seeView(list, view), [list, view]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('dialog[open],[role=menu]')) return;
-      if ((e.target as Element).matches?.('input:not([type=checkbox]),select,textarea')) return;
-      const view = document.getElementById(list);
-      if (!view) return;
-      if (e.key === 'Escape') {
-        anchors.delete(list);
-        highlight(list, new Set());
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        const rows = rowsIn(view);
-        highlight(list, new Set(rows));
-        save(addAll(rows, set));
-      }
-    };
+    const onKey = (e: KeyboardEvent) => selectionKey(e, list);
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  });
+  }, [list]);
 }

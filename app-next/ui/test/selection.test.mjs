@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addAll, hiddenOf, highlight, keyTicks, lit, seeView, select, tickedText, tickRows } from '../src/components/selection.ts';
+import { hiddenOf, highlight, keyTicks, lit, seeView, select, selectionKey, tickBox, tickedText, tickRows } from '../src/components/selection.ts';
 
 const order = ['a', 'b', 'c', 'd', 'e'];
 const sorted = (set) => [...set].sort().join('');
@@ -49,14 +49,41 @@ test('Enter and Space tick the highlighted rows, or the focused one', () => {
   assert.equal(key(['a', 'b'], ['a', 'b'], 'e'), '');
 });
 
-test('ticks stay across a filter: Ctrl+A, filter, untick the highlighted two', () => {
-  const all = addAll(order, new Set(['x']));
+test('ticks stay across a filter: tick all, filter, untick the highlighted two', () => {
+  const all = tickRows(new Set(['x']), order, 'a');
   assert.equal(sorted(all), 'abcdex');
   const shown = ['b', 'd'];
-  // Ctrl+A highlighted every row; the box acts on the ones still on screen
   const left = tickRows(all, shown, 'b');
   assert.equal(sorted(left), 'acex');
   assert.equal(hiddenOf(left, shown), 4);
+});
+
+// a list of rows 'a', 'b', 'c' as the keys and the boxes see it
+const list = { querySelectorAll: () => ['a', 'b', 'c'].map((sel) => ({ dataset: { sel } })), closest: () => list };
+const press = (key, { inside = null, field = false, ctrl = true } = {}) => {
+  globalThis.document = { querySelector: () => inside, getElementById: () => list };
+  selectionKey({ key, ctrlKey: ctrl, target: { matches: () => field }, preventDefault: () => {} }, 'rows');
+};
+const litRows = () => ['a', 'b', 'c'].filter((id) => lit('rows', id)).join('');
+
+test('Ctrl+A highlights every row on screen and ticks none; one box then ticks them all', () => {
+  highlight('rows', new Set());
+  let ticks = new Set(['x']);
+  press('a');
+  assert.equal(litRows(), 'abc');
+  assert.equal(sorted(ticks), 'x');
+  tickBox({ currentTarget: list }, 'b', { list: 'rows', set: ticks, save: (next) => (ticks = next) });
+  assert.equal(sorted(ticks), 'abcx');
+});
+
+test('Ctrl+A is left alone while typing, in a dialog or in a menu; Esc drops the highlight', () => {
+  highlight('rows', new Set());
+  press('a', { field: true });
+  press('a', { inside: {} });
+  assert.equal(litRows(), '');
+  press('a');
+  press('Escape', { ctrl: false });
+  assert.equal(litRows(), '');
 });
 
 test('the count says how many ticked rows the filter hides', () => {
