@@ -10,6 +10,7 @@ import { refreshDrive } from '../drive/store';
 import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
 import { RenameDialog } from './actions/RenameDialog';
+import { exportChats } from './actions/files';
 import { startRename } from './actions/renaming';
 import { Strip } from './actions/Strip';
 import { allId, bySource, chosenSources, oneProfile, profileData, sourcesOf, type Harness, type MergedData, type MergedRow } from './all';
@@ -36,7 +37,11 @@ function Blocked({ why, harness, targets, hidden }: { why: string; harness: Harn
   const claude = harness === 'claude';
   const noRename = renameBlock(harness, targets);
   // command-line chats have no profile, and can still be renamed
-  const more: MenuEntry[] = [{ label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(harness, targets) }];
+  const more: MenuEntry[] = [
+    { label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(harness, targets) },
+    // reading takes no profile, so ticks of several can be exported
+    { label: 'Export Markdown…', icon: 'lines', disabled: targets.length ? undefined : 'Tick a chat first', onSelect: () => void exportChats(harness, targets) },
+  ];
   return (
     <div class="bar">
       {targets.length > 0 && <span class="cnt">{tickedText(targets.length, hidden)}</span>}

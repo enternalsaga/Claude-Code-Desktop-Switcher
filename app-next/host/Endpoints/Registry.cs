@@ -29,5 +29,6 @@ public static class Registry
         CutoverEndpoints.Register(calls);
         DialogEndpoints.Register(calls, host.PickFolder ?? ((_, _) => Task.FromResult<string?>(null)));
         MirrorEndpoints.Register(calls);
+        ChatFileEndpoints.Register(calls);
     }
 }

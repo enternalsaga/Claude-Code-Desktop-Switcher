@@ -1,6 +1,7 @@
 // The menu of a chat row (Add-MirrorChatContextMenu), at the pointer. "Reflect to" lists its targets in the menu itself.
 import { PointerMenu, type MenuEntry } from '../../../components/Menu';
 import { profiles } from '../../../shell/store';
+import { useFileEntries } from '../actions/files';
 import { cliMenu, startRename } from '../actions/renaming';
 import { renameBlock } from '../rename';
 import { openMirrorFile, reflect, reflectTargets, rowMenu, setCodexSync, targetName, togglePin, type RowMenu as Row } from './store';
@@ -40,11 +41,12 @@ function entries(m: Row): MenuEntry[] {
 export function RowMenu() {
   const m = rowMenu.value;
   const cli = cliMenu.value;
-  // a command-line chat has no mirror: its menu is the rename alone
+  const files = useFileEntries(cli ? 'claude' : (m?.harness ?? 'claude'), cli ? cli.target : (m ?? undefined));
+  // a command-line chat has no mirror
   if (cli) {
     const entry = { label: 'Rename…', onSelect: () => startRename('claude', [cli.target]) };
-    return <PointerMenu x={cli.x} y={cli.y} label={`Chat ${cli.target.title}`} entries={[entry]} onClose={() => (cliMenu.value = null)} />;
+    return <PointerMenu x={cli.x} y={cli.y} label={`Chat ${cli.target.title}`} entries={[entry, 'separator', ...files]} onClose={() => (cliMenu.value = null)} />;
   }
   if (!m) return null;
-  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={entries(m)} onClose={() => (rowMenu.value = null)} />;
+  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files]} onClose={() => (rowMenu.value = null)} />;
 }

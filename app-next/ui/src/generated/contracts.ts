@@ -112,11 +112,63 @@ export interface BridgeError {
   message: string;
 }
 
+export interface ChatExportItem {
+  profileId: string;
+  chatId: string;
+}
+
+export interface ChatExportRequest {
+  harness: string;
+  chats: ChatExportItem[];
+  folder: string;
+}
+
+export interface ChatExportResult {
+  rows: ChatExportRow[];
+}
+
+export interface ChatExportRow {
+  chatId: string;
+  title: string;
+  status: string;
+  file: string | null;
+  reason: string | null;
+}
+
+export interface ChatFileInfo {
+  sessionId: string;
+  folderWhy: string | null;
+  fileWhy: string | null;
+}
+
+export interface ChatFileInfoRequest {
+  harness: string;
+  profileId: string;
+  chatId: string;
+}
+
+export interface ChatFileResult {
+  status: string;
+  reason: string | null;
+}
+
+export interface ChatOpenFolderRequest {
+  harness: string;
+  profileId: string;
+  chatId: string;
+}
+
 export interface ChatProject {
   key: string;
   name: string;
   count: number;
   missing: boolean;
+}
+
+export interface ChatRevealRequest {
+  harness: string;
+  profileId: string;
+  chatId: string;
 }
 
 export interface ChatRow {
@@ -937,6 +989,10 @@ export interface Methods {
   'allChats.list': { params: AllChatsListRequest; result: AllChatsResult };
   'allChats.refresh': { params: AllChatsRefreshRequest; result: JobStarted; job: AllChatsResult };
   'app.info': { params: undefined; result: AppInfo };
+  'chatFile.export': { params: ChatExportRequest; result: JobStarted; job: ChatExportResult };
+  'chatFile.info': { params: ChatFileInfoRequest; result: ChatFileInfo };
+  'chatFile.openFolder': { params: ChatOpenFolderRequest; result: ChatFileResult };
+  'chatFile.reveal': { params: ChatRevealRequest; result: ChatFileResult };
   'chats.list': { params: ChatsListRequest; result: ChatsListResult };
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };

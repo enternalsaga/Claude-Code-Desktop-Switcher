@@ -31,6 +31,8 @@ public sealed record ChatSource(string ProfileId, string ProfileName, Func<ChatS
 public static class AllChatsEndpoints
 {
     private static ChatSnapshot? commandLine;
+    /// <summary>The command line chats read last, which no profile holds.</summary>
+    public static ChatSnapshot? CommandLine => commandLine;
     // starts from what the last Storage scan kept, and holds what is read after that for the run
     private static readonly Lazy<ScanCache> Records = new(() => ScanCache.Load(StorageEndpoints.Here().CachePath));
 
