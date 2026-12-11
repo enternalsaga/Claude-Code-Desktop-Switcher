@@ -118,6 +118,15 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
         var noRow = session.Is.NoRow;
         if (rollout is not null && (noRow || recycle) && !StorageGuard.PathAllowed(rollout.Path, [home]))
             throw new StorageException($"remove-refused: {rollout.Path} is not inside CODEX_HOME.");
+        // Codex cannot load a chat only its cache still has, and there is no file to recycle
+        if (!noRow && rollout is null && new StorageClearer(roots, machine) is var clearer && clearer.CacheOnly(session))
+        {
+            // an archive holds nothing of it, so it must not be removed on the strength of one
+            if (manifest is not null)
+                throw new StorageException("remove-refused: only Codex's cache has this chat, and the archive holds nothing of it. Delete removes it.");
+            clearer.DeleteCacheOnly(session);
+            return new([session.Id], []);
+        }
         const string noRpc = "codex-rpc-missing: Codex sessions are changed through the Codex app-server only.";
         if (!recycle)
         {

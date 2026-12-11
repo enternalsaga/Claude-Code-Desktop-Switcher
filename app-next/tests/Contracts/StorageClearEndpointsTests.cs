@@ -33,7 +33,9 @@ public sealed class StorageClearEndpointsTests : IDisposable
             Path.Combine(temp.Path, "switcher", "storage-cache.json"), Path.Combine(temp.Path, "switcher", "work"), settings,
             () => new StorageMachine(_ => false, _ => new StorageVolume(DriveType.Fixed, false, 0, 100_000),
                 path => { recycled.Add(path); File.Delete(path); }, Clock: () => now),
-            () => running, () => null, () => [], () => false, () => [],
+            () => running,
+            () => ArchiveTargetSetting.Get(settings) is { } t ? new StorageStore(new LocalArchiveStore(t.Path, "this", () => now), "this", t.Kind) : null,
+            () => [], () => false, () => [],
             (_, _, _, _) => "", _ => new Dictionary<string, string>(), _ => { }) { CodexReset = () => reset });
     }
 
@@ -157,6 +159,50 @@ public sealed class StorageClearEndpointsTests : IDisposable
         Assert.DoesNotContain("Codex resets such a chat itself", text);
         Assert.DoesNotContain("cached copy", text);
         Assert.Equal(("done", "only Codex's cached copy existed; it is removed"), await Apply(Codex));
+    }
+
+    [Fact]
+    public async Task DeletingAChatOnlyTheCacheHasSaysItIsForGoodWhileCodexRuns()
+    {
+        CodexChatClearEditsItself();
+        var home = Path.Combine(temp.Path, "codex");
+        foreach (var rollout in Directory.GetFiles(Path.Combine(home, "sessions"), "*.jsonl", SearchOption.AllDirectories)) File.Delete(rollout);
+        running = new(Codex: ["fx"]);
+
+        var plan = await Job("storage.plan", new { action = "delete", keys = new[] { Codex }, include = None });
+        var result = await Job("storage.apply", new { action = "delete", keys = new[] { Codex }, include = None });
+
+        Assert.Equal(1, plan.GetProperty("rows").GetArrayLength());
+        Assert.Contains("1 of them exists only in Codex's cache: they are deleted for good and do not go to the Recycle Bin.", Text(plan, "text"));
+        Assert.Equal("done", Text(result.GetProperty("results")[0], "status"));
+        Assert.Empty(recycled);
+    }
+
+    [Fact]
+    public async Task AChatOnlyTheCacheHasIsNeverArchived()
+    {
+        CodexChatClearEditsItself();
+        var home = Path.Combine(temp.Path, "codex");
+        foreach (var rollout in Directory.GetFiles(Path.Combine(home, "sessions"), "*.jsonl", SearchOption.AllDirectories)) File.Delete(rollout);
+        var archive = Directory.CreateDirectory(Path.Combine(temp.Path, "archive")).FullName;
+        ArchiveTargetSetting.Set(new SettingsStore(Path.Combine(temp.Path, "settings.json")), "local", archive);
+        const string refused = "Only Codex's cache holds this chat; it cannot be archived. Use Clear or Delete.";
+
+        foreach (var action in new[] { "archive", "trim", "summarize" })
+        {
+            var plan = await Job("storage.plan", new { action, keys = new[] { Codex }, include = None });
+            var result = (await Job("storage.apply", new { action, keys = new[] { Codex }, include = None })).GetProperty("results")[0];
+
+            Assert.Equal(0, plan.GetProperty("rows").GetArrayLength());
+            Assert.Equal(refused, Text(plan.GetProperty("blocked")[0], "reason"));
+            Assert.Equal(("skipped", refused), (Text(result, "status"), Text(result, "reason")));
+        }
+
+        Assert.Empty(Directory.GetFileSystemEntries(archive));
+        Assert.Empty(recycled);
+        Assert.Empty(reset.Calls);
+        // the row is still there to be cleared
+        Assert.Equal(1, (await Plan(Codex)).GetProperty("rows").GetArrayLength());
     }
 
     [Fact]

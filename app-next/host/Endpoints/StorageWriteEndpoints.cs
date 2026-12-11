@@ -102,9 +102,16 @@ public static class StorageWriteEndpoints
     private static bool InPlace(StorageSession s) => s.Harness is "claude" or "codex" && !s.Is.Subagent;
 
     // why this action cannot be done to this session, or "" when it can (Get-StorageActionBlock)
-    private static string Block(StorageSession s, string action, string? targetKind, bool tool)
+    private static string Block(StorageSession s, string action, string? targetKind, bool tool, StorageClearer clearer)
     {
         if (s.Is.DbUnreadable) return "The database of this profile could not be read, so what belongs to this session is not known.";
+        // each of these archives first, and an archive of such a chat holds nothing: removing it would take the only copy
+        if (action is "archive" or "trim" or "summarize")
+            try
+            {
+                if (clearer.CacheOnly(s)) return "Only Codex's cache holds this chat; it cannot be archived. Use Clear or Delete.";
+            }
+            catch (IOException ex) { return ex.Message; }
         if (action == "trim")
         {
             if (s.Harness == "antigravity" || !s.Is.Trimmable || s.Is.HasZst) return "This session cannot be trimmed.";
@@ -130,16 +137,24 @@ public static class StorageWriteEndpoints
         var cleared = new Dictionary<string, ClearPreview>(StringComparer.Ordinal);
         var safe = new List<StorageSession>();
         var blocked = new List<StorageBlockedItem>();
+        // rows Delete removes for good, because only Codex's cache has them
+        var cacheOnly = 0;
         foreach (var s in sessions)
         {
-            var why = Block(s, r.Action, target?.Kind, tools.Count > 0);
+            var why = Block(s, r.Action, target?.Kind, tools.Count > 0, clearer);
             if (why.Length == 0 && r.Action == "clear") why = (cleared[s.Key] = clearer.Preview(s, options)).Refusal;
             else if (why.Length == 0 && StorageGuard.Check(s, options, machine) is { Safe: false } unsafely) why = unsafely.Reason;
+            if (why.Length == 0 && r.Action == "delete")
+                try { if (clearer.CacheOnly(s)) cacheOnly++; }
+                catch (IOException ex) { why = ex.Message; }
             if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why));
             else safe.Add(s);
         }
         blocked.AddRange(r.Keys.Except(sessions.Select(s => s.Key)).Select(k => new StorageBlockedItem(k, k, "This session is no longer there. Scan again.")));
         var (title, ok, text) = r.Action == "clear" ? ConfirmClear(safe, safe.Select(s => cleared[s.Key]).ToList()) : Confirm(c, r.Action, safe, tools, target);
+        if (cacheOnly > 0)
+            text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: " +
+                    "they are deleted for good and do not go to the Recycle Bin.";
         // for clear the page lists the rows itself, the refused ones included
         if (blocked.Count > 0 && r.Action != "clear")
             text += "\n\nLeft out:\n" + string.Join('\n', blocked.Take(8).Select(b => $"- {b.Title}: {b.Reason}")) +
@@ -231,9 +246,10 @@ public static class StorageWriteEndpoints
         var tools = r.Action == "summarize" ? c.Tools() : [];
         var results = new List<StorageResultItem>();
         var sessions = new List<StorageSession>();
+        var gate = new StorageClearer(c.Roots(), c.Machine());
         foreach (var s in picked)
         {
-            if (Block(s, r.Action, target?.Kind, tools.Count > 0) is { Length: > 0 } why) results.Add(new(s.Key, s.Title, "skipped", why));
+            if (Block(s, r.Action, target?.Kind, tools.Count > 0, gate) is { Length: > 0 } why) results.Add(new(s.Key, s.Title, "skipped", why));
             else sessions.Add(s);
         }
         results.AddRange(r.Keys.Except(picked.Select(s => s.Key)).Select(k => new StorageResultItem(k, k, "skipped", "This session is no longer there.")));

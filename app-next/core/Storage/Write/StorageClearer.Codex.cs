@@ -26,6 +26,14 @@ public sealed partial class StorageClearer
     // the _sqlx_migrations versions of codex 0.174, 1 to this number
     private const int StateMigrations = 64, HistoryMigrations = 9;
 
+    // rows of state_5 that belong to one thread, and the column that names it; a table may be missing. An explicit list is
+    // enough: the gates pin the migrations of the schema it was read from
+    private static readonly (string Table, string Column)[] ThreadRows =
+    [
+        ("thread_spawn_edges", "parent_thread_id"), ("thread_spawn_edges", "child_thread_id"), ("thread_read_receipts", "thread_id"),
+        ("thread_dynamic_tools", "thread_id"), ("thread_attachments", "thread_id"),
+    ];
+
     private static readonly string[] CachedTables = ["thread_items", "thread_turns", "thread_realtime_items", "thread_history_projection_state"];
 
     /// <summary>
@@ -73,6 +81,51 @@ public sealed partial class StorageClearer
         var reason = "the preview in Codex's list still shows the first message";
         if (!erased) reason += LaterErase;
         return new StorageResult(session.Key, true, false, reason, warnings);
+    }
+
+    /// <summary>
+    /// Whether Codex's cache is all there is of this chat: a threads row whose rollout is gone, behind the gates of the direct
+    /// edit. Clear empties such a chat and Delete removes it. Throws when the databases are too busy to tell.
+    /// </summary>
+    public bool CacheOnly(StorageSession session)
+    {
+        if (session.Harness != "codex" || session.Parts.Any(p => p.Role == "rollout" && File.Exists(p.Path))) return false;
+        var direct = DirectFiles(session, CodexHome(session), out var rollout, out _, out var busy);
+        if (busy == CodexBusy) throw new SqliteBusyException(busy);
+        return direct && rollout.Length == 0;
+    }
+
+    /// <summary>
+    /// Removes such a chat for good, in place: its cache rows, then its row and what points to it. A state database that is
+    /// busy after the cache is done leaves the row, and deleting again finishes it.
+    /// </summary>
+    internal void DeleteCacheOnly(StorageSession session)
+    {
+        var home = CodexHome(session);
+        var state = Path.Combine(home, "state_5.sqlite");
+        var history = Path.Combine(home, "thread_history_1.sqlite");
+        try
+        {
+            List<(string Table, string Column)> rows;
+            // asked before anything is changed
+            using (var look = new SqliteWriter(state, readOnly: true, BusyTimeoutMs))
+            {
+                var tables = look.Query("select name from sqlite_master where type = 'table'");
+                rows = ThreadRows.Where(r => tables.Contains(r.Table)).ToList();
+                if (rows.Any(r => !look.Query($"select name from pragma_table_info('{r.Table}')").Contains(r.Column)))
+                    throw new StorageException("remove-refused: this Codex database is not one Delete knows.");
+            }
+            if (File.Exists(history) && !Forget(history, session.Id, out _)) throw new SqliteBusyException(CodexBusy);
+            using var edit = new SqliteWriter(state, busyTimeoutMs: BusyTimeoutMs);
+            ZeroWhatIsDeleted(edit);
+            edit.Transaction(() =>
+            {
+                foreach (var (table, column) in rows) edit.Query($"delete from {table} where {column} = ?", session.Id);
+                edit.Query("delete from threads where id = ?", session.Id);
+            });
+            edit.TryCheckpoint();
+        }
+        catch (SqliteBusyException) { throw new SqliteBusyException(CodexBusy); }
     }
 
     // nothing on disk but the cache: no rollout to write, and nothing for the Recycle Bin
