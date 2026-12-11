@@ -8,6 +8,7 @@ namespace Switcher;
 // not a job: the tray calls it too, and only an answered call reaches there
 [Bridge("codex.addAccount", Write = true)] public sealed record CodexAddAccountRequest(string Name) : IRequest<ProfileRunResult>;
 [Bridge("codex.shortcuts", Write = true)] public sealed record CodexShortcutsRequest(string ProfileId) : IRequest<ProfileRunResult>;
+[Bridge("codex.rename", Write = true)] public sealed record CodexRenameRequest(string ProfileId, string Name) : IRequest<ProfileRunResult>;
 [Bridge("codexChats.list")] public sealed record CodexChatsListRequest(string ProfileId) : IRequest<ChatsListResult>;
 [Bridge("codexChats.refresh")] public sealed record CodexChatsRefreshRequest(string ProfileId) : IJobRequest<ChatsListResult>;
 [Bridge("codexChats.sizes")] public sealed record CodexChatsSizesRequest(string ProfileId) : IRequest<ChatSizesResult>;
@@ -61,6 +62,7 @@ public static class CodexEndpoints
         calls.Handle<CodexLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
         calls.Handle<CodexAddAccountRequest, ProfileRunResult>(r => Task.Run(() => AddAccount(get(), r.Name)));
         calls.Handle<CodexShortcutsRequest, ProfileRunResult>(r => Task.Run(() => Shortcuts(get(), r.ProfileId)));
+        calls.Handle<CodexRenameRequest, ProfileRunResult>(r => Task.Run(() => Rename(get(), r.ProfileId, r.Name)));
         calls.Handle<CodexChatsListRequest, ChatsListResult>(r => Task.FromResult(
             Read.TryGetValue(r.ProfileId, out var snapshot) ? snapshot.Result(DateTime.Now, fromCache: true) : new ChatsListResult([], [], null, false)));
         calls.HandleJob<CodexChatsRefreshRequest, ChatsListResult>((r, _, _) => Task.FromResult(Refresh(get(), r.ProfileId)));
@@ -114,6 +116,18 @@ public static class CodexEndpoints
         {
             return new("failed", ex.Message);
         }
+    }
+
+    // only the label changes: the folder and CODEX_HOME stay, so a running Codex needs no check
+    private static ProfileRunResult Rename(CodexServices s, string id, string name)
+    {
+        var profile = Profile(s, id);
+        try
+        {
+            s.Profiles.Rename(profile, name);
+            return new("done");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new("failed", ex.Message); }
     }
 
     private static ProfileRunResult Launch(CodexServices s, string id)

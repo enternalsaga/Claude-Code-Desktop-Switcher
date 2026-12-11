@@ -141,6 +141,11 @@ export interface CodexMissingRepairRequest {
   paths: string[];
 }
 
+export interface CodexRenameRequest {
+  profileId: string;
+  name: string;
+}
+
 export interface CodexShortcutsRequest {
   profileId: string;
 }
@@ -820,6 +825,7 @@ export interface Methods {
   'codex.addAccount': { params: CodexAddAccountRequest; result: ProfileRunResult };
   'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
   'codex.profiles': { params: undefined; result: HarnessProfilesResult };
+  'codex.rename': { params: CodexRenameRequest; result: ProfileRunResult };
   'codex.shortcuts': { params: CodexShortcutsRequest; result: ProfileRunResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };

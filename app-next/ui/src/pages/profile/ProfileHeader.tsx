@@ -17,6 +17,7 @@ export function profileMenu(p: ShellProfile): MenuEntry[] {
   if (p.harness === 'codex')
     return [
       { label: 'Add account', icon: 'plus', onSelect: () => (codexAdding.value = true) },
+      { label: 'Rename…', icon: 'pencil', keys: 'F2', onSelect: () => renameProfile(p) },
       { label: 'Add shortcuts', icon: 'shortcut', onSelect: () => void addCodexShortcuts(p) },
       'separator',
       missing(p),

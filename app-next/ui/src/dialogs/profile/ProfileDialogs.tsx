@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { call } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { profiles, selected, type ShellProfile } from '../../shell/store';
+import { profiles, refresh, selected, type ShellProfile } from '../../shell/store';
 import { PickHint, RoutingQuestion } from './routing';
 import { addAccount, deleteProfile, failureText, profileDialog, renameProfile, show, tell } from './store';
 import './profile.css';
@@ -66,10 +66,12 @@ function Add() {
   );
 }
 
-function Confirm({ title, action, danger, profile, run, children }: {
+function Confirm({ title, action, danger, errorBelow, profile, run, children }: {
   title: string;
   action: string;
   danger?: boolean;
+  /** The refusal goes under the field it is about, not over it. */
+  errorBelow?: boolean;
   profile: ShellProfile;
   /** Null when done, else why it was refused. */
   run: () => Promise<string | null>;
@@ -91,6 +93,7 @@ function Confirm({ title, action, danger, profile, run, children }: {
       setBusy(false);
     }
   };
+  const refusal = error && <Refusal text={error} retry={() => void go()} />;
   return (
     <Dialog
       title={`${title} · ${profile.name}`}
@@ -104,7 +107,7 @@ function Confirm({ title, action, danger, profile, run, children }: {
         </>
       }
     >
-      {error && <Refusal text={error} retry={() => void go()} />}
+      {!errorBelow && refusal}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -113,6 +116,7 @@ function Confirm({ title, action, danger, profile, run, children }: {
       >
         {children}
       </form>
+      {errorBelow && refusal}
     </Dialog>
   );
 }
@@ -121,14 +125,16 @@ function Rename({ profile }: { profile: ShellProfile }) {
   const [name, setName] = useState(profile.name);
   const run = async () => {
     if (name === profile.name) return null;
-    const r = await call('profile.rename', { profileId: profile.id, name });
+    const codex = profile.harness === 'codex';
+    const r = await call(codex ? 'codex.rename' : 'profile.rename', { profileId: profile.id, name });
     if (r.status !== 'done') return r.reason ?? 'Could not rename.';
     tell('rename', 'ok', `Renamed '${profile.name}' to '${name}'.`);
-    await show(profile.id);
+    // a Codex page stays selected: only the lists are read again
+    await (codex ? refresh() : show(profile.id));
     return null;
   };
   return (
-    <Confirm title="Rename" action="Rename" profile={profile} run={run}>
+    <Confirm title="Rename" action="Rename" errorBelow profile={profile} run={run}>
       <label class="fld">
         <span>New name for “{profile.name}”. Its sign-in and data stay as they are.</span>
         <input type="text" value={name} maxLength={40} autofocus onInput={(e) => setName(e.currentTarget.value)} onFocus={(e) => e.currentTarget.select()} />
@@ -156,7 +162,7 @@ function Delete({ profile }: { profile: ShellProfile }) {
   );
 }
 
-// Ctrl+N anywhere; F2 and Del only on the profile list, where they mean the selected profile
+// Ctrl+N anywhere; F2 and Del only on the profile list, where they mean the selected profile (Del: Claude only)
 function onKey(e: KeyboardEvent) {
   if (profileDialog.value || document.querySelector('dialog[open]')) return;
   if (e.ctrlKey && e.key.toLowerCase() === 'n') {
@@ -166,9 +172,9 @@ function onKey(e: KeyboardEvent) {
   }
   if (!(e.target as Element).closest?.('.pr')) return;
   const p = profiles.value.find((x) => x.key === selected.value);
-  if (!p || p.harness !== 'claude') return;
+  if (!p || p.harness === 'agy') return;
   if (e.key === 'F2') renameProfile(p);
-  else if (e.key === 'Delete' && !p.isOriginal) deleteProfile(p);
+  else if (e.key === 'Delete' && p.harness === 'claude' && !p.isOriginal) deleteProfile(p);
 }
 
 export function ProfileDialogs() {

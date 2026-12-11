@@ -116,6 +116,56 @@ public sealed class HarnessEndpointsTests : IDisposable
         Assert.Contains("already exists", again.GetProperty("reason").GetString());
     }
 
+    private async Task<JsonElement> Rename(string profileId, string name) =>
+        (await Send("codex.rename", new { profileId, name })).GetProperty("result");
+
+    private string Name(string id) => f.Profiles.Get().Single(p => p.Id == id).Name;
+
+    [Fact]
+    public async Task CodexRenameChangesOnlyTheLabel()
+    {
+        f.Profiles.Create("work");
+
+        Assert.Equal("done", (await Rename("work", "Office")).GetProperty("status").GetString());
+        Assert.Equal("Office", Name("work"));
+        Assert.True(Directory.Exists(Path.Combine(f.Profiles.Root, "work")));
+
+        // Default has no folder to rename, and a name equal to the id is no label at all
+        Assert.Equal("done", (await Rename("Default", "Home")).GetProperty("status").GetString());
+        Assert.Equal("Home", Name("Default"));
+        Assert.Equal("done", (await Rename("work", "work")).GetProperty("status").GetString());
+        Assert.False(f.Profiles.Labels().ContainsKey("work"));
+    }
+
+    [Theory]
+    [InlineData("Home", "already exists")]
+    [InlineData("default", "already exists")]
+    [InlineData("a/b", "cannot contain")]
+    [InlineData("", "cannot be empty")]
+    public async Task CodexRenameAnswersWhyANameIsRefused(string name, string why)
+    {
+        f.Profiles.Create("work");
+        f.Profiles.SetLabel("Default", "Home");
+
+        var refused = await Rename("work", name);
+
+        Assert.Equal("failed", refused.GetProperty("status").GetString());
+        Assert.Contains(why, refused.GetProperty("reason").GetString());
+        Assert.Equal("work", Name("work"));
+    }
+
+    [Fact]
+    public async Task CodexRenameIsGatedAndNeedsAKnownProfile()
+    {
+        oldRunning = true;
+        Assert.False((await Send("codex.rename", new { profileId = "Default", name = "Home" })).GetProperty("ok").GetBoolean());
+        Assert.Empty(f.Profiles.Labels());
+
+        oldRunning = false;
+        Assert.False((await Send("codex.rename", new { profileId = "nobody", name = "Home" })).GetProperty("ok").GetBoolean());
+        Assert.Empty(f.Profiles.Labels());
+    }
+
     [Fact]
     public async Task ACommandLineLaunchStartsTheOtherApps()
     {
