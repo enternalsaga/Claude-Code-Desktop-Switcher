@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Switcher.Core;
 
 namespace Switcher;
 
@@ -8,7 +9,7 @@ public sealed record HostContext(Stopwatch Started, Func<nint> WindowHandle, Fun
 /// <summary>Every handler is registered here, one line per endpoint file.</summary>
 public static class Registry
 {
-    public static void Register(Dispatcher calls, HostContext host)
+    public static RunQueue Register(Dispatcher calls, HostContext host)
     {
         calls.Handle<JobCancelRequest, JobCancelResult>(r => Task.FromResult(new JobCancelResult(calls.Jobs.Cancel(r.JobId))));
         AppEndpoints.Register(calls, host);
@@ -31,5 +32,6 @@ public static class Registry
         DialogEndpoints.Register(calls, host.PickFolder ?? ((_, _) => Task.FromResult<string?>(null)));
         MirrorEndpoints.Register(calls);
         ChatFileEndpoints.Register(calls);
+        return QueueEndpoints.Register(calls);
     }
 }

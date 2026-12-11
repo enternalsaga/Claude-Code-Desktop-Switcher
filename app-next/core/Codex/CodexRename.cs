@@ -20,7 +20,8 @@ public sealed class CodexRename(Func<IReadOnlyList<CodexProfile>> profiles, Prof
         foreach (var group in items.GroupBy(i => i.ProfileId, StringComparer.OrdinalIgnoreCase))
         {
             var profile = all.FirstOrDefault(p => p.Id.Equals(group.Key, StringComparison.OrdinalIgnoreCase));
-            var running = profile is not null && !guard.TestCodex(profile.IsDefault, profile.UserDataDir).Idle;
+            var idle = profile is null ? null : guard.TestCodex(profile.IsDefault, profile.UserDataDir);
+            var running = idle is { Idle: false };
             CodexAppServer? server = null;
             try
             {
@@ -30,7 +31,11 @@ public sealed class CodexRename(Func<IReadOnlyList<CodexProfile>> profiles, Prof
                     var title = ChatTitle.OneLine(item.Title);
                     if (title.Length == 0) { rows.Add(row with { Reason = "empty" }); continue; }
                     if (profile is null) { rows.Add(row with { Reason = "no-profile" }); continue; }
-                    if (running) { rows.Add(row with { Reason = "profile-running" }); continue; }
+                    if (running)
+                    {
+                        rows.Add(row with { Reason = "profile-running", WaitFor = idle!.Reason == "running" ? [profile.Id] : null });
+                        continue;
+                    }
                     try
                     {
                         if (CodexChats.ThreadRow(profile, item.ChatId, log) is not { } thread) { rows.Add(row with { Reason = "row-gone" }); continue; }

@@ -13,7 +13,8 @@ public static class ChatTitle
 }
 
 /// <summary>Status: done, skipped or failed.</summary>
-public sealed record RenameResult(string ProfileId, string ChatId, string Status, string Reason = "");
+/// <summary>WaitFor: the profiles whose being open is all that keeps this row from being written; null otherwise.</summary>
+public sealed record RenameResult(string ProfileId, string ChatId, string Status, string Reason = "", IReadOnlyList<string>? WaitFor = null);
 
 public sealed partial class ChatPipeline
 {
@@ -46,6 +47,21 @@ public sealed partial class ChatPipeline
         }).ToList();
     }
 
+    /// <summary>UI-43: the profiles that have to be closed for these renames: each row's own and every other that lists its transcript.</summary>
+    public IReadOnlyList<QueueProfile> RenameProfiles(IReadOnlyList<RenameItem> items)
+    {
+        var all = profiles();
+        return items.SelectMany(item =>
+        {
+            var profile = all.FirstOrDefault(p => Same.Equals(p.Id, item.ProfileId));
+            if (profile is null) return [];
+            var files = Records(profile.SessionRoot, item.ChatId);
+            var cli = files.Count == 0 ? null : ChatHead.Read(files[0])?.FirstValue("cliSessionId");
+            var sharing = cli is null || Transcript(cli) is null ? [] : all.Where(p => !Same.Equals(p.Id, profile.Id) && Lists(p, cli));
+            return sharing.Prepend(profile);
+        }).DistinctBy(p => p.Id, Same).Select(p => new QueueProfile("claude", p.Id, p.Name)).ToList();
+    }
+
     private RenameResult RenameCli(RenameResult row, string title, IReadOnlyList<string> cliFolders)
     {
         if (!Guid.TryParse(row.ChatId, out _) || Transcript(row.ChatId) is not { } transcript) return row with { Reason = "row-gone" };
@@ -65,15 +81,25 @@ public sealed partial class ChatPipeline
         var head = files.Count == 0 ? null : ChatHead.Read(files[0]);
         if (head is null) return row with { Reason = "row-gone" };
         if (head.FirstValue("title") == title) return row with { Reason = "unchanged" };
-        if (idle(profile) is { Idle: false } open) return row with { Reason = open.Reason == "running" ? "profile-running" : open.Reason };
+        var open = idle(profile);
+        if (!open.Idle && open.Reason != "running") return row with { Reason = open.Reason };
 
         var cli = head.FirstValue("cliSessionId") ?? "";
         var transcript = Transcript(cli);
+        List<ChatProfile> holding = [];
         if (transcript is not null)
         {
-            if (all.Where(p => !Same.Equals(p.Id, profile.Id) && !idle(p).Idle).Any(p => Lists(p, cli))) return row with { Reason = TranscriptInUse };
+            holding = all.Where(p => !Same.Equals(p.Id, profile.Id) && !idle(p).Idle && Lists(p, cli)).ToList();
+            // what closing a profile does not lift is said first
             if (StorageGuard.CliBlockReason(head.FirstValue("cwd"), cliFolders) is { Length: > 0 } busy) return row with { Reason = busy };
+            if (holding.Any(p => idle(p).Reason != "running")) return row with { Reason = TranscriptInUse };
         }
+        if (!open.Idle || holding.Count > 0)
+            return row with
+            {
+                Reason = open.Idle ? TranscriptInUse : "profile-running",
+                WaitFor = (open.Idle ? holding : holding.Prepend(profile)).Select(p => p.Id).ToList(),
+            };
         // the append comes last: when it fails the records are taken back, and the transcript has nothing to undo
         InTransaction("chat-rename", txn =>
         {

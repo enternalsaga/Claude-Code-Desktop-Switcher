@@ -21,11 +21,12 @@ public sealed record StorageTargetOptions(string? Kind, string Path, bool Drive)
 
 /// <summary>Note: for clear, what the row frees; "" for the other actions.</summary>
 public sealed record StorageActionItem(string Key, string Title, string Note);
-public sealed record StorageBlockedItem(string Key, string Title, string Reason);
+/// <summary>Wait: set when only an open app keeps the row, so that it can run once that app is closed (UI-43).</summary>
+public sealed record StorageBlockedItem(string Key, string Title, string Reason, StorageWait? Wait = null);
 
 /// <summary>The confirmation. NeedsTarget: choose where archives go first. No <paramref name="Rows"/>: nothing can be done.</summary>
 public sealed record StoragePlanView(IReadOnlyList<StorageActionItem> Rows, IReadOnlyList<StorageBlockedItem> Blocked,
-    string Title, string Text, string Ok, bool NeedsTarget);
+    string Title, string Text, string Ok, bool NeedsTarget, string WaitText = "");
 
 /// <summary>Status: done, skipped or failed.</summary>
 public sealed record StorageResultItem(string Key, string Title, string Status, string Reason);
@@ -75,6 +76,7 @@ public static partial class StorageWriteEndpoints
             return Apply(c, r.Action, r.Keys, r.Include, Scanned(c), progress, cancel);
         }));
         RegisterChats(calls, context);
+        RegisterQueued(calls, context);
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));
         calls.HandleJob<StorageArchivedApplyRequest, StorageApplyView>((r, progress, cancel) => Run(() => ArchivedApply(context(), r, progress, cancel)));
         calls.Handle<StorageSummaryOpenRequest, StorageSummaryOpened>(r => Run(() => OpenSummary(context(), r)));
@@ -168,20 +170,33 @@ public static partial class StorageWriteEndpoints
         foreach (var s in sessions)
         {
             var why = Block(s, action, target?.Kind, tools.Count > 0, clearer);
-            if (why.Length == 0 && action == "clear") why = (cleared[s.Key] = clearer.Preview(s, options)).Refusal;
-            else if (why.Length == 0 && StorageGuard.Check(s, options, machine) is { Safe: false } unsafely) why = unsafely.Reason;
+            StorageWait? wait = null;
+            if (why.Length == 0)
+            {
+                if (action == "clear") why = (cleared[s.Key] = clearer.Preview(s, options)).Refusal;
+                else if (StorageGuard.Check(s, options, machine) is { Safe: false } unsafely) why = unsafely.Reason;
+                // an app holds files of what it has open: closed, as asked here, it holds none
+                var without = machine with { Locked = _ => false };
+                if (why.Length > 0)
+                    wait = Waitable(s, why, options, (asked, closed) => action == "clear"
+                        ? new StorageClearer(c.Roots(), closed ? without : machine).Preview(s, asked).Refusal
+                        : StorageGuard.Check(s, asked, closed ? without : machine) is { Safe: false } still ? still.Reason : "");
+            }
             if (why.Length == 0 && action == "delete")
                 try { if (clearer.CacheOnly(s)) cacheOnly++; }
                 catch (IOException ex) { why = ex.Message; }
-            if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why));
+            if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why, wait));
             else safe.Add(s);
         }
         blocked.AddRange(picked.Refused.Select(x => new StorageBlockedItem(x.Session.Key, x.Session.Title, x.Reason)));
         blocked.AddRange(picked.Gone.Select(k => new StorageBlockedItem(k, k, StorageInventory.NoLongerThere)));
         blocked = blocked.Concat(from.Missing).Select(b => b with { Reason = from.Say(b.Reason) }).ToList();
+        var waiting = blocked.Count(b => b.Wait is not null);
+        var waitText = waiting == 0 ? "" : WaitText(action, waiting, target);
+        var needsTarget = action is not ("delete" or "clear") && target is null && (safe.Count > 0 || waiting > 0);
         // nothing to confirm, so only why: a count of none and "Delete" over it would say something else
         if (safe.Count == 0 && blocked.Count > 0)
-            return new([], blocked, "Nothing can be done", action == "clear" ? "" : LeftOut(blocked), "", false);
+            return new([], blocked, "Nothing can be done", action == "clear" ? "" : LeftOut(blocked), "", needsTarget, waitText);
         var (title, ok, text) = action == "clear" ? ConfirmClear(safe, safe.Select(s => cleared[s.Key]).ToList()) : Confirm(c, action, safe, tools, target);
         if (cacheOnly > 0)
             text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: " +
@@ -192,7 +207,7 @@ public static partial class StorageWriteEndpoints
             text += "\n\n" + LeftOut(blocked);
         var rows = safe.Select(s => new StorageActionItem(s.Key, s.Title,
             !cleared.TryGetValue(s.Key, out var p) ? "" : p.FreesNoSpace ? "frees no space" : Size(p.Bytes))).ToList();
-        return new(rows, blocked, title, text, ok, action is not ("delete" or "clear") && target is null && safe.Count > 0);
+        return new(rows, blocked, title, text, ok, needsTarget, waitText);
     }
 
     private static StorageApplyView Apply(StorageWriteContext c, string action, IReadOnlyList<string> keys, IReadOnlyList<string> include,

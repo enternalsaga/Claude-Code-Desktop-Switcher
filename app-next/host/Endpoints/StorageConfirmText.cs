@@ -43,6 +43,21 @@ public static partial class StorageWriteEndpoints
         return ("Clear chats", "Clear", text + EarlierStay(sessions));
     }
 
+    // UI-43: what running the waiting rows later does, as the user is not asked again
+    private static string WaitText(string action, int n, ArchiveTargetSetting? target)
+    {
+        var what = action switch
+        {
+            "delete" => "deleted; they can be recovered from the Recycle Bin",
+            "clear" => "cleared; their history goes to the Recycle Bin and no archive is made",
+            "archive" => $"archived to {(target is { Kind: "local" } ? target.Path : "Google Drive")}, checked, then removed",
+            "trim" => "trimmed, after a full archive of each",
+            _ => "summarized: the redacted transcript is sent to Anthropic or OpenAI with your sign-in and uses tokens",
+        };
+        return $"{n} can run when the app is closed: {(n == 1 ? "it is" : "they are")} then {what}. " +
+               "That includes chats used in the last 30 minutes; one with new messages by then is left alone.";
+    }
+
     private static string LeftOut(IReadOnlyList<StorageBlockedItem> blocked) =>
         "Left out:\n" + string.Join('\n', blocked.Take(8).Select(b => $"- {b.Title}: {b.Reason}")) +
         (blocked.Count > 8 ? $"\n- and {blocked.Count - 8} more" : "");

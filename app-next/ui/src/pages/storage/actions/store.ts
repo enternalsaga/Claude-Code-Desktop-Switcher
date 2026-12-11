@@ -1,6 +1,8 @@
 // What the buttons of the Storage page do: plan (reads only), confirm, apply, show what happened.
 import { signal } from '@preact/signals';
 import { BridgeFailure, call, runJob, type StorageApplyView, type StorageArchivedRow, type StorageChatPick, type StoragePlanView, type StorageTargetOptions } from '../../../bridge';
+import { runWhenClosed } from '../../../shell/queue';
+import { storageWaits } from '../../../shell/queuePlan';
 import { statusText } from '../../../shell/statusText';
 import { archived, includeRecent, loadArchived, problem, scan, startScan, target, ticked } from '../store';
 
@@ -10,7 +12,7 @@ export type ArchivedAction = 'restore' | 'delete-archive';
 type Phase =
   | { kind: 'busy'; text: string; done: number; total: number; stop?: () => void }
   /** list: the confirmation shows its rows one by one. */
-  | { kind: 'confirm'; plan: StoragePlanView; run: () => void; list?: boolean }
+  | { kind: 'confirm'; plan: StoragePlanView; run: () => void; list?: boolean; later: () => void }
   | { kind: 'results'; title: string; view: StorageApplyView }
   | { kind: 'target'; options: StorageTargetOptions; error: string; then?: () => void };
 
@@ -44,7 +46,7 @@ function step(p: { done: number; total: number; text: string }) {
 }
 
 /** A plan job the user can stop, then its confirmation. The same for a Storage row and for a chat row. */
-async function confirmFirst(start: () => { result: Promise<StoragePlanView>; cancel: () => void }, again: () => void, list: boolean, apply: (plan: StoragePlanView) => void) {
+async function confirmFirst(action: LiveAction, start: () => { result: Promise<StoragePlanView>; cancel: () => void }, again: () => void, apply: (plan: StoragePlanView) => void) {
   try {
     let stopped = false;
     const job = start();
@@ -59,7 +61,7 @@ async function confirmFirst(start: () => { result: Promise<StoragePlanView>; can
     });
     if (!plan || stopped) return;
     if (plan.needsTarget) return void chooseTarget(again);
-    phase.value = { kind: 'confirm', plan, run: () => apply(plan), list };
+    phase.value = { kind: 'confirm', plan, run: () => apply(plan), list: action === 'clear', later: () => void applyLater(action, plan) };
   } catch (error) {
     fail(error);
   }
@@ -72,7 +74,7 @@ export async function planLive(action: LiveAction) {
   say = (text) => (problem.value = text);
   problem.value = '';
   notice.value = '';
-  await confirmFirst(() => runJob('storage.plan', params, step), () => void planLive(action), action === 'clear',
+  await confirmFirst(action, () => runJob('storage.plan', params, step), () => void planLive(action),
     (plan) => void applyLive(plan.title, params));
 }
 
@@ -81,9 +83,17 @@ export async function planChats(action: LiveAction, chats: StorageChatPick[], af
   if (!chats.length || phase.value?.kind === 'busy') return;
   say = report;
   report('');
-  await confirmFirst(() => runJob('storage.chats.plan', { action, chats, include: [] }, step),
-    () => void planChats(action, chats, after, report), action === 'clear',
+  await confirmFirst(action, () => runJob('storage.chats.plan', { action, chats, include: [] }, step),
+    () => void planChats(action, chats, after, report),
     (plan) => void applyChats(plan.title, { action, keys: plan.rows.map((r) => r.key), include: [] }, after));
+}
+
+// UI-43: the rows an open app keeps, run once it is closed
+async function applyLater(action: LiveAction, plan: StoragePlanView) {
+  const { profiles, chats } = storageWaits(plan);
+  const title = `${action[0].toUpperCase()}${action.slice(1)} ${chats.length} chat${chats.length === 1 ? '' : 's'}`;
+  dismiss();
+  await runWhenClosed({ title, profiles, storage: { action, chats } });
 }
 
 // gone from this computer; the sizes of the profiles are as of the scan
@@ -158,7 +168,7 @@ export async function planArchived(action: ArchivedAction) {
   try {
     busy('Reading the archive…');
     const plan = await runJob('storage.archived.plan', params).result;
-    phase.value = { kind: 'confirm', plan, run: () => void applyArchived(plan.title, params) };
+    phase.value = { kind: 'confirm', plan, run: () => void applyArchived(plan.title, params), later: () => {} };
   } catch (error) {
     fail(error);
   }

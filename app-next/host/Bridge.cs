@@ -37,9 +37,19 @@ public static class BridgeJson
 /// </summary>
 public sealed class Dispatcher
 {
-    private readonly record struct Method(bool Write, Func<JsonElement, Task<object?>> Run);
+    // Prepare reads the params, so that a bad request is refused before any job starts
+    private readonly record struct Method(bool Write, bool Locks, bool Job,
+        Func<JsonElement, Func<IProgress<CoreProgress>, CancellationToken, Task<object?>>> Prepare);
+
+    private const string WaitingForQueue = "Waiting for a queued action";
+
+    private sealed class Silent : IProgress<CoreProgress>
+    {
+        public void Report(CoreProgress value) { }
+    }
 
     private readonly Dictionary<string, Method> methods = new();
+    private readonly Dictionary<Type, Func<object, IProgress<CoreProgress>, CancellationToken, Task<object?>>> calls = new();
     private readonly WriteGate gate;
     private readonly Action<string> post;
 
@@ -52,20 +62,35 @@ public sealed class Dispatcher
 
     public Jobs Jobs { get; }
 
+    /// <summary>The page's writes share it; a queued run (UI-43) holds it alone.</summary>
+    public WriteLock Writes { get; } = new();
+
     public bool WritesBlocked => gate.Blocked;
 
     public IReadOnlyCollection<string> Methods => methods.Keys;
 
-    public void Handle<TRequest, TResult>(Func<TRequest, Task<TResult>> handler) where TRequest : IRequest<TResult> =>
-        Add<TRequest>(_ => async parameters => await handler(Parse<TRequest>(parameters)));
+    public void Handle<TRequest, TResult>(Func<TRequest, Task<TResult>> handler) where TRequest : IRequest<TResult>
+    {
+        calls[typeof(TRequest)] = async (request, _, _) => await handler((TRequest)request);
+        Add<TRequest>(false);
+    }
 
-    public void HandleJob<TRequest, TResult>(Func<TRequest, IProgress<CoreProgress>, CancellationToken, Task<TResult>> handler) where TRequest : IJobRequest<TResult> =>
-        Add<TRequest>(name => parameters =>
-        {
-            var request = Parse<TRequest>(parameters);
-            var id = Jobs.Start(name, async (progress, cancel) => await handler(request, progress, cancel));
-            return Task.FromResult<object?>(new JobStarted(id));
-        });
+    public void HandleJob<TRequest, TResult>(Func<TRequest, IProgress<CoreProgress>, CancellationToken, Task<TResult>> handler) where TRequest : IJobRequest<TResult>
+    {
+        calls[typeof(TRequest)] = async (request, progress, cancel) => await handler((TRequest)request, progress, cancel);
+        Add<TRequest>(true);
+    }
+
+    /// <summary>
+    /// A call made by the host itself while it holds <see cref="Writes"/>: the write gate decides it as for the page, a job
+    /// runs here and ends with its result, and the lock is not taken again.
+    /// </summary>
+    public async Task<object> InvokeAsync<TRequest>(TRequest request, CancellationToken cancel) where TRequest : notnull
+    {
+        var bridge = typeof(TRequest).GetCustomAttribute<BridgeAttribute>()!;
+        if (bridge.Write) gate.Check();
+        return (await calls[typeof(TRequest)](request, new Silent(), cancel))!;
+    }
 
     /// <summary>Pushes an event, a record with <see cref="BridgeEventAttribute"/>. Safe to call from a background thread.</summary>
     public void Emit(object data)
@@ -83,7 +108,20 @@ public sealed class Dispatcher
         {
             if (!methods.TryGetValue(name, out var method)) throw new BridgeException(BridgeError.Invalid, $"unknown method '{name}'");
             if (method.Write) gate.Check();
-            var result = await method.Run(parameters);
+            var work = method.Prepare(parameters);
+            object? result;
+            if (method.Job)
+                result = new JobStarted(Jobs.Start(name, async (progress, cancel) =>
+                {
+                    using var held = method.Locks
+                        ? await Writes.SharedAsync(cancel, () => progress.Report(new CoreProgress(0, 0, WaitingForQueue))) : null;
+                    return await work(progress, cancel);
+                }));
+            else
+            {
+                using var held = method.Locks ? await Writes.SharedAsync(CancellationToken.None) : null;
+                result = await work(new Silent(), CancellationToken.None);
+            }
             return JsonSerializer.Serialize(new { id, ok = true, result }, BridgeJson.Options);
         }
         catch (Exception ex)
@@ -92,11 +130,16 @@ public sealed class Dispatcher
         }
     }
 
-    private void Add<TRequest>(Func<string, Func<JsonElement, Task<object?>>> run)
+    private void Add<TRequest>(bool job)
     {
         var bridge = typeof(TRequest).GetCustomAttribute<BridgeAttribute>()
             ?? throw new ArgumentException($"{typeof(TRequest).Name} has no [Bridge] name");
-        methods.Add(bridge.Method, new Method(bridge.Write, run(bridge.Method)));
+        var handler = calls[typeof(TRequest)];
+        methods.Add(bridge.Method, new Method(bridge.Write, bridge.Write && !bridge.Unlocked, job, parameters =>
+        {
+            object request = Parse<TRequest>(parameters)!;
+            return (progress, cancel) => handler(request, progress, cancel);
+        }));
     }
 
     private static TRequest Parse<TRequest>(JsonElement parameters)

@@ -103,7 +103,7 @@ function Open({ request }: { request: SyncRequest }) {
       setFailed(failureText(e));
     } finally {
       setBusy('');
-      void refreshChats(request.profileId);
+      void refreshChats(request.profileId, true);
       if (drive.value) void refreshDrive();
     }
   }

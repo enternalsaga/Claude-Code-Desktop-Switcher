@@ -76,6 +76,51 @@ public sealed class StorageChatsEndpointsTests : IDisposable
         File.SetLastWriteTimeUtc(path, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
+    private async Task<(string? Status, string? Reason)> QueuedDelete(object pick, string key)
+    {
+        var done = await Job("storage.queued.apply", new { action = "delete", chats = new[] { pick }, since = now.UtcDateTime.AddMinutes(-10) });
+        var row = done.GetProperty("results").EnumerateArray().Single(r => r.GetProperty("key").GetString()!.Contains(key));
+        return (row.GetProperty("status").GetString(), row.GetProperty("reason").GetString());
+    }
+
+    private static string Said(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
+    // an app that closes may write its records and files again; only a message is news
+    [Fact]
+    public async Task AFileWrittenAfterTheChatWasQueuedIsNotAMessage()
+    {
+        File.AppendAllText(transcript, $$"""{"type":"assistant","timestamp":"{{Said(now.AddMinutes(-60))}}"}""" + "\n");
+        File.SetLastWriteTimeUtc(Path.Combine(temp.Path, "work", "acc", "org", "local_1.json"), now.UtcDateTime.AddMinutes(-1));
+        File.SetLastWriteTimeUtc(transcript, now.UtcDateTime.AddMinutes(-1));
+
+        Assert.Equal("done", (await QueuedDelete(Mine, Key)).Status);
+    }
+
+    [Fact]
+    public async Task ATranscriptLineAfterTheChatWasQueuedKeepsIt()
+    {
+        File.AppendAllText(transcript, $$"""{"type":"assistant","timestamp":"{{Said(now.AddMinutes(-1))}}"}""" + "\n");
+
+        Assert.Equal(("skipped", "New messages since you queued it."), await QueuedDelete(Mine, Key));
+        Assert.True(File.Exists(transcript));
+    }
+
+    [Fact]
+    public async Task AnAntigravityChatIsKeptByItsLastTranscriptEntryNotByItsFileTimes()
+    {
+        var pick = new { harness = "agy", profileId = "ag", chatId = Other, title = "talk" };
+        var db = temp.Write($@"agy\conversations\{Other}.db", "x");
+        File.SetLastWriteTimeUtc(db, now.UtcDateTime.AddMinutes(-1));
+        var log = temp.Write($@"agy\brain\{Other}\.system_generated\logs\transcript.jsonl",
+            $$"""{"type":"USER_INPUT","created_at":"{{Said(now.AddMinutes(-1))}}","content":"more"}""" + "\n");
+
+        Assert.Equal("skipped", (await QueuedDelete(pick, Other)).Status);
+
+        File.WriteAllText(log, $$"""{"type":"USER_INPUT","created_at":"{{Said(now.AddMinutes(-60))}}","content":"old"}""" + "\n");
+        // let through to the delete, which this test's recycle double cannot do on a folder
+        Assert.NotEqual("skipped", (await QueuedDelete(pick, Other)).Status);
+    }
+
     private async Task<JsonElement> Job(string method, object parameters)
     {
         var reply = JsonDocument.Parse((await calls.DispatchAsync(JsonSerializer.Serialize(new { id = 1, method, @params = parameters })))!).RootElement;
@@ -122,6 +167,68 @@ public sealed class StorageChatsEndpointsTests : IDisposable
 
         Assert.Equal(storage.GetRawText(), chat.GetRawText());
         if (why != "none") Assert.Equal([Key], Keys(chat, "blocked"));
+    }
+
+    private static JsonElement Blocked(JsonElement plan) => plan.GetProperty("blocked").EnumerateArray().Single();
+
+    private void Age(int minutes) => File.SetLastWriteTimeUtc(transcript, now.UtcDateTime.AddMinutes(-minutes));
+
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("clear")]
+    [InlineData("archive")]
+    public async Task ARowOnlyItsOpenAppHoldsCanWaitForThatProfile(string action)
+    {
+        running = new(Claude: ["Work", "Home"]);
+
+        var wait = Blocked(await Plan(action, Mine)).GetProperty("wait");
+
+        var profile = wait.GetProperty("profiles").EnumerateArray().Single();
+        Assert.Equal(("claude", "Work", "Work"),
+            (profile.GetProperty("harness").GetString(), profile.GetProperty("id").GetString(), profile.GetProperty("name").GetString()));
+        var pick = wait.GetProperty("pick");
+        Assert.Equal(("claude", "Work", "local_1"),
+            (pick.GetProperty("harness").GetString(), pick.GetProperty("profileId").GetString(), pick.GetProperty("chatId").GetString()));
+    }
+
+    [Theory]
+    // used in the last minutes while that profile is open: the offer says it takes these too
+    [InlineData(5, true, "app", true)]
+    // recent with nothing open: refused as ever, nothing to wait for
+    [InlineData(5, false, "none", false)]
+    // a command-line tool in the folder stays whatever profile closes
+    [InlineData(600, true, "cli", false)]
+    public async Task OnlyTheOpenProfileCanBeWaitedFor(int minutes, bool open, string other, bool offered)
+    {
+        Age(minutes);
+        running = new(Claude: open ? ["Work"] : [], CliCwds: other == "cli" ? [@"D:\work\proj"] : []);
+
+        var row = Blocked(await Plan("delete", Mine));
+
+        Assert.Equal(offered, row.GetProperty("wait").ValueKind != JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task AQueuedRunTakesRecentChatsButNotOneWithNewMessages()
+    {
+        var since = now.UtcDateTime.AddMinutes(-10);
+        Age(20);
+        var said = now.UtcDateTime.AddMinutes(-2).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        var other = temp.Write($@"projects\D--p\{Other}.jsonl",
+            """{"type":"user","timestamp":"SAID","cwd":"D:\\work\\proj","message":{"role":"user","content":"more"}}""".Replace("SAID", said) + "\n");
+        var gone = new { harness = "claude", profileId = "Work", chatId = "local_none", title = "gone" };
+
+        var done = await Job("storage.queued.apply", new { action = "delete", chats = new object[] { Mine, Theirs, gone }, since });
+
+        var results = done.GetProperty("results").EnumerateArray().ToDictionary(r => r.GetProperty("key").GetString()!,
+            r => (r.GetProperty("status").GetString(), r.GetProperty("reason").GetString()));
+        Assert.Equal("done", results[Key].Item1);
+        Assert.Equal(("skipped", "New messages since you queued it."), results[OtherKey]);
+        Assert.Equal("skipped", results["claude:local_none"].Item1);
+        Assert.False(File.Exists(transcript));
+        Assert.True(File.Exists(other));
+        // its own sessions: what the chat list's confirmation holds is left alone
+        Assert.Null(chats.Last);
     }
 
     [Fact]

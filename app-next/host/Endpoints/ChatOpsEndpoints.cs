@@ -11,6 +11,9 @@ namespace Switcher;
 
 public sealed record ChatsRenameResult(IReadOnlyList<RenameResult> Rows);
 
+/// <summary>UI-43: the profiles a queued rename of these rows waits for.</summary>
+[Bridge("chats.rename.profiles")] public sealed record ChatsRenameProfilesRequest(IReadOnlyList<RenameItem> Items) : IRequest<QueueProfiles>;
+
 /// <summary>The next step of a handoff: the prompt onto the clipboard and the target profile opened (Start-HarnessHandoff).</summary>
 [Bridge("harness.handoff", Write = true)]
 public sealed record HarnessHandoffRequest(string Harness, string ProfileId, string Prompt, string? Url) : IRequest<ProfileRunResult>;
@@ -96,6 +99,7 @@ public static class ChatOpsEndpoints
     public static void Register(Dispatcher calls, Func<ChatPipeline> pipeline, Func<IReadOnlyList<string>> cliFolders)
     {
         calls.Handle<ChatsRenameRequest, ChatsRenameResult>(r => Task.Run(() => new ChatsRenameResult(pipeline().Rename(r.Items, cliFolders()))));
+        calls.Handle<ChatsRenameProfilesRequest, QueueProfiles>(r => Task.Run(() => new QueueProfiles(pipeline().RenameProfiles(r.Items))));
         calls.HandleJob<ChatsPlanRequest, BatchPlan>((r, _, cancel) => pipeline().BatchPlanAsync(r.Steps, cancel));
         calls.HandleJob<ChatsApplyRequest, BatchResult>((r, progress, cancel) => pipeline().BatchApplyAsync(r.Plan, progress, cancel));
     }

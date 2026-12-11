@@ -112,7 +112,7 @@ function useRepair(profileId: string, name: string, listId: string, { repair }: 
       else if (r.refused) setRefused(`${name} has no chat folder yet. Open a chat there once, then retry.`);
       else {
         setResult(r);
-        void refreshChats(listId);
+        void refreshChats(listId, true);
       }
     } catch (e) {
       setRefused(failure(e));

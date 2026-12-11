@@ -91,6 +91,30 @@ public class ChatPipelineTests
         Assert.All(result.Rows, r => Assert.Equal("done", r.Status));
     }
 
+    // UI-43: a queued plan is sent with nothing to restart, so a profile opened again by then is never closed nor written
+    [Theory(DisplayName = "a plan that restarts nothing writes nothing of an open profile")]
+    [InlineData("move")]
+    [InlineData("reparent")]
+    [InlineData("merge")]
+    public async Task NothingToRestartNeverWritesAnOpenProfile(string kind)
+    {
+        using var f = new ChatPipelineFixture();
+        var one = f.Chat("A", "one", 10);
+        var two = f.Chat("A", "two", 20);
+        var moved = f.Chat("B", "moved", 30);
+        var step = kind switch { "move" => Move("1", "A", [moved]), "reparent" => Reparent("1", "A", [one], two), _ => Merge("1", "A", one, two) };
+        var plan = await f.Pipeline.BatchPlanAsync([step]);
+        Assert.Empty(plan.WillRestart);
+        f.Open.Add("A");
+        var before = f.Files();
+
+        var result = await f.Pipeline.BatchApplyAsync(plan);
+
+        Assert.All(result.Rows, r => Assert.Equal(("skipped", "profile-running"), (r.Status, r.Reason)));
+        Assert.Equal(before, f.Files());
+        Assert.Empty(f.Events);
+    }
+
     [Fact(DisplayName = "profile that will not quit stops the batch")]
     public async Task WillNotQuit()
     {

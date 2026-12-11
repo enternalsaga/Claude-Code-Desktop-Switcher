@@ -7,7 +7,7 @@ import { Icon } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import { preview, type Rule } from '../rename';
 import { reasonText } from './reasons';
-import { failureOf, renameFor, reread, writeNames, type RenameAsk } from './renaming';
+import { failureOf, renameFor, renameLater, reread, writeNames, type RenameAsk } from './renaming';
 
 const empty: Rule = { find: '', replace: '', prefix: '', suffix: '' };
 const labels: [keyof Rule, string][] = [['find', 'Find'], ['replace', 'Replace with'], ['prefix', 'Prefix'], ['suffix', 'Suffix']];
@@ -26,11 +26,14 @@ function Open({ harness, targets }: RenameAsk) {
   const rows = preview(targets, rule, single ? typed : undefined);
   const write = rows.filter((r) => !r.skip);
 
+  const items = () => write.map((r) => ({ profileId: r.target.profileId, chatId: r.target.chatId, title: r.next }));
+  const later = results && renameLater(harness, items(), results);
+
   const apply = async () => {
     if (writing || results || !write.length) return;
     setWriting(true);
     try {
-      setResults(await writeNames(harness, write.map((r) => ({ profileId: r.target.profileId, chatId: r.target.chatId, title: r.next }))));
+      setResults(await writeNames(harness, items()));
       reread(harness, targets);
     } catch (e) {
       setError(failureOf(e));
@@ -57,6 +60,12 @@ function Open({ harness, targets }: RenameAsk) {
           <button type="button" class="ib bd" aria-label={results ? 'Close' : 'Cancel'} title={results ? 'Close' : 'Cancel'} onClick={close}>
             <Icon name="x" />
           </button>
+          {later && (
+            <button type="button" class="btn" onClick={() => void later.run().then((queued) => queued && close())}>
+              <Icon name="clock" />
+              {later.label}
+            </button>
+          )}
           {!results && (
             <button type="button" class="btn pri" disabled={writing || !write.length} onClick={() => void apply()}>
               <Icon name="check" />

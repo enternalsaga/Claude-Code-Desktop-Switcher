@@ -1,7 +1,8 @@
 // Apply: plan (reads only) -> preview -> apply as a job with progress. What did not run stays staged.
 import { signal } from '@preact/signals';
-import { BridgeFailure, runJob, type BatchPlan, type BatchResult, type BatchRow } from '../../../bridge';
+import { BridgeFailure, runJob, type BatchPlan, type BatchResult, type BatchRow, type QueueProfile } from '../../../bridge';
 import { statusText } from '../../../shell/statusText';
+import { runWhenClosed } from '../../../shell/queue';
 import { refresh } from '../../../shell/store';
 import { refreshChats, stateOf } from '../store';
 import { allId } from '../all';
@@ -43,6 +44,15 @@ export async function plan() {
   } catch (error) {
     failed(error);
   }
+}
+
+/** UI-43: the approved plan, run once the profiles are closed; what it takes along leaves the strip. */
+export async function later(approved: BatchPlan, profiles: QueueProfile[]) {
+  if (busy()) return;
+  const n = approved.rows.filter((r) => r.status === 'would-do' || r.reason === 'close-first').length;
+  if (!(await runWhenClosed({ title: `${n} staged change${n === 1 ? '' : 's'}`, profiles, plan: approved }))) return;
+  staged.value = remaining(staged.value, approved, approved.rows.filter((r) => r.reason !== 'close-first'));
+  idle();
 }
 
 // a row that did not run keeps its chat staged
@@ -114,7 +124,7 @@ export async function apply(approved: BatchPlan) {
     const written = [...new Set(result.rows.filter((r) => r.status === 'done').map((r) => listOf(approved, r)))];
     // and the merged list of their app, once it has been opened
     const merged = [...new Set(written.map((id) => allId(idsOf(id).harness)))].filter((id) => stateOf(id).data);
-    for (const id of [...written, ...merged]) void refreshChats(id);
+    for (const id of [...written, ...merged]) void refreshChats(id, true);
     void refresh();
   } catch (error) {
     failed(error);

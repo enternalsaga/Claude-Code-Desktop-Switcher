@@ -86,6 +86,7 @@ public sealed class ChatRenameTests : IDisposable
         var row = One("A", id, "New name");
 
         Assert.Equal(("skipped", "profile-running"), (row.Status, row.Reason));
+        Assert.Equal(["A"], row.WaitFor!);
         Assert.Equal(before, f.Files());
         Assert.Empty(f.Events);
     }
@@ -98,8 +99,35 @@ public sealed class ChatRenameTests : IDisposable
         f.Open.Add("B");
         var before = f.Files();
 
-        Assert.Equal("transcript-in-use", One("A", id, "New name").Reason);
+        var row = One("A", id, "New name");
+
+        Assert.Equal("transcript-in-use", row.Reason);
+        Assert.Equal(["B"], row.WaitFor!);
         Assert.Equal(before, f.Files());
+    }
+
+    // asked whatever runs: these are the profiles whose being open would keep the row, now or later
+    [Fact]
+    public void A_rename_waits_for_its_profile_and_every_other_that_lists_the_transcript()
+    {
+        var id = f.Chat("A", "one", 1000);
+        File.Copy(f.Record("A", id), f.Record("B", id));
+
+        var profiles = f.Pipeline.RenameProfiles([new RenameItem("A", id, "two")]);
+
+        Assert.Equal([("claude", "A"), ("claude", "B")], profiles.Select(p => (p.Harness, p.Id)).Order());
+    }
+
+    [Fact]
+    public void A_running_profile_with_another_refusal_behind_it_is_not_offered_to_wait()
+    {
+        var id = f.Chat("A", "one", 1000);
+        f.Open.Add("A");
+
+        var row = One("A", id, "New name", "*");
+
+        Assert.Contains("Claude CLI", row.Reason);
+        Assert.Null(row.WaitFor);
     }
 
     [Theory]

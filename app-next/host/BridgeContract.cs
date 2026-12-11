@@ -9,6 +9,8 @@ public sealed class BridgeAttribute(string method) : Attribute
 {
     public string Method { get; } = method;
     public bool Write { get; init; }
+    /// <summary>A write that does not take the write lock: it only changes the queue (UI-43).</summary>
+    public bool Unlocked { get; init; }
 }
 
 /// <summary>An event the host pushes to the UI.</summary>

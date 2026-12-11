@@ -3,6 +3,8 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { BridgeFailure, call, type RenameItem, type RenameResult } from '../../../bridge';
 import { lit } from '../../../components/selection';
+import { queueProfiles, runWhenClosed } from '../../../shell/queue';
+import { offerLabel } from '../../../shell/queuePlan';
 import { statusText } from '../../../shell/statusText';
 import { allId, listOf, rowKey, type Harness } from '../all';
 import { f2Targets, renameBlock, type RenameTarget } from '../rename';
@@ -25,10 +27,21 @@ export async function writeNames(harness: Harness, items: RenameItem[]): Promise
   return (await call(harness === 'codex' ? 'codexChats.rename' : 'chats.rename', { items })).rows;
 }
 
+/** UI-43: the rows only an open profile keeps, and what they would wait for; null when there are none. */
+export function renameLater(harness: Harness, items: RenameItem[], results: RenameResult[]) {
+  const waiting = results.filter((r) => r.waitFor?.length);
+  if (!waiting.length) return null;
+  const rows = items.filter((i) => waiting.some((r) => r.profileId === i.profileId && r.chatId === i.chatId));
+  const kind = harness === 'codex' ? 'codex' : 'claude';
+  const profiles = queueProfiles(kind, [...new Set(waiting.flatMap((r) => r.waitFor!))]);
+  const title = rows.length === 1 ? `Rename to \u2018${rows[0].title}\u2019` : `Rename ${rows.length} chats`;
+  return { label: offerLabel(profiles), run: () => runWhenClosed({ title, profiles, rename: { harness: kind, items: rows } }) };
+}
+
 /** The lists that show these chats read them again. */
 export function reread(harness: Harness, targets: RenameTarget[]) {
   const own = targets.map((t) => t.profileId).filter(Boolean).map((id) => listOf(harness, id));
-  for (const id of new Set([...own, allId(harness)])) if (stateOf(id).data) void refreshChats(id);
+  for (const id of new Set([...own, allId(harness)])) if (stateOf(id).data) void refreshChats(id, true);
 }
 
 /** One chat whose row is on screen is typed over there; anything else is the dialog's. */

@@ -148,7 +148,7 @@ public sealed class MainForm : Form
 
             var bridge = new Bridge(core, new Uri(url), this);
             calls = bridge.Calls;
-            Registry.Register(bridge.Calls, new HostContext(started, () => Handle, DialogEndpoints.FolderPicker(this)));
+            tray.Watch(Registry.Register(bridge.Calls, new HostContext(started, () => Handle, DialogEndpoints.FolderPicker(this))));
             if (addAccount)
             {
                 addAccount = false;

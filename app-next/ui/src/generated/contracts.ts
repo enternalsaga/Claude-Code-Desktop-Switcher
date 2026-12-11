@@ -222,6 +222,10 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface ChatsRenameProfilesRequest {
+  items: RenameItem[];
+}
+
 export interface ChatsRenameRequest {
   items: RenameItem[];
 }
@@ -638,6 +642,61 @@ export interface ProfilesUpdates {
   reopened: string[];
 }
 
+export interface QueueAddRequest {
+  title: string;
+  profiles: QueueProfile[];
+  plan?: BatchPlan | null;
+  rename?: QueueRename | null;
+  storage?: QueueStorage | null;
+}
+
+export interface QueueAdded {
+  id: string;
+}
+
+export interface QueueCancelRequest {
+  id: string;
+}
+
+export interface QueueChangedEvent {
+  items: QueueEntry[];
+}
+
+export interface QueueEntry {
+  id: string;
+  title: string;
+  profiles: QueueProfile[];
+  state: string;
+  text: string;
+  plan: BatchResult | null;
+  rename: ChatsRenameResult | null;
+  storage: StorageApplyView | null;
+}
+
+export interface QueueProfile {
+  harness: string;
+  id: string;
+  name: string;
+}
+
+export interface QueueProfiles {
+  profiles: QueueProfile[];
+}
+
+export interface QueueRename {
+  harness: string;
+  items: RenameItem[];
+}
+
+export interface QueueStorage {
+  action: string;
+  chats: StorageChatPick[];
+}
+
+export interface QueueView {
+  items: QueueEntry[];
+}
+
 export interface QuotaAllResult {
   quotas: ProfileQuota[];
 }
@@ -673,6 +732,7 @@ export interface RenameResult {
   chatId: string;
   status: string;
   reason: string;
+  waitFor: string[] | null;
 }
 
 export interface RepairResult {
@@ -775,6 +835,7 @@ export interface StorageBlockedItem {
   key: string;
   title: string;
   reason: string;
+  wait: StorageWait | null;
 }
 
 export interface StorageChatPick {
@@ -809,6 +870,7 @@ export interface StoragePlanView {
   text: string;
   ok: string;
   needsTarget: boolean;
+  waitText: string;
 }
 
 export interface StorageProfileRow {
@@ -818,6 +880,16 @@ export interface StorageProfileRow {
   bytes: number;
   shared: number | null;
   appData: number | null;
+}
+
+export interface StorageQueuedApplyRequest {
+  action: string;
+  chats: StorageChatPick[];
+  since: string;
+}
+
+export interface StorageQueuedProfilesRequest {
+  chats: StorageChatPick[];
 }
 
 export interface StorageResultItem {
@@ -875,6 +947,11 @@ export interface StorageView {
   scannedAt: string;
   cancelled: boolean;
   warnings: string[];
+}
+
+export interface StorageWait {
+  profiles: QueueProfile[];
+  pick: StorageChatPick;
 }
 
 export interface SyncPlanRow {
@@ -1043,6 +1120,7 @@ export interface Methods {
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
   'chats.rename': { params: ChatsRenameRequest; result: ChatsRenameResult };
+  'chats.rename.profiles': { params: ChatsRenameProfilesRequest; result: QueueProfiles };
   'chats.sizes': { params: ChatsSizesRequest; result: ChatSizesResult };
   'codex.addAccount': { params: CodexAddAccountRequest; result: ProfileRunResult };
   'codex.launch': { params: CodexLaunchRequest; result: ProfileRunResult };
@@ -1087,6 +1165,9 @@ export interface Methods {
   'profile.stuck': { params: ProfileStuckRequest; result: JobStarted; job: ProfileStuckResult };
   'profiles.list': { params: undefined; result: ProfileSummary[] };
   'profiles.updates': { params: undefined; result: ProfilesUpdates };
+  'queue.add': { params: QueueAddRequest; result: QueueAdded };
+  'queue.cancel': { params: QueueCancelRequest; result: JobCancelResult };
+  'queue.list': { params: undefined; result: QueueView };
   'quota.all': { params: undefined; result: QuotaAllResult };
   'quota.refresh': { params: QuotaRefreshRequest; result: QuotaRefreshResult };
   'routing.openDefaultApps': { params: undefined; result: RoutingOpened };
@@ -1100,6 +1181,8 @@ export interface Methods {
   'storage.chats.apply': { params: StorageChatsApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.chats.plan': { params: StorageChatsPlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
+  'storage.queued.apply': { params: StorageQueuedApplyRequest; result: JobStarted; job: StorageApplyView };
+  'storage.queued.profiles': { params: StorageQueuedProfilesRequest; result: QueueProfiles };
   'storage.scan': { params: undefined; result: JobStarted; job: StorageView };
   'storage.summary.open': { params: StorageSummaryOpenRequest; result: StorageSummaryOpened };
   'storage.target': { params: undefined; result: StorageTargetView };
@@ -1121,5 +1204,6 @@ export interface Methods {
 export interface Events {
   'job.done': JobDoneEvent;
   'job.progress': JobProgressEvent;
+  'queue.changed': QueueChangedEvent;
   'quota.changed': QuotaChangedEvent;
 }

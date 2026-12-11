@@ -14,6 +14,8 @@ import { profileMenu } from '../pages/profile/ProfileHeader';
 import { harnesses, page, profiles, rail, reading, selected, type Page, type ShellProfile } from './store';
 import { barLabel, barLevel, percent } from './quota';
 import { clock } from './time';
+import { queue, queueOpen } from './queue';
+import { active, waitingFor } from './queuePlan';
 
 const icons: Record<ShellProfile['harness'], IconName> = { claude: 'claude', codex: 'codex', agy: 'layers' };
 
@@ -76,6 +78,21 @@ function Bar({ window, value }: { window: '5h' | 'wk'; value: number | null }) {
   );
 }
 
+// UI-43: how many actions wait for this profile to close
+const queued = (p: ShellProfile) => waitingFor(queue.value, p.harness, p.id);
+
+function WaitingButton({ collapsed }: { collapsed?: boolean }) {
+  const n = queue.value.filter(active).length;
+  if (!queue.value.length) return null;
+  const label = `Waiting (${n})`;
+  return (
+    <button type="button" class={collapsed ? 'ib' : 'nv'} aria-label={collapsed ? label : undefined} title={label} onClick={() => (queueOpen.value = true)}>
+      <Icon name="clock" />
+      {!collapsed && <span>{label}</span>}
+    </button>
+  );
+}
+
 function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
   const busyBars = reading.value.has(p.key);
   return (
@@ -87,6 +104,7 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
           <span class="sr">, {p.running ? 'running' : 'idle'}</span>
         </span>
         {(asOf(p.quota) || resets(p.quota)) && <span class="rs">{asOf(p.quota) || resets(p.quota)}</span>}
+        {queued(p) > 0 && <span class="rs">Waiting ({queued(p)})</span>}
       </span>
       {p.account && <span class="ac">{p.account}</span>}
       {p.quota && (
@@ -157,7 +175,7 @@ function Rail() {
             All
           </button>
           {profiles.value.filter((p) => p.harness === h.id).map((p) => (
-            <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}`} title={title(h.label, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
+            <button key={p.key} type="button" data-profile={p.harness === 'claude' ? p.id : undefined} class={`rp${isOn(p) ? ' on' : ''}`} aria-label={`${h.label} · ${p.name}, ${p.running ? 'running' : 'idle'}${queued(p) ? `, ${queued(p)} waiting` : ''}`} title={title(h.label, p)} onClick={() => choose(p)} onContextMenu={(e) => openMenu(e, p)}>
               {initials(p.name)}
               <span class={`dot${p.running ? ' run' : ''}`} aria-hidden="true" />
             </button>
@@ -166,6 +184,7 @@ function Rail() {
       ))}
       <span class="rsep" aria-hidden="true" />
       {pages.map((p) => <RailButton {...p} />)}
+      <WaitingButton collapsed />
       <div class="grow" />
       <RailButton id="settings" label="Settings" icon="gear" />
     </nav>
@@ -217,6 +236,7 @@ function Full() {
       })}
       <div class="hr" />
       {pages.map((p) => <NavButton {...p} />)}
+      <WaitingButton />
       <div class="grow" />
       <div class="hr" />
       <NavButton id="settings" label="Settings" icon="gear" />

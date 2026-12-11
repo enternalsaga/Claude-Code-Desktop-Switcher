@@ -3,8 +3,10 @@ import { Dialog } from '../../../components/Dialog';
 import { Icon } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import type { BatchRow } from '../../../bridge';
+import { profileName as queueName } from '../../../shell/queue';
+import { offerLabel, pipelineWaits } from '../../../shell/queuePlan';
 import { chats } from '../store';
-import { apply, dismiss, phase } from './apply';
+import { apply, dismiss, later, phase } from './apply';
 import { reasonText } from './reasons';
 import { profileName, staged } from './staging';
 import { modeWord, uiName, type Mode } from './targets';
@@ -39,6 +41,7 @@ export function PreviewDialog() {
   if (now.kind !== 'preview') return null;
   const { rows, willRestart } = now.plan;
   const n = rows.filter(ready).length;
+  const waits = pipelineWaits(now.plan, queueName);
   const stepOf = (row: BatchRow) => now.plan.steps.find((x) => x.stepId === row.stepId);
   // a transfer says which way it goes
   const willDo = (row: BatchRow) => (!ready(row) ? reasonText(row.reason) : row.kind === 'transfer' ? modeWord[row.result as Mode] : 'Ready');
@@ -53,9 +56,15 @@ export function PreviewDialog() {
           <button type="button" class="ib bd" aria-label="Cancel" title="Cancel" onClick={dismiss}>
             <Icon name="x" />
           </button>
+          {waits.length > 0 && (
+            <button type="button" class="btn" onClick={() => void later(now.plan, waits)}>
+              <Icon name="clock" />
+              {offerLabel(waits)}
+            </button>
+          )}
           <button type="button" class="btn pri" disabled={!n} onClick={() => void apply(now.plan)}>
             <Icon name="check" />
-            Apply
+            {willRestart.length ? `Apply (restarts ${willRestart.map(profileName).join(' and ')})` : 'Apply'}
           </button>
         </>
       }

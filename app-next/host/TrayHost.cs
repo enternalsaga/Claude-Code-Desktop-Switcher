@@ -27,6 +27,8 @@ public sealed class TrayHost : IDisposable
     private bool logged;
     private bool exiting;
     private bool hinted;
+    private RunQueue? queue;
+    private readonly HashSet<string> told = [];
 
     private TrayHost(Form form, Func<Dispatcher?> calls)
     {
@@ -61,6 +63,37 @@ public sealed class TrayHost : IDisposable
 
     public static TrayHost Attach(Form form, Func<Dispatcher?> calls) => new(form, calls);
 
+    /// <summary>UI-43: tells what a waiting action came to, and asks before leaving drops the ones still waiting.</summary>
+    public void Watch(RunQueue watched)
+    {
+        queue = watched;
+        watched.Changed += () =>
+        {
+            var ended = watched.Items.Where(i => i.State is "done" or "failed").ToList();
+            lock (told) ended = ended.Where(i => told.Add(i.Id)).ToList();
+            if (ended.Count == 0) return;
+            try
+            {
+                form.BeginInvoke(() =>
+                {
+                    foreach (var item in ended)
+                        notify.ShowBalloonTip(5000, "SessionJanus", $"{item.Title}: {item.Text}",
+                            item.State == "done" ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                });
+            }
+            catch (InvalidOperationException) { } // the window closed meanwhile
+        };
+    }
+
+    // the queue is kept in memory only
+    private bool StayForQueue()
+    {
+        if (queue?.Waiting is not (> 0 and var n)) return false;
+        var what = n == 1 ? "1 action waiting for a profile to close will be dropped" : $"{n} actions waiting for profiles to close will be dropped";
+        return MessageBox.Show(form, what + ". Exit anyway?", "SessionJanus", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes;
+    }
+
     /// <summary>Brings the window back from the tray or the taskbar.</summary>
     public static void Show(Form form)
     {
@@ -83,7 +116,15 @@ public sealed class TrayHost : IDisposable
 
     private void OnClosing(object? sender, FormClosingEventArgs e)
     {
-        if (exiting || e.CloseReason != CloseReason.UserClosing || !Switched("KeepInTray", whenMissing: true)) return;
+        // Windows shutting down is not asked about
+        if (e.CloseReason != CloseReason.UserClosing) return;
+        if (exiting || !Switched("KeepInTray", whenMissing: true))
+        {
+            if (!StayForQueue()) return;
+            exiting = false;
+            e.Cancel = true;
+            return;
+        }
         e.Cancel = true;
         form.Hide();
         // once a run: remembering it in the settings would be a write

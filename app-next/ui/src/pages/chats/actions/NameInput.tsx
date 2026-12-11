@@ -3,9 +3,10 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { hideNotice, showNotice } from '../../../shell/store';
 import { preview } from '../rename';
 import { reasonText } from './reasons';
-import { editing, failureOf, reread, writeNames } from './renaming';
+import { editing, failureOf, renameLater, reread, writeNames } from './renaming';
 
-const tell = (text: string) => showNotice({ id: 'rename', kind: 'warn', text, dismiss: () => hideNotice('rename') });
+const tell = (text: string, action?: { label: string; run: () => void } | null) =>
+  showNotice({ id: 'rename', kind: 'warn', text, action: action ?? undefined, dismiss: () => hideNotice('rename') });
 
 export function NameInput({ harness, target }: NonNullable<typeof editing.value>) {
   const box = useRef<HTMLInputElement>(null);
@@ -21,8 +22,13 @@ export function NameInput({ harness, target }: NonNullable<typeof editing.value>
     setWriting(true);
     hideNotice('rename');
     try {
-      const [result] = await writeNames(harness, [{ profileId: target.profileId, chatId: target.chatId, title: row.next }]);
-      if (result.status !== 'done' && result.reason !== 'unchanged') tell(`Not renamed: ${reasonText(result.reason)}`);
+      const items = [{ profileId: target.profileId, chatId: target.chatId, title: row.next }];
+      const results = await writeNames(harness, items);
+      const [result] = results;
+      if (result.status !== 'done' && result.reason !== 'unchanged') {
+        const later = renameLater(harness, items, results);
+        tell(`Not renamed: ${reasonText(result.reason)}`, later && { label: later.label, run: () => (hideNotice('rename'), void later.run()) });
+      }
       reread(harness, [target]);
     } catch (e) {
       tell(failureOf(e));

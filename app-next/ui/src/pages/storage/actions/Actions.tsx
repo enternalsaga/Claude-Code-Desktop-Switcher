@@ -4,6 +4,7 @@ import type { StoragePlanView, StorageTargetOptions } from '../../../bridge';
 import { Dialog } from '../../../components/Dialog';
 import { Icon, type IconName } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
+import { offerLabel, storageWaits } from '../../../shell/queuePlan';
 import { ticked } from '../store';
 import { browseFolder, chooseTarget, dismiss, openSummary, phase, planArchived, planLive, saveTarget, selected, type LiveAction } from './store';
 import './actions.css';
@@ -146,7 +147,8 @@ export function ActionDialogs() {
     );
   }
   if (now.kind === 'confirm') {
-    const { plan, run } = now;
+    const { plan, run, later } = now;
+    const waits = storageWaits(plan);
     const danger = plan.ok.startsWith('Delete');
     return (
       <Dialog
@@ -160,6 +162,12 @@ export function ActionDialogs() {
             <button type="button" class="btn" autofocus onClick={dismiss}>
               {plan.rows.length ? 'Cancel' : 'Close'}
             </button>
+            {waits.chats.length > 0 && (
+              <button type="button" class="btn" onClick={later}>
+                <Icon name="clock" />
+                {offerLabel(waits.profiles)} ({waits.chats.length})
+              </button>
+            )}
             {plan.rows.length > 0 && (
               <button type="button" class={`btn${danger ? ' dng' : ' pri'}`} onClick={run}>
                 {plan.ok}
@@ -169,6 +177,7 @@ export function ActionDialogs() {
         }
       >
         <p class="sttext">{plan.text}</p>
+        {plan.waitText && <p class="sttext">{plan.waitText}</p>}
         {now.list && <ClearList plan={plan} />}
       </Dialog>
     );

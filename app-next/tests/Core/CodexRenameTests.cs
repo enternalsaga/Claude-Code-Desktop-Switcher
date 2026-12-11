@@ -87,7 +87,9 @@ public sealed class CodexRenameTests : IDisposable
         var exe = @"C:\x\OpenAI.Codex_1\app\ChatGPT.exe";
         fx.Processes.Add(new ProcessInfo(5, 1, $"\"{exe}\" --user-data-dir={home.UserDataDir}", exe));
 
-        Assert.Equal("profile-running", Assert.Single(Rename().Apply([new RenameItem("h", One, "x")])).Reason);
+        var open = Assert.Single(Rename().Apply([new RenameItem("h", One, "x")]));
+        Assert.Equal("profile-running", open.Reason);
+        Assert.Equal(["h"], open.WaitFor!);
         Assert.Empty(Asked());
     }
 }

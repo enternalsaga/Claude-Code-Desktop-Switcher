@@ -3,6 +3,8 @@ import { MissingDialog } from '../dialogs/missing/MissingDialog';
 import { ProfileDialogs } from '../dialogs/profile/ProfileDialogs';
 import { SettingsDialog } from '../dialogs/settings/SettingsDialog';
 import { Notices } from './Notices';
+import { readQueue } from './queue';
+import { QueueDialog } from './QueueDialog';
 import { CurrentPage } from './Pages';
 import { Sidebar } from './Sidebar';
 import { checkWrites, page, rail, refresh, refreshByUser } from './store';
@@ -19,6 +21,7 @@ export function App() {
     addEventListener('keydown', onKey);
     addEventListener('focus', onFocus);
     void refresh();
+    void readQueue();
     return () => {
       removeEventListener('keydown', onKey);
       removeEventListener('focus', onFocus);
@@ -35,6 +38,7 @@ export function App() {
       <MissingDialog />
       <ProfileDialogs />
       <SettingsDialog />
+      <QueueDialog />
     </div>
   );
 }
