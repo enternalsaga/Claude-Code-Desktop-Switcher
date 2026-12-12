@@ -43,9 +43,14 @@
 .rp .dot.run{background:var(--run)}
 /* main area, notices, page header */
 .main{display:flex;flex-direction:column;min-width:0;min-height:0}
-.nt{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 14px;background:var(--notice);border-bottom:1px solid var(--notice-line);min-height:34px;flex:none}
+.nt{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 14px;background:var(--notice);border-top:1px solid var(--notice-line);height:34px;flex:none;white-space:nowrap}
 .nt.warn>.ic{color:var(--warn)}.nt.info>.ic{color:var(--info)}.nt.ok>.ic{color:var(--run)}
-.nt .tx{flex:1}
+.nt .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.nt>.btn,.nt>.ic{flex:none}
+.nt>.btn.warn{border-color:var(--warn);color:var(--warn);font-weight:600}
+/* the last row of .main, also under a page that does not fill it; the other notices open upwards, over the page */
+.ntband{position:relative;flex:none;margin-top:auto}
+.ntpop{position:absolute;left:0;right:0;bottom:100%;max-height:min(240px,50vh);overflow-y:auto;z-index:5;box-shadow:0 -6px 18px var(--shade)}
 .ph{display:flex;align-items:center;gap:8px;padding:10px 14px 8px;flex:none}
 .ph h1{margin:0;font:600 20px/1.15 var(--fs)}
 .meta{color:var(--muted)}

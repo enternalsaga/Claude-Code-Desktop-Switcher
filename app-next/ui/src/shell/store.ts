@@ -32,6 +32,8 @@ export interface Notice {
   kind: 'info' | 'warn' | 'ok';
   text: string;
   action?: { label: string; run: () => void };
+  /** It asks the user to do something next, so it is not left behind "+N". */
+  needsAction?: boolean;
   /** Left out when the notice stands as long as its cause does. */
   dismiss?: () => void;
 }
@@ -100,7 +102,7 @@ export async function refreshQuota(p: ShellProfile) {
     if (p.harness === 'agy' && quota.note) showNotice({ id, kind: 'warn', text: `${p.name}: ${quota.note}`, dismiss: () => hideNotice(id) });
     const newer = profiles.value.find((x) => x.key === p.key)?.quota?.capturedAt !== quota.capturedAt;
     if (trayHint && !newer)
-      showNotice({ id, kind: 'info', text: staleNotice(p.name, running, quota.capturedAt ? stamp(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
+      showNotice({ id, kind: 'info', needsAction: true, text: staleNotice(p.name, running, quota.capturedAt ? stamp(new Date(quota.capturedAt)) : null), dismiss: () => hideNotice(id) });
   } catch (error) {
     report(error, id);
   } finally {

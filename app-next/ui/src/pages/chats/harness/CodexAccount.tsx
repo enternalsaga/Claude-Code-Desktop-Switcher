@@ -38,7 +38,7 @@ export function CodexAddDialog() {
       if (r.status === 'busy') setError('Another Codex sign-in is already running. Finish it first.');
       else if (r.status === 'failed') setError(r.reason ?? 'Could not add the account.');
       else {
-        if (r.status === 'cancelled') tell('codex-add', 'info', 'The sign-in did not finish, so no account was added.');
+        if (r.status === 'cancelled') tell('codex-add', 'warn', 'The sign-in did not finish, so no account was added.');
         else {
           await refresh();
           selected.value = `codex|${wanted}`;

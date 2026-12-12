@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { call, type MirrorChatState, type MirrorPinned, type MirrorResult } from '../../../bridge';
 import { failureText, tell } from '../../../dialogs/profile/store';
-import { harnesses, hideNotice, profiles, type Harness, type ShellProfile } from '../../../shell/store';
+import { harnesses, hideNotice, profiles, showNotice, type Harness, type ShellProfile } from '../../../shell/store';
 import { launch } from '../../profile/actions';
 import { launchHarness } from '../harness/profiles';
 
@@ -101,9 +101,10 @@ export async function reflect(m: RowMenu, target: ShellProfile) {
       await navigator.clipboard.writeText(r.prompt!);
       await (target.harness === 'claude' ? launch(target) : launchHarness(target));
     }
-    tell('mirror', 'info', r.mode === 'clipboard'
-      ? `Reflected to ${targetName(target)}. The prompt is on the clipboard: paste it into a new chat there.`
-      : `Reflected to ${targetName(target)}.`);
+    showNotice({ id: 'mirror', kind: 'info', needsAction: r.mode === 'clipboard', dismiss: () => hideNotice('mirror'),
+      text: r.mode === 'clipboard'
+        ? `Reflected to ${targetName(target)}. The prompt is on the clipboard: paste it into a new chat there.`
+        : `Reflected to ${targetName(target)}.` });
   } catch (error) {
     tell('mirror', 'warn', failureText(error));
   }

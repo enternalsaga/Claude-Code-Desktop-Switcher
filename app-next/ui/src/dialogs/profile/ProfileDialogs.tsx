@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { call } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { profiles, refresh, selected, type ShellProfile } from '../../shell/store';
+import { hideNotice, profiles, refresh, selected, showNotice, type ShellProfile } from '../../shell/store';
 import { PickHint, RoutingQuestion } from './routing';
 import { addAccount, deleteProfile, failureText, profileDialog, renameProfile, show, tell } from './store';
 import './profile.css';
@@ -46,7 +46,8 @@ function Add() {
         return setStep('failed');
       }
       if (r.reason) tell('add', 'warn', r.reason);
-      else tell('add', 'info', `Sign in to '${r.name}' in the new Claude window. Rename it afterwards to give it a better name.`);
+      else showNotice({ id: 'add', kind: 'info', needsAction: true, dismiss: () => hideNotice('add'),
+        text: `Sign in to '${r.name}' in the new Claude window. Rename it afterwards to give it a better name.` });
       await show(r.id!);
       if (r.pickNeeded) setStep('pick');
       else close();

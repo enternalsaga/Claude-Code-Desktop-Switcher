@@ -5,7 +5,7 @@ import { call } from '../../../bridge';
 import { Dialog } from '../../../components/Dialog';
 import { Refusal } from '../../../dialogs/profile/ProfileDialogs';
 import { failureText, tell } from '../../../dialogs/profile/store';
-import { hideNotice, refresh, selected, type ShellProfile } from '../../../shell/store';
+import { hideNotice, refresh, selected, showNotice, type ShellProfile } from '../../../shell/store';
 
 export const agyAdding = signal(false);
 
@@ -39,7 +39,8 @@ export function AgyAddDialog() {
       else {
         await refresh();
         selected.value = `agy|${wanted}`;
-        tell('agy-add', 'ok', `Added '${wanted}'. Sign in inside the Antigravity window that opens.`);
+        showNotice({ id: 'agy-add', kind: 'ok', needsAction: true, dismiss: () => hideNotice('agy-add'),
+          text: `Added '${wanted}'. Sign in inside the Antigravity window that opens.` });
         close();
       }
     } catch (e) {

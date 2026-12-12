@@ -34,8 +34,8 @@ export function App() {
     <div class={`body${rail.value ? ' rail' : ''}`}>
       <Sidebar />
       <main class="main">
-        <Notices />
         <CurrentPage id={page.value} />
+        <Notices />
       </main>
       <MissingDialog />
       <ProfileDialogs />
