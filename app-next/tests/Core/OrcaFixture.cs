@@ -34,6 +34,27 @@ internal sealed class OrcaFixture : IDisposable
 
     public void Dispose() => Temp.Dispose();
 
+    /// <summary>A profile's state database, made anew by these statements.</summary>
+    public string Profile(string id, params string[] statements)
+    {
+        var path = Temp.Write($@"orca\profiles\{id}\profile-state.db", "");
+        using var db = new SqliteWriter(path);
+        foreach (var sql in statements) db.Query(sql);
+        return path;
+    }
+
+    /// <summary>A profile whose settings document is this text; null: it has none.</summary>
+    public string Settings(string? payload, string profile = "local-default")
+    {
+        var path = Profile(profile, "create table profile_state_documents(domain text, payload text)");
+        if (payload is null) return path;
+        using var db = new SqliteWriter(path);
+        db.Query("insert into profile_state_documents values('settings', ?)", [payload]);
+        return path;
+    }
+
+    public void Index(string json) => Temp.Write(@"orca\orca-profile-index.json", json);
+
     private void Database(string name, params string[] statements)
     {
         var path = Temp.Write(@"orca\" + name, "");

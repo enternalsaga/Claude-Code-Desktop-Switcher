@@ -61,7 +61,7 @@ public static partial class OrcaWorkers
     }
 
     // read-only, and never anything more. A log left without its index (a crash) would make SQLite write one here
-    private static SqliteReader Open(string path)
+    internal static SqliteReader Open(string path)
     {
         if (new FileInfo(path + "-wal") is { Exists: true, Length: > 0 } && !File.Exists(path + "-shm"))
             throw new IOException($"{Path.GetFileName(path)}-wal was left without its index; open Orca once");

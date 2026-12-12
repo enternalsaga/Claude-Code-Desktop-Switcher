@@ -2,7 +2,7 @@
 // that of its transcripts in the last Scan, so nothing is counted twice; the same chats carry the Orca label elsewhere.
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
-import { BridgeFailure, runJob, type OrcaCleanupPreview, type OrcaCleanupReport, type OrcaRow, type OrcaView,
+import { BridgeFailure, runJob, type OrcaCleanupPreview, type OrcaCleanupReport, type OrcaRow, type OrcaToggles, type OrcaView,
   type StorageApplyView } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
@@ -10,7 +10,7 @@ import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
 import { statusText } from '../../shell/statusText';
-import { orcaVerdict } from './orcaVerdict';
+import { orcaVerdict, toggleWarnings } from './orcaVerdict';
 import { scan, scanning, startScan } from './store';
 import './Orca.css';
 
@@ -79,7 +79,7 @@ function cleanupLine(report: OrcaCleanupReport) {
 }
 
 // Orca's own Workspace Cleanup, shown only: the rules are Orca's, and nothing here runs them
-function Cleanup({ report, off }: { report: OrcaCleanupReport; off: boolean }) {
+function Cleanup({ report, toggles, off }: { report: OrcaCleanupReport; toggles: OrcaToggles; off: boolean }) {
   const now = preview.value;
   return (
     <div class="orcaclean">
@@ -92,6 +92,12 @@ function Cleanup({ report, off }: { report: OrcaCleanupReport; off: boolean }) {
           </span>
         </div>
       )}
+      {toggleWarnings(toggles).map((text) => (
+        <div class="msg err stx" role="alert" key={text}>
+          <Icon name="warn" />
+          <span class="tx">{text}</span>
+        </div>
+      ))}
       <div>Orca auto-cleanup: {cleanupLine(report)}</div>
       <div>
         <button type="button" class="btn" disabled={off || previewing.value} onClick={() => void askPreview()}>
@@ -257,7 +263,7 @@ export function OrcaGroup({ scannedAt }: { scannedAt: string | undefined }) {
           })}
         </ListView>
       )}
-      {now && <Cleanup report={now.cleanup} off={!!off} />}
+      {now && <Cleanup report={now.cleanup} toggles={now.toggles} off={!!off} />}
       <ListView label="Orca data"cols="minmax(0,1fr) 90px" head={['Orca data (sizes only)', <span class="num">Size</span>]}>
         {(now?.data ?? []).map((d) => <Row key={d.name} cells={[d.name, <span class="tm num">{size(d.bytes)}</span>]} />)}
       </ListView>

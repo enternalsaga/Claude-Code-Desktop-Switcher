@@ -21,7 +21,7 @@ public sealed record OrcaWorktreeRow(string Id, string Path, string Blocked);
 
 /// <summary><paramref name="Off"/>: why nothing can be cleaned now, "" when Orca answers. <paramref name="Problem"/>: why the workers are not listed.</summary>
 public sealed record OrcaView(IReadOnlyList<OrcaRow> Workers, IReadOnlyList<OrcaData> Data, IReadOnlyList<OrcaWorktreeRow> Worktrees,
-    string Problem, string Off, OrcaCleanupReport Cleanup);
+    string Problem, string Off, OrcaCleanupReport Cleanup, OrcaToggles Toggles);
 
 public sealed record OrcaLabels(IReadOnlyList<string> Ids);
 
@@ -66,7 +66,7 @@ public static partial class StorageWriteEndpoints
                 cancel.ThrowIfCancellationRequested();
                 return new OrcaWorktreeRow(g.First().WorktreeId, g.Key, cleaner.WorktreeBlocked(g.Key, listing.Workers, asked));
             }).ToList();
-        return new(rows, OrcaWorkers.DataSizes(host.DataDir, cancel), worktrees, listing.Problem, asked.Off, asked.Report);
+        return new(rows, OrcaWorkers.DataSizes(host.DataDir, cancel), worktrees, listing.Problem, asked.Off, asked.Report, OrcaToggles.Read(host.DataDir));
     }
 
     private static StorageApplyView OrcaRemove(StorageWriteContext c, OrcaHost host, OrcaCleanRequest r, IProgress<CoreProgress> progress,

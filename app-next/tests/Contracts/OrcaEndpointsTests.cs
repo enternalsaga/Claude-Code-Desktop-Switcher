@@ -103,6 +103,21 @@ public sealed class OrcaEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheViewCarriesTheTwoTogglesAndNothingElseOfOrcasSettings()
+    {
+        orca.Settings("""{"deleteAgentTranscriptsWithWorkspace":true,"account":"fake-account@example.test"}""");
+        orca.Index("""{"activeProfileId":"local-default","profiles":[{"id":"local-default","cloud":{"email":"fake-owner@example.test"}}]}""");
+
+        var view = await Job("storage.orca.view", new { });
+
+        var toggles = view.GetProperty("toggles");
+        Assert.True(toggles.GetProperty("agentTranscripts").GetBoolean());
+        Assert.False(toggles.GetProperty("orcaChats").GetBoolean());
+        Assert.DoesNotContain("fake-", view.ToString());
+        Assert.DoesNotContain(orca.Calls, c => c.Contains("fake-", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task CleanReleasesFirstAndThenDeletes()
     {
         held.Keep(StorageInventory.Get(Roots()));

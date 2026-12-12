@@ -656,6 +656,11 @@ export interface OrcaRow {
   runId: string;
 }
 
+export interface OrcaToggles {
+  agentTranscripts: boolean | null;
+  orcaChats: boolean | null;
+}
+
 export interface OrcaVerdict {
   path: string;
   verdict: string;
@@ -668,6 +673,7 @@ export interface OrcaView {
   problem: string;
   off: string;
   cleanup: OrcaCleanupReport;
+  toggles: OrcaToggles;
 }
 
 export interface OrcaWorktreeRemoveRequest {
