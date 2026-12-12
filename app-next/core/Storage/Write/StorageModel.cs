@@ -37,4 +37,7 @@ public sealed record StorageMachine(Func<string, bool> Locked, Func<string, Stor
     Action<string, string, string>? CodexRpc = null, Func<DateTimeOffset>? Clock = null)
 {
     public DateTimeOffset Now => Clock?.Invoke() ?? DateTimeOffset.UtcNow;
+
+    /// <summary>Where Delete puts a chat with a path too long for the Recycle Bin (UI-48); null: such a chat is refused.</summary>
+    public QuarantineStore? Quarantine { get; init; }
 }

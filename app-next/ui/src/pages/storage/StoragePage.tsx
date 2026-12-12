@@ -11,8 +11,9 @@ import { loadSorts, sorts, toggleSort } from '../chats/sorts';
 import { SourceFilter } from '../chats/Toolbar';
 import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
-  startScan, target, tickable, ticked, toggleInclude,
+  showQuarantine, startScan, target, tickable, ticked, toggleInclude,
 } from './store';
+import { Quarantine } from './Quarantine';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
 import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptions } from './filter';
@@ -160,6 +161,7 @@ export function StoragePage() {
 
   const view = scan.value;
   const old = showArchived.value;
+  const held = showQuarantine.value;
   const profiles = profileOptions(view?.sessions ?? []);
   const sources = sourceOptions(view?.sessions ?? []);
   // a source the last scan no longer has would hide every row with no entry to untick
@@ -193,8 +195,8 @@ export function StoragePage() {
           Stop
         </button>
       </div>
-      {view && <ProfileTable rows={view.profiles} />}
-      <div class="tool stfilters">
+      {view && !held && <ProfileTable rows={view.profiles} />}
+      {!held && <div class="tool stfilters">
         <Select label="Harness" value={filter.harness} options={harnesses} onPick={(harness) => set({ harness })} />
         {!old && (
           <>
@@ -209,7 +211,7 @@ export function StoragePage() {
           <Icon name="search" />
           <input type="search" placeholder="Search sessions" aria-label="Search sessions" value={filter.search} onInput={(e) => set({ search: e.currentTarget.value })} />
         </label>
-      </div>
+      </div>}
       {problem.value && (
         <div class="msg err stx" role="alert">
           <Icon name="warn" />
@@ -222,9 +224,9 @@ export function StoragePage() {
           <span class="tx">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
         </div>
       )}
-      {old ? <Archived filter={filter} /> : <Live filter={filter} />}
+      {held ? <Quarantine /> : old ? <Archived filter={filter} /> : <Live filter={filter} />}
       <div class="bar stbar">
-        {!old && (
+        {!old && !held && (
           <>
             <span class="cnt">Selected: {chosen.length} sessions, {size(chosen.reduce((sum, r) => sum + r.bytes, 0))}{hidden > 0 && ` (${hidden} hidden by the filter)`}</span>
             <LiveActions>
@@ -238,17 +240,20 @@ export function StoragePage() {
         )}
         {old && <ArchivedActions />}
         <div class="seg" role="group" aria-label="Sessions shown">
-          <button type="button" aria-pressed={!old} onClick={() => show(false)}>
+          <button type="button" aria-pressed={!old && !held} onClick={() => show('live')}>
             Live
           </button>
-          <button type="button" aria-pressed={old} onClick={() => show(true)}>
+          <button type="button" aria-pressed={old} onClick={() => show('archived')}>
             Archived
+          </button>
+          <button type="button" aria-pressed={held} onClick={() => show('quarantine')}>
+            Quarantine
           </button>
         </div>
       </div>
       <div class="ss" role="status">
         <span class="sst">
-          {scanning.value ? `Scanning…${at ? ` ${at.done} of ${at.total}` : ''}`
+          {held ? '' : scanning.value ? `Scanning…${at ? ` ${at.done} of ${at.total}` : ''}`
             : old ? (archived.value ? `${archived.value.rows.length} archived sessions` : '')
             : view ? `${shown} sessions shown · ${view.sessions.length} in total${chosen.length ? ` · ${tickedText(chosen.length, hidden)}` : ''}` : ''}
           {notice.value && ` · ${notice.value}`}

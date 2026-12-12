@@ -48,7 +48,8 @@ public static partial class StorageWriteEndpoints
     {
         var what = action switch
         {
-            "delete" => "deleted; they can be recovered from the Recycle Bin",
+            "delete" => "deleted; they can be recovered from the Recycle Bin, and a chat with paths too long for it is quarantined " +
+                        "and permanently deleted after 14 days unless restored",
             "clear" => "cleared; their history goes to the Recycle Bin and no archive is made",
             "archive" => $"archived to {(target is { Kind: "local" } ? target.Path : "Google Drive")}, checked, then removed",
             "trim" => "trimmed, after a full archive of each",
@@ -56,6 +57,22 @@ public static partial class StorageWriteEndpoints
         };
         return $"{n} can run when the app is closed: {(n == 1 ? "it is" : "they are")} then {what}. " +
                "That includes chats used in the last 30 minutes; one with new messages by then is left alone.";
+    }
+
+    private const string BinSentence = "Recoverable from the Recycle Bin until it is emptied. If Windows would delete a file for good " +
+        "instead (a drive without a Recycle Bin, or a file too large for it), that session is refused and nothing is deleted.";
+
+    internal const string QuarantineNote = "Quarantine (purged after 14 days)";
+
+    // UI-48: the confirmation says which rows do not go to the Recycle Bin
+    private static string QuarantineText(string text, List<StorageSession> rows, int all)
+    {
+        var named = string.Join('\n', rows.Take(8).Select(s => "- " + s.Title)) + (rows.Count > 8 ? $"\n- and {rows.Count - 8} more" : "");
+        var which = rows.Count == all ? (all == 1 ? "This chat has" : "These chats have") : $"{rows.Count} of them {(rows.Count == 1 ? "has" : "have")}";
+        // nothing of this run reaches the bin, so it must not say it does
+        if (rows.Count == all) text = text.Replace("\n\n" + BinSentence, "");
+        return $"{text}\n\n{which} paths too long for the Recycle Bin: {QuarantineNote}, not the Recycle Bin.\n{named}\n\n" +
+               "Items are permanently deleted after 14 days unless restored.";
     }
 
     private static string LeftOut(IReadOnlyList<StorageBlockedItem> blocked) =>
@@ -85,8 +102,7 @@ public static partial class StorageWriteEndpoints
                 break;
             case "delete":
                 (title, ok) = ("Delete sessions", "Delete");
-                text = $"Delete {n}?\n\n{profiles}\n\nRecoverable from the Recycle Bin until it is emptied. If Windows would delete a file for good " +
-                       "instead (a drive without a Recycle Bin, or a file too large for it), that session is refused and nothing is deleted.";
+                text = $"Delete {n}?\n\n{profiles}\n\n{BinSentence}";
                 break;
             case "trim":
                 (title, ok) = ("Trim sessions", "Trim");

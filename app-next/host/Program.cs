@@ -44,6 +44,8 @@ internal static class Program
             form.BeginInvoke(form.AddAccount);
             return Task.CompletedTask;
         });
+        // a development run never deletes anything by itself
+        if (options.DevUrl is null) QuarantineHost.StartPurging();
         Application.Run(form);
     }
 

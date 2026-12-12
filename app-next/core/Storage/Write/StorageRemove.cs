@@ -1,13 +1,20 @@
 namespace Switcher.Core;
 
-public sealed record StorageRemoval(IReadOnlyList<string> Removed, IReadOnlyList<string> Skipped);
+public sealed record StorageRemoval(IReadOnlyList<string> Removed, IReadOnlyList<string> Skipped)
+{
+    /// <summary>Set when the chat went to the quarantine: when it will be deleted for good.</summary>
+    public DateTimeOffset? QuarantinedUntil { get; init; }
+}
 
 /// <summary>
 /// Storage.Harness.ps1: what removing a session means for each harness. Delete is for good (used after a verified archive);
-/// Recycle goes to the Recycle Bin and is refused as a whole when Windows would delete instead.
+/// Recycle goes to the Recycle Bin and is refused as a whole when Windows would delete instead; a Claude or Antigravity chat
+/// whose only trouble is a path too long for the bin goes to the quarantine (UI-48).
 /// </summary>
 public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
 {
+    private QuarantineStore.Batch? batch;
+
     /// <summary>With <paramref name="manifest"/> only the files the archive holds are removed.</summary>
     public StorageRemoval Remove(StorageSession session, bool recycle, ArchiveManifest? manifest = null)
     {
@@ -32,6 +39,7 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
             paths.Add(part.Path);
         }
         if (manifest is not null) return RemoveArchived(session, manifest, allowed, label, recycle);
+        if (recycle && machine.Quarantine is { } quarantine && StorageGuard.HasLongPath(session)) return Quarantine(quarantine, session, paths);
         if (recycle) return new(Recycle(session, paths), []);
         foreach (var path in paths)
         {
@@ -39,6 +47,16 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
             else File.Delete(path);
         }
         return new(paths, []);
+    }
+
+    // every part of the chat, as one group
+    private StorageRemoval Quarantine(QuarantineStore quarantine, StorageSession session, List<string> paths)
+    {
+        if (StorageGuard.VolumeRefusal(session, machine.Volume) is { Length: > 0 } why) throw new StorageException("recycle-refused: " + why);
+        foreach (var path in paths)
+            if (!File.Exists(path) && !Directory.Exists(path)) throw new StorageException("recycle-missing: " + path);
+        var moved = quarantine.Move(batch ??= quarantine.NewBatch(), Guid.NewGuid().ToString("N"), session.Title, paths);
+        return new(moved.Paths, []) { QuarantinedUntil = moved.PurgeAfter };
     }
 
     // exactly the files the manifest lists, then the folders left empty; anything else stays and is reported

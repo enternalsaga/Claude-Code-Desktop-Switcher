@@ -77,6 +77,7 @@ public static partial class StorageWriteEndpoints
         }));
         RegisterChats(calls, context);
         RegisterQueued(calls, context);
+        RegisterQuarantine(calls, context);
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));
         calls.HandleJob<StorageArchivedApplyRequest, StorageApplyView>((r, progress, cancel) => Run(() => ArchivedApply(context(), r, progress, cancel)));
         calls.Handle<StorageSummaryOpenRequest, StorageSummaryOpened>(r => Run(() => OpenSummary(context(), r)));
@@ -167,6 +168,8 @@ public static partial class StorageWriteEndpoints
         var blocked = new List<StorageBlockedItem>();
         // rows Delete removes for good, because only Codex's cache has them
         var cacheOnly = 0;
+        // UI-48: rows Delete puts into the quarantine
+        var longPaths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in sessions)
         {
             var why = Block(s, action, target?.Kind, tools.Count > 0, clearer);
@@ -185,6 +188,13 @@ public static partial class StorageWriteEndpoints
             if (why.Length == 0 && action == "delete")
                 try { if (clearer.CacheOnly(s)) cacheOnly++; }
                 catch (IOException ex) { why = ex.Message; }
+            if (why.Length == 0 && action == "delete" && s.Harness is "claude" or "antigravity" && machine.Quarantine is { } quarantine
+                && StorageGuard.HasLongPath(s))
+            {
+                why = StorageGuard.VolumeRefusal(s, machine.Volume);
+                if (why.Length == 0) why = quarantine.Preview(s.Parts.Where(p => p.Kind != "row").Select(p => p.Path).ToList());
+                if (why.Length == 0) longPaths.Add(s.Key);
+            }
             if (why.Length > 0) blocked.Add(new(s.Key, s.Title, why, wait));
             else safe.Add(s);
         }
@@ -198,6 +208,7 @@ public static partial class StorageWriteEndpoints
         if (safe.Count == 0 && blocked.Count > 0)
             return new([], blocked, "Nothing can be done", action == "clear" ? "" : LeftOut(blocked), "", needsTarget, waitText);
         var (title, ok, text) = action == "clear" ? ConfirmClear(safe, safe.Select(s => cleared[s.Key]).ToList()) : Confirm(c, action, safe, tools, target);
+        if (longPaths.Count > 0) text = QuarantineText(text, safe.Where(s => longPaths.Contains(s.Key)).ToList(), safe.Count);
         if (cacheOnly > 0)
             text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: " +
                     "they are deleted for good and do not go to the Recycle Bin.";
@@ -206,7 +217,7 @@ public static partial class StorageWriteEndpoints
         if (blocked.Count > 0 && action != "clear")
             text += "\n\n" + LeftOut(blocked);
         var rows = safe.Select(s => new StorageActionItem(s.Key, s.Title,
-            !cleared.TryGetValue(s.Key, out var p) ? "" : p.FreesNoSpace ? "frees no space" : Size(p.Bytes))).ToList();
+            longPaths.Contains(s.Key) ? QuarantineNote : !cleared.TryGetValue(s.Key, out var p) ? "" : p.FreesNoSpace ? "frees no space" : Size(p.Bytes))).ToList();
         return new(rows, blocked, title, text, ok, needsTarget, waitText);
     }
 
@@ -433,7 +444,7 @@ public static partial class StorageWriteEndpoints
         StorageMachine Machine()
         {
             var rpc = new CodexRpcPool(CodexExe);
-            return StorageGuard.ThisComputer(() => sync.Accounts(), rpc.Call);
+            return StorageGuard.ThisComputer(() => sync.Accounts(), rpc.Call) with { Quarantine = QuarantineHost.Store };
         }
 
         return new(read.Roots, read.CachePath, Path.Combine(home, "storage-work"), settings, Machine, Running, Target, read.Archives,

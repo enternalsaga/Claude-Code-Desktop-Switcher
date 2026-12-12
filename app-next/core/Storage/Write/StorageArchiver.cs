@@ -61,7 +61,8 @@ public sealed class StorageArchiver(StorageRoots roots, StorageMachine machine, 
             try
             {
                 var removal = remover.Remove(session, recycle: true);
-                return new StorageResult(session.Key, true, false, "", removal.Skipped);
+                var until = removal.QuarantinedUntil is { } at ? $"Quarantined until {at.ToLocalTime():yyyy-MM-dd}." : "";
+                return new StorageResult(session.Key, true, false, until, removal.Skipped);
             }
             catch (SqliteBusyException) { return Skip(session, "Codex is busy; try again"); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { return Fail(session, ex.Message); }

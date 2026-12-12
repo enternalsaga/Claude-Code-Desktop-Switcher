@@ -671,6 +671,33 @@ export interface ProfilesUpdates {
   reopened: string[];
 }
 
+export interface QuarantineDone {
+  message: string;
+}
+
+export interface QuarantinePurgeRequest {
+  confirm: string;
+}
+
+export interface QuarantineRestoreRequest {
+  id: string;
+}
+
+export interface QuarantineRow {
+  id: string;
+  title: string;
+  bytes: number;
+  purgeAfter: string;
+  partial: boolean;
+  elsewhere: boolean;
+  folder: string;
+}
+
+export interface QuarantineView {
+  rows: QuarantineRow[];
+  bytes: number;
+}
+
 export interface QueueAddRequest {
   title: string;
   profiles: QueueProfile[];
@@ -1266,6 +1293,9 @@ export interface Methods {
   'storage.chats.apply': { params: StorageChatsApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.chats.plan': { params: StorageChatsPlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
+  'storage.quarantine.list': { params: undefined; result: QuarantineView };
+  'storage.quarantine.purge': { params: QuarantinePurgeRequest; result: JobStarted; job: QuarantineDone };
+  'storage.quarantine.restore': { params: QuarantineRestoreRequest; result: QuarantineDone };
   'storage.queued.apply': { params: StorageQueuedApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.queued.profiles': { params: StorageQueuedProfilesRequest; result: QueueProfiles };
   'storage.scan': { params: undefined; result: JobStarted; job: StorageView };

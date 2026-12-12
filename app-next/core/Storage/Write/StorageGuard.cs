@@ -119,18 +119,31 @@ public static partial class StorageGuard
     /// </summary>
     internal const int RecyclePathLimit = 257;
 
-    private static int LongestPath(StoragePart part) => part.Kind != "dir" || !Directory.Exists(part.Path)
-        ? part.Path.Length
-        : Walk(part.Path, WalkLimit).Select(e => e.FullName.Length).Append(part.Path.Length).Max();
+    // every entry, however many: one long path missed here is a file Windows deletes for good
+    private static int LongestPath(StoragePart part)
+    {
+        if (part.Kind != "dir" || !Directory.Exists(part.Path)) return part.Path.Length;
+        var all = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+        try { return Directory.EnumerateFileSystemEntries(part.Path, "*", all).Select(e => e.Length).Append(part.Path.Length).Max(); }
+        // a folder that cannot be read may hold anything
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return int.MaxValue; }
+    }
+
+    /// <summary>A path of this session is too long for the Recycle Bin.</summary>
+    public static bool HasLongPath(StorageSession session) => session.Parts.Any(p => p.Kind != "row" && LongestPath(p) > RecyclePathLimit);
+
+    private static string NoBin(string why) => $"cannot go to the Recycle Bin, archive it instead ({why}).";
 
     /// <summary>"" when every file of the session will really land in the Recycle Bin, else why not. Unknown counts as no.</summary>
-    public static string NotRecyclable(StorageSession session, Func<string, StorageVolume?> volume)
+    public static string NotRecyclable(StorageSession session, Func<string, StorageVolume?> volume) =>
+        HasLongPath(session) ? NoBin("a path is too long for the Recycle Bin, Windows could delete it for good") : VolumeRefusal(session, volume);
+
+    /// <summary>What the drives of a session refuse, whatever the length of its paths.</summary>
+    public static string VolumeRefusal(StorageSession session, Func<string, StorageVolume?> volume)
     {
-        static string No(string why) => $"cannot go to the Recycle Bin, archive it instead ({why}).";
         var byVolume = new Dictionary<string, (long Bytes, string Sample)>(StringComparer.OrdinalIgnoreCase);
         foreach (var part in session.Parts.Where(p => p.Kind != "row"))
         {
-            if (LongestPath(part) > RecyclePathLimit) return No("a path is too long for the Recycle Bin, Windows could delete it for good");
             var root = (Path.GetPathRoot(part.Path) ?? "").ToUpperInvariant();
             byVolume[root] = byVolume.TryGetValue(root, out var seen) ? (seen.Bytes + part.Bytes, seen.Sample) : (part.Bytes, part.Path);
         }
@@ -138,13 +151,13 @@ public static partial class StorageGuard
         {
             StorageVolume? info;
             try { info = volume(sample); }
-            catch (Exception) { return No("the drive could not be checked"); }
-            if (info is null) return No("the drive could not be checked");
-            if (info.DriveType != DriveType.Fixed) return No($"{root} is not a fixed drive");
-            if (info.IsDriveFs) return No($"{root} is a Google Drive drive");
-            if (info.NukeOnDelete != 0) return No($"the Recycle Bin of {root} is not set to keep deleted files");
-            if (info.MaxCapacityMB is not { } megabytes) return No($"the size of the Recycle Bin of {root} is not known");
-            if (bytes >= megabytes * 1024 * 1024) return No($"the session is larger than the Recycle Bin of {root}");
+            catch (Exception) { return NoBin("the drive could not be checked"); }
+            if (info is null) return NoBin("the drive could not be checked");
+            if (info.DriveType != DriveType.Fixed) return NoBin($"{root} is not a fixed drive");
+            if (info.IsDriveFs) return NoBin($"{root} is a Google Drive drive");
+            if (info.NukeOnDelete != 0) return NoBin($"the Recycle Bin of {root} is not set to keep deleted files");
+            if (info.MaxCapacityMB is not { } megabytes) return NoBin($"the size of the Recycle Bin of {root} is not known");
+            if (bytes >= megabytes * 1024 * 1024) return NoBin($"the session is larger than the Recycle Bin of {root}");
         }
         return "";
     }

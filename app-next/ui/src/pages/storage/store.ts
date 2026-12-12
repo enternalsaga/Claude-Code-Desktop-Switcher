@@ -9,6 +9,7 @@ export const scanning = signal(false);
 export const archived = signal<StorageArchivedView | undefined>(undefined);
 export const readingArchived = signal(false);
 export const showArchived = signal(false);
+export const showQuarantine = signal(false);
 /** Where Archive would put sessions; undefined until asked, null when none is chosen. */
 export const target = signal<string | null | undefined>(undefined);
 export const problem = signal('');
@@ -77,7 +78,8 @@ export async function loadArchived() {
   }
 }
 
-export function show(archivedView: boolean) {
-  showArchived.value = archivedView;
-  if (archivedView) void loadArchived();
+export function show(view: 'live' | 'archived' | 'quarantine') {
+  showArchived.value = view === 'archived';
+  showQuarantine.value = view === 'quarantine';
+  if (view === 'archived') void loadArchived();
 }
