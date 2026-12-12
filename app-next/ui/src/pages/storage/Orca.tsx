@@ -2,13 +2,15 @@
 // that of its transcripts in the last Scan, so nothing is counted twice; the same chats carry the Orca label elsewhere.
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
-import { BridgeFailure, runJob, type OrcaRow, type OrcaView, type StorageApplyView } from '../../bridge';
+import { BridgeFailure, runJob, type OrcaCleanupPreview, type OrcaCleanupReport, type OrcaRow, type OrcaView,
+  type StorageApplyView } from '../../bridge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
 import { statusText } from '../../shell/statusText';
+import { orcaVerdict } from './orcaVerdict';
 import { scan, scanning, startScan } from './store';
 import './Orca.css';
 
@@ -22,6 +24,8 @@ type Ask = { title: string; text: string; run: () => void } | { results: Storage
 const dialog = signal<Ask | undefined>(undefined);
 const labels = signal<Set<string> | undefined>(undefined);
 let askedLabels = false;
+const preview = signal<OrcaCleanupPreview | undefined>(undefined);
+const previewing = signal(false);
 
 const failureText = (error: unknown) =>
   error instanceof BridgeFailure ? (error.code === 'invalid' ? error.message : statusText(error.code, { message: error.message }).text) : String(error);
@@ -52,6 +56,52 @@ async function act(start: () => { result: Promise<StorageApplyView> }) {
   }
   reading.value = false;
   await load();
+}
+
+async function askPreview() {
+  previewing.value = true;
+  problem.value = '';
+  try {
+    preview.value = await runJob('storage.orca.cleanup.preview', undefined).result;
+  } catch (error) {
+    problem.value = failureText(error);
+  }
+  previewing.value = false;
+}
+
+const when = (ms: number) => new Date(ms).toLocaleString();
+
+function cleanupLine(report: OrcaCleanupReport) {
+  if (report.reason) return report.reason;
+  const last = report.lastRunAt === null ? 'no run yet'
+    : `last run ${when(report.lastRunAt)} (${report.trigger}), removed ${report.removed}, freed ${size(report.freedBytes)}`;
+  return `${last}; ${report.nextRunAt === null ? 'no cleanup rule is on' : `next run ${when(report.nextRunAt)}`}`;
+}
+
+// Orca's own Workspace Cleanup, shown only: the rules are Orca's, and nothing here runs them
+function Cleanup({ report, off }: { report: OrcaCleanupReport; off: boolean }) {
+  const now = preview.value;
+  return (
+    <div class="orcaclean">
+      {report.chatsDeleted > 0 && (
+        <div class="msg err stx" role="alert">
+          <Icon name="warn" />
+          <span class="tx">
+            Orca deleted {report.chatsDeleted} chat{report.chatsDeleted === 1 ? '' : 's'} permanently in its recent cleanup runs (freed{' '}
+            {size(report.chatsFreedBytes)}). Keep “delete transcripts with workspace” off in Orca → Settings → Workspace Cleanup.
+          </span>
+        </div>
+      )}
+      <div>Orca auto-cleanup: {cleanupLine(report)}</div>
+      <div>
+        <button type="button" class="btn" disabled={off || previewing.value} onClick={() => void askPreview()}>
+          {previewing.value ? 'Asking Orca…' : 'Preview'}
+        </button>
+        {now && <span>{now.reason || `Orca would remove ${now.count} workspace${now.count === 1 ? '' : 's'} (${size(now.bytes)})`}</span>}
+      </div>
+      <div class="tm">Rules live in Orca → Settings → Workspace Cleanup.</div>
+    </div>
+  );
 }
 
 /** "Orca" beside a chat that one of Orca's workers ran; <paramref> is a chat id or a storage key (harness:id.tag). */
@@ -193,17 +243,22 @@ export function OrcaGroup({ scannedAt }: { scannedAt: string | undefined }) {
       </ListView>
       <div class="orcaside">
       {!!now?.worktrees.length && (
-        <ListView label="Orca worktrees" cols="minmax(0,1fr) minmax(0,1fr) 90px" head={['Worktree', 'Kept because', '']}>
-          {now.worktrees.map((t) => (
-            <Row key={t.id} cells={[
-              <span title={t.path}>{t.path}</span>,
-              <span title={t.blocked}>{t.blocked}</span>,
-              <button type="button" class="btn" disabled={!!t.blocked || !!off || reading.value} onClick={() => confirmRemove(t.id, t.path)}>Remove…</button>,
-            ]} />
-          ))}
+        <ListView label="Orca worktrees" cols="minmax(0,1fr) minmax(0,1fr) minmax(0,180px) 90px" head={['Worktree', 'Kept because', 'Orca’s cleanup', '']}>
+          {now.worktrees.map((t) => {
+            const verdict = `Orca: ${orcaVerdict(t.path, preview.value?.rows, now.cleanup.rows)}`;
+            return (
+              <Row key={t.id} cells={[
+                <span title={t.path}>{t.path}</span>,
+                <span title={t.blocked}>{t.blocked}</span>,
+                <span title={verdict}>{verdict}</span>,
+                <button type="button" class="btn" disabled={!!t.blocked || !!off || reading.value} onClick={() => confirmRemove(t.id, t.path)}>Remove…</button>,
+              ]} />
+            );
+          })}
         </ListView>
       )}
-      <ListView label="Orca data" cols="minmax(0,1fr) 90px" head={['Orca data (sizes only)', <span class="num">Size</span>]}>
+      {now && <Cleanup report={now.cleanup} off={!!off} />}
+      <ListView label="Orca data"cols="minmax(0,1fr) 90px" head={['Orca data (sizes only)', <span class="num">Size</span>]}>
         {(now?.data ?? []).map((d) => <Row key={d.name} cells={[d.name, <span class="tm num">{size(d.bytes)}</span>]} />)}
       </ListView>
       </div>

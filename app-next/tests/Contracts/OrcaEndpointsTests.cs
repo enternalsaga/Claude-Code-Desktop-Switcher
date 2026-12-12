@@ -86,6 +86,23 @@ public sealed class OrcaEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheViewCarriesOrcasReportAndAPreviewIsItsOwnJob()
+    {
+        orca.Preview = new(0, """{"ok":true,"result":{"rows":[{"path":"C:/w/a","evaluation":{"action":"delete"}}]}}""");
+
+        var view = await Job("storage.orca.view", new { });
+        Assert.Equal("", view.GetProperty("cleanup").GetProperty("reason").GetString());
+        Assert.Single(orca.Calls, "workspace cleanup report --json");
+        Assert.DoesNotContain(orca.Calls, c => c.StartsWith("workspace cleanup preview", StringComparison.Ordinal));
+
+        var preview = await Job("storage.orca.cleanup.preview", new { });
+
+        Assert.Equal(1, preview.GetProperty("count").GetInt32());
+        Assert.DoesNotContain(orca.Calls, c => c.StartsWith("workspace cleanup run", StringComparison.Ordinal)
+            || c.StartsWith("open", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task CleanReleasesFirstAndThenDeletes()
     {
         held.Keep(StorageInventory.Get(Roots()));

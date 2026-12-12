@@ -2,6 +2,8 @@ using Switcher.Core;
 
 namespace Switcher;
 
+/// <summary>UI-51C: what Orca's Workspace Cleanup would remove now; it removes nothing.</summary>
+[Bridge("storage.orca.cleanup.preview")] public sealed record OrcaCleanupPreviewRequest : IJobRequest<OrcaCleanupPreview>;
 /// <summary>UI-51: Orca's workers, matched to the sessions of the last Scan, and what Orca takes on disk.</summary>
 [Bridge("storage.orca.view")] public sealed record OrcaViewRequest : IJobRequest<OrcaView>;
 /// <summary>The conversation ids of Orca's workers, for the Orca label of chat rows.</summary>
@@ -19,7 +21,7 @@ public sealed record OrcaWorktreeRow(string Id, string Path, string Blocked);
 
 /// <summary><paramref name="Off"/>: why nothing can be cleaned now, "" when Orca answers. <paramref name="Problem"/>: why the workers are not listed.</summary>
 public sealed record OrcaView(IReadOnlyList<OrcaRow> Workers, IReadOnlyList<OrcaData> Data, IReadOnlyList<OrcaWorktreeRow> Worktrees,
-    string Problem, string Off);
+    string Problem, string Off, OrcaCleanupReport Cleanup);
 
 public sealed record OrcaLabels(IReadOnlyList<string> Ids);
 
@@ -28,6 +30,7 @@ public static partial class StorageWriteEndpoints
     public static void RegisterOrca(Dispatcher calls, Func<StorageWriteContext> context, Func<OrcaHost> orca)
     {
         calls.HandleJob<OrcaViewRequest, OrcaView>((_, _, cancel) => Run(() => OrcaList(context(), orca(), cancel)));
+        calls.HandleJob<OrcaCleanupPreviewRequest, OrcaCleanupPreview>((_, _, cancel) => Run(() => Cleaner(orca()).Preview(cancel)));
         calls.HandleJob<OrcaLabelsRequest, OrcaLabels>((_, _, _) => Run(() =>
         {
             var host = orca();
@@ -63,7 +66,7 @@ public static partial class StorageWriteEndpoints
                 cancel.ThrowIfCancellationRequested();
                 return new OrcaWorktreeRow(g.First().WorktreeId, g.Key, cleaner.WorktreeBlocked(g.Key, listing.Workers, asked));
             }).ToList();
-        return new(rows, OrcaWorkers.DataSizes(host.DataDir, cancel), worktrees, listing.Problem, asked.Off);
+        return new(rows, OrcaWorkers.DataSizes(host.DataDir, cancel), worktrees, listing.Problem, asked.Off, asked.Report);
     }
 
     private static StorageApplyView OrcaRemove(StorageWriteContext c, OrcaHost host, OrcaCleanRequest r, IProgress<CoreProgress> progress,

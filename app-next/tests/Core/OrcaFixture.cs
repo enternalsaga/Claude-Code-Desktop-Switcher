@@ -13,6 +13,8 @@ internal sealed class OrcaFixture : IDisposable
     public readonly Dictionary<string, (string State, string Worktree)> AgentStates = new();
     public readonly Dictionary<string, OrcaReply?> Releases = new();
     public bool Reachable = true;
+    public OrcaReply? Report = new(0, """{"ok":true,"result":{"runs":[],"running":false,"nextRunAt":null}}""");
+    public OrcaReply? Preview = new(0, """{"ok":true,"result":{"evaluatedAt":1,"rows":[]}}""");
     public string GitStatus = "", GitAhead = "";
     public bool NoUpstream;
 
@@ -85,6 +87,8 @@ internal sealed class OrcaFixture : IDisposable
             ["agent", "list", ..] => Ok(new { agents = AgentStates.Select(a => new { orcaSessionId = a.Key, state = a.Value.State, worktreeId = a.Value.Worktree }) }),
             ["orchestration", "worker-release", "--dispatch", var id, ..] => Releases.TryGetValue(id, out var reply) ? reply : Ok(new { dispatchId = id, state = "already_released", processAction = "none", archive = "transcript captured" }),
             ["worktree", "rm", ..] => Ok(new { }),
+            ["workspace", "cleanup", "report", ..] => Report,
+            ["workspace", "cleanup", "preview", ..] => Preview,
             _ => null,
         };
     }

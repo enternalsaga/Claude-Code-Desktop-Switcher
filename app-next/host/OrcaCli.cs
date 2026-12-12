@@ -18,7 +18,7 @@ public sealed record OrcaHost(string DataDir, string HandoffDir, string Workspac
         return new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "orca"),
             Path.Combine(user, ".claude", "handoffs", "orca"), Path.Combine(user, "orca", "workspaces"),
             // status answers at once or Orca counts as not running
-            args => Run(exe, args, "", args is ["status", ..] ? 3 : args is ["orchestration", "worker-release", ..] or ["worktree", "rm", ..] ? 60 : 10),
+            args => Run(exe, args, "", args is ["status", ..] ? 3 : args is ["orchestration", "worker-release", ..] or ["worktree", "rm", ..] or ["workspace", "cleanup", "preview", ..] ? 60 : 10),
             (folder, args) => Run("git.exe", args, folder, 20));
     }
 

@@ -12,7 +12,7 @@ public sealed record OrcaReply(int Exit, string Out);
 /// <param name="cli">orca.exe with these arguments.</param>
 /// <param name="git">git.exe with these arguments, in a folder.</param>
 /// <param name="workspaces">Orca's workspaces folder: only worktrees below it are ever removed.</param>
-public sealed class OrcaClean(Func<IReadOnlyList<string>, OrcaReply?> cli, Func<string, IReadOnlyList<string>, OrcaReply?> git, string workspaces)
+public sealed partial class OrcaClean(Func<IReadOnlyList<string>, OrcaReply?> cli, Func<string, IReadOnlyList<string>, OrcaReply?> git, string workspaces)
 {
     private static readonly string[] Busy = ["working", "blocked", "waiting"];
 
@@ -23,17 +23,22 @@ public sealed class OrcaClean(Func<IReadOnlyList<string>, OrcaReply?> cli, Func<
     {
         private readonly Lazy<string> off;
         private readonly Lazy<bool> busyKnown;
+        private readonly Lazy<OrcaCleanupReport> report;
         private Dictionary<string, Now>? dispatches;
         private List<JsonElement>? agents;
 
         internal Answers(OrcaClean cli)
         {
             off = new(cli.Unreachable);
+            report = new(() => Off.Length > 0 ? NoReport(NotRunning) : cli.Report());
             busyKnown = new(() => (dispatches = cli.Dispatches("")) is not null && (agents = cli.Agents()?.ToList()) is not null);
         }
 
         /// <summary>"" when Orca's runtime answers, else why nothing can be cleaned.</summary>
         public string Off => off.Value;
+
+        /// <summary>What Orca's own Workspace Cleanup did last and does next (UI-51C).</summary>
+        public OrcaCleanupReport Report => report.Value;
 
         internal bool Known(out IEnumerable<Now> all, out IEnumerable<JsonElement> chats)
         {

@@ -615,6 +615,25 @@ export interface OrcaCleanRequest {
   ids: string[];
 }
 
+export interface OrcaCleanupPreview {
+  reason: string;
+  count: number;
+  bytes: number;
+  rows: OrcaVerdict[];
+}
+
+export interface OrcaCleanupReport {
+  reason: string;
+  lastRunAt: number | null;
+  trigger: string;
+  removed: number;
+  freedBytes: number;
+  nextRunAt: number | null;
+  chatsDeleted: number;
+  chatsFreedBytes: number;
+  rows: OrcaVerdict[];
+}
+
 export interface OrcaData {
   name: string;
   bytes: number;
@@ -637,12 +656,18 @@ export interface OrcaRow {
   runId: string;
 }
 
+export interface OrcaVerdict {
+  path: string;
+  verdict: string;
+}
+
 export interface OrcaView {
   workers: OrcaRow[];
   data: OrcaData[];
   worktrees: OrcaWorktreeRow[];
   problem: string;
   off: string;
+  cleanup: OrcaCleanupReport;
 }
 
 export interface OrcaWorktreeRemoveRequest {
@@ -1391,6 +1416,7 @@ export interface Methods {
   'storage.compact.plan': { params: CompactPlanRequest; result: JobStarted; job: CompactPlanView };
   'storage.compact.state': { params: CompactStateRequest; result: JobStarted; job: CompactStateView };
   'storage.orca.clean': { params: OrcaCleanRequest; result: JobStarted; job: StorageApplyView };
+  'storage.orca.cleanup.preview': { params: undefined; result: JobStarted; job: OrcaCleanupPreview };
   'storage.orca.labels': { params: undefined; result: JobStarted; job: OrcaLabels };
   'storage.orca.view': { params: undefined; result: JobStarted; job: OrcaView };
   'storage.orca.worktree.remove': { params: OrcaWorktreeRemoveRequest; result: JobStarted; job: StorageApplyView };

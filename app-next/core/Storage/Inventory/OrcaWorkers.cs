@@ -190,7 +190,7 @@ public static partial class OrcaWorkers
     }
 
     // a file of a running app may be gone between the listing and the look
-    private static long Length(FileInfo file)
+    internal static long Length(FileInfo file)
     {
         try { return file.Length; }
         catch (IOException) { return 0; }
