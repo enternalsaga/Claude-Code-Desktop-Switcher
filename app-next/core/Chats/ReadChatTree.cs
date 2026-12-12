@@ -11,12 +11,16 @@ public static class ChatTree
     private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
 
     /// <summary>The lineage of a chat: the session that started it, else the one it was forked from; "" for neither.</summary>
-    public static string ParentId(ListedChat chat) =>
-        !string.IsNullOrEmpty(chat.SpawnedFrom) ? chat.SpawnedFrom : chat.Parent ?? "";
+    public static string ParentId(ListedChat chat) => Lineage(chat.Parent, chat.SpawnedFrom);
 
-    // the chat it is drawn under: where the owner put it ("Nest under") when that one is listed, else its lineage
+    private static string Lineage(string? forked, string? spawned) => !string.IsNullOrEmpty(spawned) ? spawned : forked ?? "";
+
+    /// <summary>The chat one is drawn under: where the user put it ("Nest under") when that one is listed, else its lineage.</summary>
+    internal static string Under(string chatId, string? placed, string? forked, string? spawned, HashSet<string> listed) =>
+        placed is { Length: > 0 } && !Ids.Equals(placed, chatId) && listed.Contains(placed) ? placed : Lineage(forked, spawned);
+
     private static string DrawnUnder(ListedChat chat, HashSet<string> listed) =>
-        chat.DisplayParent is { Length: > 0 } placed && !Ids.Equals(placed, chat.ChatId) && listed.Contains(placed) ? placed : ParentId(chat);
+        Under(chat.ChatId, chat.DisplayParent, chat.Parent, chat.SpawnedFrom, listed);
 
     /// <summary>
     /// The one project key of a working folder, for the tree groups and the project filter: the full folder without a trailing

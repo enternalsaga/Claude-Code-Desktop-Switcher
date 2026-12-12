@@ -60,6 +60,7 @@ export interface AllChatRow {
   profileId: string;
   profileName: string;
   source: string;
+  hiddenInDesktop: boolean;
 }
 
 export interface AllChatsListRequest {
@@ -179,6 +180,7 @@ export interface ChatRow {
   hasChildren: boolean;
   project: string;
   activity: number | null;
+  hiddenInDesktop: boolean;
 }
 
 export interface ChatSizesResult {

@@ -151,7 +151,11 @@ public sealed partial class ChatPipeline
             {
                 var record = Records(profile.SessionRoot, row.ChatId).FirstOrDefault() ?? throw new IOException("Its file is gone.");
                 var head = ChatHead.Read(record);
-                var above = head?.SpawnedFrom?.FirstValue("sessionId") ?? head?.FirstValue("forkedFromSessionId") ?? "";
+                // where it is drawn: "Nest under" first, when that chat is one of the merged ones or still listed
+                var placed = head?.FirstValue("displayParentSessionId");
+                var above = placed is not null && (gone.Contains(placed) || Records(profile.SessionRoot, placed).Count > 0) ? placed
+                    : head?.Values.GetValueOrDefault("lineageDetached") is true ? ""
+                    : head?.SpawnedFrom?.FirstValue("sessionId") ?? head?.FirstValue("forkedFromSessionId") ?? "";
                 if (!gone.Contains(above)) done.Add(row with { Status = Skipped, Reason = "The chat above it was not archived, so it stays where it is." });
                 else
                 {

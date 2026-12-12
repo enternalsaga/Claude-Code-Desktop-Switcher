@@ -128,7 +128,9 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
       }}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
-        <TreeTitle node={chat} open={open} onToggle={onFold}>{typing ? <NameInput {...typing} /> : <>{chat.title}<OrcaMark id={at.id} /></>}</TreeTitle>,
+        <TreeTitle node={chat} open={open} onToggle={onFold}>{typing ? <NameInput {...typing} /> : <>{chat.title}<OrcaMark id={at.id} />{chat.hiddenInDesktop && (
+          <span class="tm" title="Claude Desktop may not show this chat: its parent link was written by an older SessionJanus."> <Icon name="warn" /></span>
+        )}</>}</TreeTitle>,
         ...(merged ? [<span title={merged.profileName}>{merged.profileName || '—'}</span>, <span>{merged.source}</span>] : []),
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),

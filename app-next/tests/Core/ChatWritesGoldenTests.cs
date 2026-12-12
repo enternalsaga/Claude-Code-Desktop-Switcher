@@ -39,18 +39,6 @@ public class ChatWritesGoldenTests
     }
 
     [Fact]
-    public void ParentLinks()
-    {
-        foreach (var c in Golden("parents").EnumerateArray())
-        {
-            var (parent, expected) = (Text(c, "parent")!, Text(c, "text")!);
-            // the one departure from PowerShell (UI-52): a fork link to another chat goes, Desktop would follow it instead
-            if (parent.Length > 0 && parent != "local_f") expected = expected.Replace("\"forkedFromSessionId\":\"local_f\",", "");
-            Assert.Equal(expected, ChatParentText.Set(Text(c, "json")!, parent, Text(c, "title")!));
-        }
-    }
-
-    [Fact]
     public void JoinedTranscriptsAndTheMergedRecord()
     {
         var join = Golden("join");

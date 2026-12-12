@@ -41,20 +41,21 @@ public sealed class DetachedChatTests : IDisposable
         Assert.Equal(detached ? "" : "local_made", ChatTree.ParentId(chats.Single(c => c.ChatId == "local_chat")));
     }
 
-    // an explicit parent wins: what took the chat out of its place goes, every other byte stays
+    // an explicit parent wins: it is written as the user's placement, and Desktop's own link stays byte for byte (UI-57)
     [Theory]
     [InlineData(""","lineageDetached":true,"lineageDetachedBy":"user","displayParentSessionId":"local_nest" """)]
     [InlineData("")]
-    public void SettingAParentEndsADetachment(string placed)
+    public void SettingAParentPlacesASideChatAndKeepsItsLink(string placed)
     {
-        var record = $$"""{"sessionId":"local_chat","title":"t \"q\"","spawnedFrom":{"sessionId":"local_old","sideSession":true,"title":"Old"}{{placed.TrimEnd()}},"nested":{"lineageDetached":true},"last":1}""";
+        const string link = ""","spawnedFrom":{"sessionId":"local_old","sideSession":true,"title":"Old"}""";
+        var record = $$"""{"sessionId":"local_chat","title":"t \"q\""{{link}}{{placed.TrimEnd()}},"nested":{"lineageDetached":true},"last":1}""";
 
         var written = ChatParentText.Set(record, "local_new", "New");
 
-        Assert.Equal("""{"sessionId":"local_chat","title":"t \"q\"","spawnedFrom":{"sessionId":"local_new","sideSession":true,"title":"New"},"nested":{"lineageDetached":true},"last":1}""", written);
+        Assert.Equal($$"""{"sessionId":"local_chat","title":"t \"q\""{{link}},"nested":{"lineageDetached":true},"last":1,"lineageDetached":true,"lineageDetachedBy":"user","displayParentSessionId":"local_new"}""", written);
     }
 
-    // "to top" ends every placement, as Claude Desktop's own detach does: a nesting beside a lineage, and a nesting alone
+    // "to top" is Claude Desktop's own detach: the placement goes, the link that started the chat stays and is not followed
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -73,8 +74,8 @@ public sealed class DetachedChatTests : IDisposable
         Assert.Equal("done", Assert.Single(result.Rows).Status);
         var record = File.ReadAllText(file);
         Assert.DoesNotContain("displayParentSessionId", record);
-        Assert.DoesNotContain("spawnedFrom", record);
-        Assert.DoesNotContain("lineageDetached", record);
+        Assert.Equal(spawned, record.Contains($"\"spawnedFrom\":{{\"sessionId\":\"{made}\""));
+        Assert.Equal(spawned, record.Contains("\"lineageDetached\":true,\"lineageDetachedBy\":\"user\""));
     }
 
     // Claude Desktop follows a fork link before spawnedFrom, so one that names another chat would undo the chosen parent
@@ -88,7 +89,7 @@ public sealed class DetachedChatTests : IDisposable
 
         var written = ChatParentText.Set(record, "local_new", "New");
 
-        Assert.Equal($$"""{"sessionId":"local_chat"{{(kept ? fork : "")}},"spawnedFrom":{"sessionId":"local_new"},"last":1}""", written);
+        Assert.Equal($$"""{"sessionId":"local_chat"{{(kept ? fork : "")}},"spawnedFrom":{"sessionId":"local_old"},"last":1,"displayParentSessionId":"local_new"}""", written);
     }
 
     [Fact]

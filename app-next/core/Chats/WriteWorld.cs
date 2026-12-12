@@ -33,8 +33,8 @@ public sealed partial class ChatPipeline
         public required string Id { get; init; }
         public required string Title { get; set; }
         public string Parent { get; set; } = "";
-        /// <summary>Where "Nest under" put it, beside the lineage; a write of the parent clears it.</summary>
-        public string DisplayParent { get; set; } = "";
+        /// <summary>Claude Desktop does not show it, by the link an older SessionJanus wrote (<see cref="HiddenChats.OldLink"/>).</summary>
+        public bool OldLink { get; set; }
         public double Activity { get; set; }
         public string Cli { get; set; } = "";
         public IReadOnlyList<string> PreviousTitles { get; set; } = [];
@@ -58,14 +58,16 @@ public sealed partial class ChatPipeline
         {
             if (_chats.TryGetValue(profile.Id, out var known)) return known;
             var chats = new Dictionary<string, SimChat>(Same);
-            foreach (var s in CodeSessions.List(profile.SessionRoot, ct))
+            var sessions = CodeSessions.List(profile.SessionRoot, ct);
+            var listed = sessions.Select(s => s.Id).ToHashSet(Same);
+            foreach (var s in sessions)
             {
                 var head = ChatHead.Read(s.File);
                 chats[s.Id] = new SimChat
                 {
                     Id = s.Id, Title = s.Title, Activity = s.Activity, Updated = s.UpdatedUtc,
-                    Parent = !string.IsNullOrEmpty(s.SpawnedFrom) ? s.SpawnedFrom : s.Parent ?? "",
-                    DisplayParent = s.DisplayParent ?? "",
+                    OldLink = s.OldLink,
+                    Parent = ChatTree.Under(s.Id, s.DisplayParent, s.Parent, s.SpawnedFrom, listed),
                     Cli = head?.FirstValue("cliSessionId") ?? "", PreviousTitles = head?.PreviousTitles ?? [],
                 };
             }

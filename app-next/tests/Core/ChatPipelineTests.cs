@@ -71,7 +71,9 @@ public class ChatPipelineTests
 
         Assert.Equal("copied", Assert.Single(result.Rows).Result);
         Assert.Equal(over, f.ParentOf("B", moved));
-        Assert.Equal("over", ChatHead.Read(f.Record("B", moved))!.SpawnedFrom!.FirstValue("title"));
+        // placed as "Nest under" does it: a chat nobody started gets no link of who started it
+        var written = ChatHead.Read(f.Record("B", moved))!;
+        Assert.Equal((over, null), (written.FirstValue("displayParentSessionId"), written.SpawnedFrom));
     }
 
     [Fact(DisplayName = "running profile is closed and reopened")]

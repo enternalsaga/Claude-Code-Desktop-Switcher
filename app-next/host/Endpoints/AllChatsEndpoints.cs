@@ -11,7 +11,7 @@ namespace Switcher;
 /// the chat was made: "Desktop" or "CLI" (Claude), the thread's own (Codex), "App" or "IDE" (Antigravity).
 /// </summary>
 public sealed record AllChatRow(string Id, string Title, string When, int Depth, bool HasChildren, string Project, double? Activity,
-    string ProfileId, string ProfileName, string Source);
+    string ProfileId, string ProfileName, string Source, bool HiddenInDesktop = false);
 
 /// <summary>
 /// <paramref name="LoadedAt"/> is the oldest read, null while nothing was read. <paramref name="Unread"/> names the profiles
@@ -118,7 +118,7 @@ public static class AllChatsEndpoints
                 var chat = row.Chat;
                 if (row.Depth == 0 || blocks.Count == 0) blocks.Add((row.Group, chat.Activity ?? 0, []));
                 blocks[^1].Rows.Add(new AllChatRow(chat.ChatId, chat.Title, ChatStatuses.FormatWhen(chat.Activity, now), row.Depth,
-                    row.HasChildren, row.Group, chat.Activity, source.ProfileId, source.ProfileName, source.Source(chat)));
+                    row.HasChildren, row.Group, chat.Activity, source.ProfileId, source.ProfileName, source.Source(chat), chat.HiddenInDesktop));
             }
         var rows = blocks.OrderByDescending(b => b.Activity)
             .GroupBy(b => b.Project, StringComparer.OrdinalIgnoreCase)

@@ -52,7 +52,13 @@ internal sealed class ChatPipelineFixture : IDisposable, IProfileState, IProfile
 
     public string Record(string profile, string id) => Path.Combine(Store(profile), id + ".json");
 
-    public string ParentOf(string profile, string id) => ChatHead.Read(Record(profile, id))!.SpawnedFrom?.FirstValue("sessionId") ?? "";
+    /// <summary>The chat it is drawn under: "Nest under" when that one is listed, else who started it unless it was detached.</summary>
+    public string ParentOf(string profile, string id)
+    {
+        var head = ChatHead.Read(Record(profile, id))!;
+        if (head.FirstValue("displayParentSessionId") is { } placed && File.Exists(Record(profile, placed))) return placed;
+        return head.Values.GetValueOrDefault("lineageDetached") is true ? "" : head.SpawnedFrom?.FirstValue("sessionId") ?? "";
+    }
 
     public SortedDictionary<string, string> Files() => new(Directory.GetFiles(Temp.Path, "*", SearchOption.AllDirectories)
         .ToDictionary(f => f[Temp.Path.Length..], File.ReadAllText), StringComparer.Ordinal);
