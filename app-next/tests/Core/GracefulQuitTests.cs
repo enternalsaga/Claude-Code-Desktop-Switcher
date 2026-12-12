@@ -11,7 +11,7 @@ public sealed class GracefulQuitTests : IDisposable
     private readonly List<string> _readyFiles = [];
 
     // only a guard against a hang: what ends each wait is the process itself, and under load that can take far longer than usual
-    private const int Bound = 30_000;
+    private static readonly int Bound = (int)TestWait.Guard.TotalMilliseconds;
 
     public void Dispose()
     {
@@ -79,7 +79,8 @@ public sealed class GracefulQuitTests : IDisposable
         foreach (var shutdown in new Func<int, TimeSpan, int>[] { (_, _) => 351, (_, _) => throw new InvalidOperationException("no rstrtmgr") })
         {
             var p = Sleeper();
-            Assert.Equal("forced", await Quit(shutdown).StopGracefullyAsync(p.Id, timeout: Seconds(5)));
+            var result = await Quit(shutdown).StopGracefullyAsync(p.Id, timeout: Seconds(5));
+            Assert.True(result == "forced", $"{result}; kill asked {_killed.Contains(p.Id)}, exited {p.HasExited}{(p.HasExited ? $" with {p.ExitCode}" : "")}");
             Assert.Contains(p.Id, _killed);
             Assert.True(p.WaitForExit(Bound));
         }

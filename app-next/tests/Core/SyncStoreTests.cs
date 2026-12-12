@@ -204,17 +204,26 @@ public sealed class SyncStoreTests : IDisposable, IDriveFsSource
     }
 
     [Fact]
-    public async Task A_locked_file_is_tried_again()
+    public void A_locked_file_is_tried_again()
     {
         store.SetState("claude:c", new("b", "c", "claude", "p", 7));
         var path = Path.Combine(tmp.Path, "switcher", "sync-state.json");
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Throws<IOException>(() => store.State());
         var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Delay(15).ContinueWith(_ => held.Dispose());
-        new SyncStore(drive, new SyncSettings(settings, this), Path.GetDirectoryName(path)!, retryDelayMs: 40)
+        // Let go by a thread of its own, once the new file waits beside the held one. A timer of the thread pool can come after
+        // every try is spent; the long pause between tries is what a loaded machine has to let this thread run.
+        var release = new Thread(() =>
+        {
+            var end = DateTime.UtcNow + TestWait.Guard;
+            while (DateTime.UtcNow < end && !Directory.EnumerateFiles(Path.GetDirectoryName(path)!, "sync-state.json.tmp-*").Any()) Thread.Sleep(1);
+            Thread.Sleep(50);
+            held.Dispose();
+        });
+        release.Start();
+        new SyncStore(drive, new SyncSettings(settings, this), Path.GetDirectoryName(path)!, retryDelayMs: 500)
             .SetState("claude:d", new("b", "d", "claude", "p", null));
-        await release;
+        release.Join();
         Assert.Equal(2, store.State().Count);
     }
 
