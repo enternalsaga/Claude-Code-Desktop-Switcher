@@ -10,7 +10,11 @@ public sealed record StorageHome(string Id, string Name, string Home, string Kin
 
 /// <summary>The folders a session may be read from, removed from and restored into.</summary>
 public sealed record StorageRoots(string ClaudeProjects, IReadOnlyList<StorageClaudeRoot> ClaudeProfiles,
-    IReadOnlyList<StorageHome> CodexHomes, IReadOnlyList<StorageHome> AgyDirs);
+    IReadOnlyList<StorageHome> CodexHomes, IReadOnlyList<StorageHome> AgyDirs)
+{
+    /// <summary>~\.gemini\tmp, where Gemini CLI keeps a folder per project; "" for none.</summary>
+    public string GeminiTmp { get; init; } = "";
+}
 
 /// <summary>Kind local (Path) or drive (SyncRoot, MachineId, Key). PathMap: another machine's folder to this machine's.</summary>
 public sealed record StorageTarget(string Kind, string Path = "", string SyncRoot = "", string MachineId = "", byte[]? Key = null,
@@ -20,6 +24,9 @@ public sealed record StorageTarget(string Kind, string Path = "", string SyncRoo
 public sealed record StorageRunning(IReadOnlyList<string>? Claude = null, IReadOnlyList<string>? Antigravity = null,
     IReadOnlyList<string>? Codex = null, IReadOnlyList<string>? CliCwds = null)
 {
+    /// <summary>The folders of the running Gemini CLIs, '*' for one that could not be read.</summary>
+    public IReadOnlyList<string>? GeminiCwds { get; init; }
+
     public IReadOnlyList<string> Of(string harness) => harness switch
     {
         "claude" => Claude ?? [], "antigravity" => Antigravity ?? [], "codex" => Codex ?? [], _ => [],

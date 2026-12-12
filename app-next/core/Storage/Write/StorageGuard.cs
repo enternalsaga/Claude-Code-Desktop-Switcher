@@ -69,7 +69,14 @@ public static partial class StorageGuard
         if (session.Parts.Any(p => p.Kind == "file" && machine.Locked(p.Path))) return new(false, "live", "A file of this session is open in another program.");
         var running = options.Running ?? new StorageRunning();
         if (session.Harness == "claude" && CliBlockReason(session.Cwd, running.CliCwds ?? []) is { Length: > 0 } why) return new(false, "live", why);
-        if (session.Harness != "codex")
+        if (session.Harness == "gemini" && session.Parts.Count > 0)
+        {
+            if (StorageInventory.GeminiRefusal(session, machine.Locked) is { Length: > 0 } no) return new(false, "live", no);
+            var project = Path.GetFileName(StorageInventory.GeminiProject(session.Parts[0]));
+            if (GeminiCli.BlockReason(project, session.Cwd, running.GeminiCwds ?? []) is { Length: > 0 } busy) return new(false, "live", busy);
+        }
+        // a Codex instance of Cockpit is told apart from a running Codex by its command line, so it is checked here too
+        if (session.Harness != "codex" || session.Profiles.Any(p => CockpitInstances.IsCockpit(p.Id)))
         {
             var open = running.Of(session.Harness);
             var hit = session.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).Select(p => p.Name).ToList();

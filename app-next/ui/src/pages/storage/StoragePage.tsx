@@ -21,7 +21,7 @@ import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptio
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
-const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
+const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini CLI' };
 
 const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 

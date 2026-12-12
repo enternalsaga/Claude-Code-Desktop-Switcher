@@ -51,7 +51,7 @@ public static partial class StorageWriteEndpoints
             .ToList();
         Store(c).Restore(id, path =>
         {
-            if (!StorageGuard.PathAllowed(path, [roots.ClaudeProjects, .. folders.Select(f => f.Item1)])) return $"{path} is not inside a known chat folder";
+            if (!StorageGuard.PathAllowed(path, [roots.ClaudeProjects, roots.GeminiTmp, .. folders.Select(f => f.Item1)])) return $"{path} is not inside a known chat folder";
             try { AgyPaths.CheckIsolated(path); }
             catch (AgyException ex) { return ex.Message; }
             var open = folders.FirstOrDefault(f => f.Open && StorageGuard.PathAllowed(path, [f.Item1]));

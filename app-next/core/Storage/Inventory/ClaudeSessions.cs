@@ -29,32 +29,7 @@ public static partial class StorageInventory
         {
             if (scan.Ct.IsCancellationRequested) break;
             if (!by.TryGetValue(cli, out var b)) by[cli] = b = new Builder("claude", cli);
-            if (file is not null)
-            {
-                b.Parts.Add(new StoragePart("transcript", file.FullName, "file", file.Length, file.LastWriteTimeUtc.Ticks));
-                if (!DirMeasure.IsCloudPlaceholder(file.Attributes))
-                {
-                    try
-                    {
-                        var m = scan.Cache.Get(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, StorageMetaReader.Transcript);
-                        b.AltTitle ??= m.Title;
-                        b.Cwd ??= m.Cwd;
-                        if (m.Last > b.Activity) b.Activity = m.Last.Value;
-                        b.Created ??= m.First;
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // not known what it holds, so nothing may remove it
-                        b.Flags = b.Flags with { DbUnreadable = true };
-                        scan.Warnings.Add($"Could not read {file.FullName}: {ex.Message}");
-                    }
-                }
-            }
-            if (folder is not null)
-            {
-                var size = DirMeasure.Measure(folder.FullName, scan.Ct);
-                b.Parts.Add(new StoragePart("cli-dir", folder.FullName, "dir", size.Bytes, size.NewestTicks, Files: size.Files));
-            }
+            AddTranscript(b, file, folder, scan);
             scan.Step("claude");
         }
         foreach (var r in refs.Where(r => only is null || only.Contains(Current(r))))
@@ -91,6 +66,37 @@ public static partial class StorageInventory
             if (b.AltTitle is null && b.RefTitle is null && id.Length >= 8) b.AltTitle = "Chat " + id[..8];
             return b.Build();
         }).ToList();
+    }
+
+    // the transcript and its folder as parts, with what the transcript says of the chat
+    private static void AddTranscript(Builder b, FileInfo? file, DirectoryInfo? folder, Scan scan)
+    {
+        if (file is not null)
+        {
+            b.Parts.Add(new StoragePart("transcript", file.FullName, "file", file.Length, file.LastWriteTimeUtc.Ticks));
+            if (!DirMeasure.IsCloudPlaceholder(file.Attributes))
+            {
+                try
+                {
+                    var m = scan.Cache.Get(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks, StorageMetaReader.Transcript);
+                    b.AltTitle ??= m.Title;
+                    b.Cwd ??= m.Cwd;
+                    if (m.Last > b.Activity) b.Activity = m.Last.Value;
+                    b.Created ??= m.First;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // not known what it holds, so nothing may remove it
+                    b.Flags = b.Flags with { DbUnreadable = true };
+                    scan.Warnings.Add($"Could not read {file.FullName}: {ex.Message}");
+                }
+            }
+        }
+        if (folder is not null)
+        {
+            var size = DirMeasure.Measure(folder.FullName, scan.Ct);
+            b.Parts.Add(new StoragePart("cli-dir", folder.FullName, "dir", size.Bytes, size.NewestTicks, Files: size.Files));
+        }
     }
 
     private static string Current(ProfileRef r) => r.Meta.Cli ?? Path.GetFileNameWithoutExtension(r.File.Name);

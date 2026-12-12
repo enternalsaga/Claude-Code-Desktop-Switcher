@@ -74,7 +74,18 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
 
     private StorageHome? CodexProfile(ArchiveManifest manifest) =>
         roots.CodexHomes.FirstOrDefault(h => h.Id.Equals(Text(manifest, "codex", "profileId"), StringComparison.OrdinalIgnoreCase))
-            ?? roots.CodexHomes.FirstOrDefault();
+            // a chat of a Cockpit instance never lands in another home
+            ?? (CockpitInstances.IsCockpit(Text(manifest, "codex", "profileId")) ? null : roots.CodexHomes.FirstOrDefault());
+
+    // the instance a Claude chat was archived from: its transcripts go back there, not to ~\.claude
+    private StorageClaudeRoot? CockpitOf(ArchiveManifest manifest)
+    {
+        if (manifest.Harness != "claude" || manifest.Restore["claude"]?["profiles"] is not System.Text.Json.Nodes.JsonArray profiles) return null;
+        var id = profiles.OfType<System.Text.Json.Nodes.JsonObject>().Select(p => ArchiveFile.Text(p, "profileId")).FirstOrDefault(CockpitInstances.IsCockpit);
+        if (id is null) return null;
+        return roots.ClaudeProfiles.FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new StorageException("restore-refused: the Cockpit instance of this archive is not known on this machine.");
+    }
 
     private string CodexHome(ArchiveManifest manifest) => CodexProfile(manifest)?.Home ?? throw new StorageException("restore-refused: no CODEX_HOME is known.");
 
@@ -134,6 +145,8 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
             used[home.Id] = home.Name;
         }
         string?[] allowed = [roots.ClaudeProjects, .. roots.ClaudeProfiles.Select(p => p.SessionRoot), codexHome, agyRoot];
+        var cockpit = CockpitOf(manifest);
+        if (cockpit is not null) used[cockpit.Id] = cockpit.Name;
         var files = new List<RestoreFile>();
         foreach (var part in manifest.Parts)
         {
@@ -144,7 +157,7 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
             switch (part.Role)
             {
                 case "transcript" or "cli-dir" or "prior-transcript" or "prior-cli-dir":
-                    root = roots.ClaudeProjects;
+                    root = cockpit?.SessionRoot ?? roots.ClaudeProjects;
                     if (newCwd != cwd && rel.Contains('\\')) rel = Regex.Replace(newCwd, "[^A-Za-z0-9]", "-") + rel[rel.IndexOf('\\')..];
                     break;
                 case "profile-meta":

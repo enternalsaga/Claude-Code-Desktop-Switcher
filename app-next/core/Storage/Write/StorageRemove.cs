@@ -25,6 +25,7 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
             // the conversation files and brain\<id> only: the summaries database is never touched (S17)
             "antigravity" => RemoveParts(session, [.. roots.AgyDirs.Select(d => d.Home)], "known Antigravity data", recycle, manifest),
             "codex" => RemoveCodex(session, recycle, manifest),
+            "gemini" => RemoveGemini(session, recycle, manifest),
             _ => throw new StorageException($"remove-unsupported: {session.Harness} sessions cannot be removed."),
         };
     }
@@ -47,6 +48,15 @@ public sealed class StorageRemover(StorageRoots roots, StorageMachine machine)
             else File.Delete(path);
         }
         return new(paths, []);
+    }
+
+    // chat files, subagent folders, logs and checkpoints of one project folder; looked at again right before
+    private StorageRemoval RemoveGemini(StorageSession session, bool recycle, ArchiveManifest? manifest)
+    {
+        if (manifest is not null || !StorageInventory.GeminiShape(session, roots.GeminiTmp))
+            throw new StorageException("remove-refused: this is not a chat or log of a known Gemini CLI folder.");
+        if (StorageInventory.GeminiRefusal(session, machine.Locked) is { Length: > 0 } why) throw new StorageException("remove-refused: " + why);
+        return RemoveParts(session, [roots.GeminiTmp], "known Gemini CLI", recycle, null);
     }
 
     // every part of the chat, as one group

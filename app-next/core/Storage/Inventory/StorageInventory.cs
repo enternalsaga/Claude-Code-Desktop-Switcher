@@ -16,7 +16,7 @@ public sealed record StorageInventoryResult(IReadOnlyList<StorageSession> Sessio
     bool Cancelled, IReadOnlyList<string> Warnings, IReadOnlyDictionary<string, IReadOnlyList<string>>? Earlier = null);
 
 /// <summary>
-/// Every session of Claude, Codex and Antigravity with its parts and sizes (Storage.Inventory.ps1). Read-only. A scan blocks:
+/// Every session of Claude, Codex, Antigravity and Gemini CLI with its parts and sizes (Storage.Inventory.ps1). Read-only. A scan blocks:
 /// the host runs it off the UI thread. A cancelled one returns what it has, with Cancelled set.
 /// </summary>
 public static partial class StorageInventory
@@ -94,7 +94,8 @@ public static partial class StorageInventory
         var watch = Stopwatch.StartNew();
         var scan = new Scan(cache ?? new ScanCache(), progress, [], ct);
         scan.Cache.StartScan();
-        List<StorageSession> sessions = [.. Claude(roots, scan, ProfileRefs(roots.ClaudeProfiles, scan)), .. Codex(roots.CodexHomes, scan), .. Antigravity(roots.AgyDirs, scan)];
+        List<StorageSession> sessions = [.. Claude(roots, scan, ProfileRefs(roots.ClaudeProfiles, scan)), .. CockpitClaude(roots.ClaudeProfiles, scan),
+            .. Codex(roots.CodexHomes, scan), .. Antigravity(roots.AgyDirs, scan), .. Gemini(roots.GeminiTmp, scan)];
 
         var folders = new List<StorageProfileFolder>();
         void Folder(string harness, string id, string name, string data, string sessionRoot, bool isDefault)
@@ -117,7 +118,7 @@ public static partial class StorageInventory
 
         var cancelled = ct.IsCancellationRequested;
         if (!cancelled) scan.Cache.RemoveUnseen();
-        var byHarness = new[] { "claude", "codex", "antigravity" }.ToDictionary(h => h,
+        var byHarness = new[] { "claude", "codex", "antigravity", "gemini" }.ToDictionary(h => h,
             h => new StorageTotal(sessions.Count(s => s.Harness == h), sessions.Where(s => s.Harness == h).Sum(s => s.Bytes)));
         return new StorageInventoryResult(sessions, folders, byHarness, sessions.Sum(s => s.Bytes),
             sessions.Sum(s => s.Parts.Sum(p => p.Files)), scan.Cache.Reads, Math.Round(watch.Elapsed.TotalSeconds, 2),
@@ -132,9 +133,17 @@ public static partial class StorageInventory
         return Same.Equals(p, f) || p.StartsWith(f + '\\', StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The roots from the profile lists. <paramref name="agyDirs"/> are Antigravity's data folders.</summary>
+    /// <summary>
+    /// The roots from the profile lists. <paramref name="agyDirs"/> are Antigravity's data folders. A Cockpit instance of
+    /// Claude is a profile whose chats lie in its projects folder; one of Codex is a Codex home.
+    /// </summary>
     public static StorageRoots Roots(string claudeHome, IEnumerable<ChatProfile> claude, IEnumerable<CodexProfile> codex,
-        IReadOnlyList<StorageHome> agyDirs) => new(Path.Combine(claudeHome, "projects"),
-        claude.Select(p => new StorageClaudeRoot(p.Id, p.Name, p.SessionRoot, Same.Equals(p.Id, "Default"), p.Path)).ToList(),
-        codex.Select(p => new StorageHome(p.Id, p.Name, p.CodexHome)).ToList(), agyDirs);
+        IReadOnlyList<StorageHome> agyDirs, IReadOnlyList<CockpitInstance>? cockpit = null, string geminiTmp = "") => new(
+        Path.Combine(claudeHome, "projects"),
+        [.. claude.Select(p => new StorageClaudeRoot(p.Id, p.Name, p.SessionRoot, Same.Equals(p.Id, "Default"), p.Path)),
+         .. (cockpit ?? []).Where(i => i.Harness == "claude")
+             .Select(i => new StorageClaudeRoot(i.Id, i.Name, Path.Combine(i.Dir, "projects"), false, i.Dir))],
+        [.. codex.Select(p => new StorageHome(p.Id, p.Name, p.CodexHome)),
+         .. (cockpit ?? []).Where(i => i.Harness == "codex").Select(i => new StorageHome(i.Id, i.Name, i.Dir))],
+        agyDirs) { GeminiTmp = geminiTmp };
 }

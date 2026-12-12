@@ -66,7 +66,8 @@ public static partial class StorageWriteEndpoints
         var running = options.Running ?? new StorageRunning();
         var open = running.Of(s.Harness);
         var closing = s.Profiles.Where(p => open.Contains(p.Id, StringComparer.OrdinalIgnoreCase)).ToList();
-        if (closing.Count == 0) return null;
+        // the queue does not watch Cockpit's instances
+        if (closing.Count == 0 || closing.Any(p => CockpitInstances.IsCockpit(p.Id))) return null;
         IReadOnlyList<string> rest = open.Where(id => !closing.Any(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))).ToList();
         var closed = options with
         {

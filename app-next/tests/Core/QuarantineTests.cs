@@ -572,7 +572,8 @@ public sealed class QuarantineTests : IDisposable
             var restored = await restore;
             var purged = await purge;
 
-            Assert.Equal(restored ? 0 : 1, purged);
+            // both true: both acted. Both false: neither got the folder, which is safe but still unexplained
+            Assert.True(restored != (purged == 1), $"round {round}: restored {restored}, purged {purged}; {string.Join(" | ", log.TakeLast(5))}");
             Assert.Equal(restored, File.Exists(original));
             Assert.False(Directory.Exists(e.Item) || File.Exists(e.ManifestPath));
             File.Delete(original);
