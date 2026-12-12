@@ -611,6 +611,50 @@ export interface OpenStorageEvent {
   filter: string;
 }
 
+export interface OrcaCleanRequest {
+  ids: string[];
+}
+
+export interface OrcaData {
+  name: string;
+  bytes: number;
+}
+
+export interface OrcaLabels {
+  ids: string[];
+}
+
+export interface OrcaRow {
+  id: string;
+  name: string;
+  role: string;
+  project: string;
+  state: string;
+  harness: string;
+  bytes: number | null;
+  keys: string[];
+  workspace: string;
+  runId: string;
+}
+
+export interface OrcaView {
+  workers: OrcaRow[];
+  data: OrcaData[];
+  worktrees: OrcaWorktreeRow[];
+  problem: string;
+  off: string;
+}
+
+export interface OrcaWorktreeRemoveRequest {
+  worktreeId: string;
+}
+
+export interface OrcaWorktreeRow {
+  id: string;
+  path: string;
+  blocked: string;
+}
+
 export interface PathRoot {
   name: string;
   path: string;
@@ -1346,6 +1390,10 @@ export interface Methods {
   'storage.compact.apply': { params: CompactApplyRequest; result: JobStarted; job: CompactRunView };
   'storage.compact.plan': { params: CompactPlanRequest; result: JobStarted; job: CompactPlanView };
   'storage.compact.state': { params: CompactStateRequest; result: JobStarted; job: CompactStateView };
+  'storage.orca.clean': { params: OrcaCleanRequest; result: JobStarted; job: StorageApplyView };
+  'storage.orca.labels': { params: undefined; result: JobStarted; job: OrcaLabels };
+  'storage.orca.view': { params: undefined; result: JobStarted; job: OrcaView };
+  'storage.orca.worktree.remove': { params: OrcaWorktreeRemoveRequest; result: JobStarted; job: StorageApplyView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.quarantine.list': { params: undefined; result: QuarantineView };
   'storage.quarantine.purge': { params: QuarantinePurgeRequest; result: JobStarted; job: QuarantineDone };

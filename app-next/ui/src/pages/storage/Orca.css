@@ -1,0 +1,3 @@
+/* the worktrees and sizes keep their own height; the workers take what is left */
+.orcaside{display:flex;flex-direction:column;gap:8px;flex:none;max-height:38%;overflow:auto;padding-top:8px}
+.orcaside .lv{flex:none}

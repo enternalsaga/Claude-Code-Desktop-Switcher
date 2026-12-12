@@ -77,6 +77,7 @@ public static partial class StorageWriteEndpoints
         }));
         RegisterChats(calls, context);
         RegisterCompact(calls, context);
+        RegisterOrca(calls, context, OrcaHost.ThisComputer);
         RegisterQueued(calls, context);
         RegisterQuarantine(calls, context);
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));

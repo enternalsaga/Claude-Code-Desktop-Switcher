@@ -15,6 +15,7 @@ import {
   showQuarantine, startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { Quarantine } from './Quarantine';
+import { OrcaGroup, OrcaMark, showOrca } from './Orca';
 import { CompactMark, loadCompacted, planCompact } from './Compact';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
@@ -53,7 +54,7 @@ function Session({ row }: { row: StorageRow }) {
       cells={[
         <input type="checkbox" class="cx" checked={on} disabled={!open} aria-label={`Tick ${row.title}`}
           onChange={(e) => tickBox(e, row.key, picks())} />,
-        <span title={row.title}>{row.title}</span>,
+        <span title={row.title}>{row.title}<OrcaMark id={row.key} /></span>,
         harnessName[row.harness] ?? row.harness,
         <span title={row.source}>{row.source}</span>,
         row.profiles.join(', ') || 'CLI only',
@@ -185,6 +186,7 @@ export function StoragePage() {
     : `Last scan ${clock(new Date(view.scannedAt))} (${view.files.toLocaleString('en-US')} files, ${view.seconds.toFixed(1)} s)${view.cancelled ? ' - stopped early' : ''} · ${view.sessions.length} sessions, ${size(view.bytes)} (shared counted once)`;
   const warnings = [...(view?.warnings ?? []), ...(old ? archived.value?.notes ?? [] : [])];
   const at = progress.value;
+  if (showOrca.value) return <><OrcaGroup scannedAt={view?.scannedAt} /><ActionDialogs /></>;
 
   return (
     <>
@@ -265,6 +267,7 @@ export function StoragePage() {
           <button type="button" aria-pressed={held} onClick={() => show('quarantine')}>
             Quarantine
           </button>
+          <button type="button" onClick={() => (showOrca.value = true)}>Orca</button>
         </div>
       </div>
       <div class="ss" role="status">
