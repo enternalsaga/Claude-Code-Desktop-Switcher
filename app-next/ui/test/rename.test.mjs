@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { f2Targets, preview, renameBlock, renamed } from '../src/pages/chats/rename.ts';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { select } from '../src/components/selection.ts';
+import { keyIgnored, onTitle, pickedRows, preview, renameBlock, renamed } from '../src/pages/chats/rename.ts';
 
 const rule = (change) => ({ find: '', replace: '', prefix: '', suffix: '', ...change });
 const row = (chatId, title, profileId = 'work') => ({ profileId, chatId, title });
@@ -36,9 +39,53 @@ test('Codex renames the ticks of one profile; Antigravity says where to rename i
   assert.equal(renameBlock('agy', []), 'Rename it in Antigravity');
 });
 
-test('F2 takes the highlighted rows, else the focused one; never the ticks', () => {
-  assert.deepEqual(f2Targets(['b'], 'a'), ['b']);
-  assert.deepEqual(f2Targets(['a', 'b'], 'c'), ['a', 'b']);
-  assert.deepEqual(f2Targets([], 'c'), ['c']);
-  assert.deepEqual(f2Targets([], undefined), []);
+test('a key takes the highlighted rows, else the ticked ones with the focused row among them, else the focused one', () => {
+  assert.deepEqual(pickedRows(['b'], ['a', 'c'], 'a'), ['b']);
+  assert.deepEqual(pickedRows(['a', 'b'], [], 'c'), ['a', 'b']);
+  assert.deepEqual(pickedRows([], ['a', 'c'], 'c'), ['a', 'c']);
+  assert.deepEqual(pickedRows([], ['a', 'c'], 'b'), ['b']);
+  assert.deepEqual(pickedRows([], ['a', 'c'], undefined), []);
+});
+
+test('a double-click renames from the title only, not from a box, the chevron or another cell', () => {
+  // the element clicked, as the list of what it sits in
+  const at = (...around) => ({ closest: (selectors) => (selectors.split(',').some((s) => around.includes(s)) ? {} : null) });
+  assert.equal(onTitle(at('.ttl')), true);
+  assert.equal(onTitle(at('.ttl', 'input')), false);
+  assert.equal(onTitle(at('.ttl', 'button')), false);
+  assert.equal(onTitle(at('.ttl', '.tw')), false);
+  assert.equal(onTitle(at()), false);
+});
+
+test('F2 and Del are not the list\'s while typing, under a dialog or menu, on a sidebar profile or in the To pane', () => {
+  const at = ({ around = '', typing = false } = {}) => ({ closest: (s) => (s === around ? {} : null), matches: () => typing });
+  assert.equal(keyIgnored(at(), false), false);
+  assert.equal(keyIgnored(at(), true), true);
+  assert.equal(keyIgnored(at({ typing: true }), false), true);
+  assert.equal(keyIgnored(at({ around: '.pr' }), false), true);
+  assert.equal(keyIgnored(at({ around: '#to' }), false), true);
+  assert.equal(keyIgnored({}, false), false);
+});
+
+test('F2 after a click renames the clicked row', () => {
+  const clicked = select(['a', 'b', 'c'], new Set(['a']), 'a', 'b', { ctrl: false, shift: false });
+  assert.deepEqual(pickedRows([...clicked.set], [], undefined), ['b']);
+});
+
+test('a refused rename says why, once; with no row there is nothing to say', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    globalThis.window ??= {};
+    const { askRename } = await server.ssrLoadModule('/src/pages/chats/actions/renaming.ts');
+    const { notices } = await server.ssrLoadModule('/src/shell/store.ts');
+    askRename('agy', []);
+    assert.deepEqual(notices.value, []);
+    askRename('agy', [row('1', 'a')]);
+    askRename('agy', [row('1', 'a')]);
+    assert.deepEqual(notices.value.map((n) => [n.id, n.kind, n.text]), [['rename-block', 'info', 'Rename it in Antigravity']]);
+    notices.value[0].dismiss();
+    assert.deepEqual(notices.value, []);
+  } finally {
+    await server.close();
+  }
 });

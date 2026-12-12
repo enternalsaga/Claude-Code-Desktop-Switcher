@@ -13,7 +13,7 @@ export interface Drag extends Source {
   onDrop: (drop: Drop) => void;
 }
 
-const marks = ['da', 'dm', 'dg', 'dl-top', 'dl-bottom'];
+const marks = ['da', 'dm', 'dg', 'dl-top', 'dl-bottom', 'dno'];
 const edge = 28;
 
 function unmark() {
@@ -23,7 +23,8 @@ function unmark() {
 function mark(drop: Drop, drag: Drag) {
   unmark();
   for (const id of drag.ids) document.querySelector(`#${drag.list} [data-chat="${id}"]`)?.classList.add('dg');
-  if (drop.mode === 'attach' || drop.mode === 'top' || drop.mode === 'profile') drop.el.classList.add('da');
+  if (drop.mode === 'attach' || drop.mode === 'top' || drop.mode === 'profile' || drop.mode === 'folder') drop.el.classList.add('da');
+  if (drop.mode === 'no') document.documentElement.classList.add('dno');
   if (drop.mode === 'merge') drop.el.classList.add('dm');
   if (drop.mode === 'line') {
     drop.el.style.setProperty('--dl', `${drop.left}px`);

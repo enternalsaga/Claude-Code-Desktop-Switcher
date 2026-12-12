@@ -6,7 +6,7 @@ import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { TreeGroup, TreeTitle, unfold } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
-import { cliMenu, editing, useRenameKey } from './actions/renaming';
+import { askRename, cliMenu, editing, useRenameKey } from './actions/renaming';
 import { NameInput } from './actions/NameInput';
 import { size } from '../../shell/format';
 import type { ToPane } from './transfer/toTree';
@@ -18,6 +18,11 @@ import { RelocateDialog, startRelocate } from './actions/Relocate';
 import { RowMenu } from './mirror/RowMenu';
 import { OrcaMark } from '../storage/Orca';
 import { mirrorMarks, openRowMenu, ownerOf, useMirrorPins } from './mirror/store';
+import { onTitle, type RenameTarget } from './rename';
+import { useRowKey } from './actions/pickKeys';
+import { storageEntries } from './actions/storage';
+import { hideNotice, showNotice } from '../../shell/store';
+import { storageBlock } from './all';
 import { sortGroups, type Values } from './sort';
 import { loadSorts, sorts, toggleSort } from './sorts';
 import { toggle, update, type ProfileChats } from './store';
@@ -62,6 +67,22 @@ function openCliMenu(e: MouseEvent, list: string, chat: ChatRow) {
   cliMenu.value = { x, y, target: targetOf(list, chat) };
 }
 
+// A click on a row's body moves the keys to it: the drag keeps the mousedown from doing so, and F2 would go on meaning
+// whatever was focused before, the sidebar profile
+function pickRow(e: MouseEvent, id: string, list: string) {
+  clickRow(e, id, list);
+  if (!(e.target as Element).closest('input,button,a')) (e.currentTarget as HTMLElement).focus();
+}
+
+// Del is the Delete… of ⋯ More and the row menu: the same plan, confirmation and guards, never a delete without them
+function askDelete(harness: Harness, targets: RenameTarget[], why?: string) {
+  const entry = storageEntries(harness, targets, why).find((e) => typeof e === 'object' && 'icon' in e && e.icon === 'trash');
+  if (!entry || typeof entry !== 'object' || !('icon' in entry)) return;
+  if (entry.disabled) return showNotice({ id: 'delete-block', kind: 'info', text: entry.disabled, dismiss: () => hideNotice('delete-block') });
+  hideNotice('delete-block');
+  entry.onSelect?.();
+}
+
 // Drive order: what needs action comes first when descending
 const driveRank: Record<Tone, number> = { off: 0, ok: 1, push: 2, pull: 3, both: 4 };
 
@@ -82,7 +103,7 @@ function DriveCell({ mark }: { mark?: Mark }) {
   );
 }
 
-function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: drive, open, onFold }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane; mirror: Map<string, string> | null; mark?: Mark; open: boolean; onFold?: () => void }) {
+function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: drive, open, onFold, harness }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane; mirror: Map<string, string> | null; mark?: Mark; open: boolean; onFold?: () => void; harness: Harness }) {
   const merged = harnessOfAll(profileId) ? (chat as MergedRow) : undefined;
   const at = own(profileId, chat);
   const live = mirror?.get(at.id);
@@ -95,13 +116,15 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
       class={`${mark.startsWith('✓') ? 'cp' : mark ? 'sg' : ''}${lit(to ? 'from' : 'chats', chat.id) ? ' hl' : ''}`}
       data-chat={merged ? undefined : chat.id}
       data-sel={chat.id}
-      onClick={(e) => clickRow(e, chat.id, to ? 'from' : 'chats')}
+      tabIndex={-1}
+      onClick={(e) => pickRow(e, chat.id, to ? 'from' : 'chats')}
+      onDblClick={(e) => { if (onTitle(e.target as Element)) askRename(harness, [targetOf(profileId, chat)]); }}
       onContextMenu={to ? undefined : (e) => (at.profile ? void openRowMenu(e, at.list, { id: at.id, title: chat.title }) : openCliMenu(e, profileId, chat))}
-      // dragging stages a Claude move; other harnesses ("codex|work") have none yet
+      // dragging stages a Claude move; a Codex chat ("codex|work") can only be dropped on a folder, to relocate it
       onMouseDown={(e) => {
         if (typing) return;
         noTextSelect(e);
-        if (!profileId.includes('|')) dragChat(e, profileId, chat.id, data, to);
+        if (!merged && (!to || !profileId.includes('|'))) dragChat(e, profileId, chat.id, data, to);
       }}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
@@ -128,6 +151,7 @@ function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks, ha
     <TreeGroup
       name={project.name}
       plain={!project.key}
+      folder={to ? undefined : project.key}
       count={narrowed ? `${rows.length} of ${project.count}` : project.count}
       note={project.missing ? '(folder not found)' : undefined}
       action={relocate}
@@ -135,7 +159,7 @@ function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks, ha
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
       {/* a search opens every chat too: what it found may be under a closed one */}
-      {(narrowed ? rows : unfold(rows, state.collapsed)).map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} mirror={mirror} mark={marks?.(chat.id)}
+      {(narrowed ? rows : unfold(rows, state.collapsed)).map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} mirror={mirror} mark={marks?.(chat.id)} harness={harness}
         open={narrowed || !state.collapsed.has(chat.id)} onFold={narrowed ? undefined : () => update(profileId, { collapsed: toggle(state.collapsed, chat.id) })} />)}
     </TreeGroup>
   );
@@ -156,6 +180,13 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
   useRenameKey(kind, harness, (id) => {
     const chat = state.data?.chats.find((c) => c.id === id);
     return chat && targetOf(profileId, chat);
+  });
+  useRowKey('Delete', kind, state.ticked, (rows) => {
+    const data = state.data;
+    // Antigravity's chats have no Delete here
+    if (!data || harness === 'agy') return;
+    const why = all ? storageBlock(data.chats as MergedRow[], new Set(rows)) : undefined;
+    askDelete(harness, data.chats.filter((c) => rows.includes(c.id)).map((c) => targetOf(profileId, c)), why);
   });
   useSelectionKeys(picksOf(profileId, state.ticked, to),
     JSON.stringify([profileId, state.search, state.show, state.projects, state.sources, [...state.collapsed], sorts.value[kind]]));

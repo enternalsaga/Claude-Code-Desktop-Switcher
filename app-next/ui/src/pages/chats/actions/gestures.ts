@@ -7,6 +7,8 @@ import { dragGroup, dropHighlight, litRows } from '../../../components/selection
 import { mergeFor } from '../../../dialogs/merge/MergeDialog';
 import { stateOf, update } from '../store';
 import { busy } from './apply';
+import { headerDrop } from '../relocate';
+import { startRelocate } from './Relocate';
 import { profileName, stageMove, stageParent, stageTo, unstageParent } from './staging';
 import { idsOf, profileOf, whyNot } from './targets';
 
@@ -16,6 +18,14 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
   const { ticked, data: read } = stateOf(profileId);
   const list = to ? 'from' : 'chats';
   const { ids, by } = dragGroup(data.chats.map((c) => c.id), litRows(list), ticked, chatId);
+  const { harness, id: owner } = idsOf(profileId);
+  // a drop on a folder's header relocates: in a profile's own list only, not in the From pane
+  const header = to || harness === 'agy' ? undefined : (folder: string) => headerDrop(
+    { rows: read!.chats, projects: read!.projects, ids, list, sameList: true, harness }, folder,
+    (id) => data.chats.find((c) => c.id === id)?.project, (id) => !!parentOf(data.chats, id));
+  // nothing but Relocate takes a Codex chat: one whose folder exists is not dragged at all
+  const foldersOnly = harness !== 'claude';
+  if (foldersOnly && !(header && ids.some((id) => read!.projects.find((p) => p.key === read!.chats.find((c) => c.id === id)?.project)?.missing))) return;
   // after a staged drop the group that was dragged is done with
   const clear = () => (by === 'highlight' ? dropHighlight(list) : update(profileId, { ticked: new Set() }));
   const title = (id: string) => (data.chats.find((c) => c.id === id) ?? to?.data.chats.find((c) => c.id === id))?.title ?? id;
@@ -48,6 +58,8 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
   };
 
   const onDrop = (drop: Drop) => {
+    // Relocate's own confirmation, at once; the highlight and the ticks stay, as when it is cancelled
+    if (drop.mode === 'folder') return void startRelocate(harness, refs(ids).map((c) => ({ profileId: owner, chatId: c.id, title: c.title })), drop.folder);
     if ('other' in drop && drop.other) return copy(drop, to!);
     if (drop.mode === 'profile') stageMove(profileId, drop.profile, refs(ids));
     else if (drop.mode === 'merge') {
@@ -72,5 +84,5 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
   };
 
   const second = to && { list: 'to', profile: to.profile, rows: to.data.chats };
-  startDrag(e, { list, profile: profileId, ids, rows: data.chats, to: second, title, profileName, onDrop });
+  startDrag(e, { list, profile: profileId, ids, rows: data.chats, to: second, header, foldersOnly, title, profileName, onDrop });
 }

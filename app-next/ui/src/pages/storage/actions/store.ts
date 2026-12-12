@@ -67,14 +67,14 @@ async function confirmFirst(action: LiveAction, start: () => { result: Promise<S
   }
 }
 
-export async function planLive(action: LiveAction) {
-  const keys = [...ticked.value];
+/** <paramref name="keys"/>: the ticks, or the rows Del picked; a retry after choosing a target takes the same ones. */
+export async function planLive(action: LiveAction, keys = [...ticked.value]) {
   if (!keys.length || phase.value?.kind === 'busy') return;
   const params = { action, keys, include: includeRecent.value ? keys : [] };
   say = (text) => (problem.value = text);
   problem.value = '';
   notice.value = '';
-  await confirmFirst(action, () => runJob('storage.plan', params, step), () => void planLive(action),
+  await confirmFirst(action, () => runJob('storage.plan', params, step), () => void planLive(action, keys),
     (plan) => void applyLive(plan.title, params));
 }
 

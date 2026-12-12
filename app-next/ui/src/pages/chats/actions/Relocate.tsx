@@ -31,13 +31,14 @@ export const goneOf = (harness: Harness) => (t: RenameTarget) =>
 /** Why these chats cannot be relocated, or "". */
 export const blockOf = (harness: Harness, targets: RenameTarget[]) => relocateBlock(harness, targets, goneOf(harness));
 
-/** The picker, then the confirmation. Chats whose folder exists are left out; the confirmation says how many. */
-export async function startRelocate(harness: Harness, targets: RenameTarget[]) {
+/** The picker (none when the folder is given, as a drop does), then the confirmation. Chats whose folder exists are left out;
+ * the confirmation says how many. */
+export async function startRelocate(harness: Harness, targets: RenameTarget[], folder?: string) {
   if (harness === 'agy' || blockOf(harness, targets)) return;
   const moving = movable(targets, goneOf(harness));
   hideNotice('relocate');
   try {
-    const { path } = await call('dialog.pickFolder', { title: 'Choose the folder these chats belong in', initial: null });
+    const path = folder ?? (await call('dialog.pickFolder', { title: 'Choose the folder these chats belong in', initial: null })).path;
     if (!path) return;
     const { profiles } = harness === 'claude'
       ? await call('chats.relocate.profiles', { items: moving.map(({ profileId, chatId }) => ({ profileId, chatId })) })

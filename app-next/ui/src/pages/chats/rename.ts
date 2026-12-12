@@ -35,5 +35,17 @@ export function renameBlock(harness: Harness, targets: RenameTarget[]): string {
   return harness === 'claude' ? 'Tick chats of one profile, or only command-line chats' : 'Tick chats of one profile';
 }
 
-/** The rows F2 renames: the highlighted ones, else the focused one. Ticks are the command bar's. */
-export const f2Targets = (highlighted: string[], focused: string | undefined) => (highlighted.length ? highlighted : focused ? [focused] : []);
+/** The rows a key acts on: the highlighted ones; else the ticked ones, when the focused row is one of them; else the focused
+ * one. F2 passes no ticks: they are the command bar's. */
+export const pickedRows = (highlighted: string[], ticked: string[], focused: string | undefined) =>
+  highlighted.length ? highlighted : !focused ? [] : ticked.includes(focused) ? ticked : [focused];
+
+type Clicked = { closest?: (selectors: string) => unknown; matches?: (selectors: string) => boolean };
+
+/** A double-click renames from the title's cell only, never from a box or the chevron in it. */
+export const onTitle = (target: Clicked) => !!target.closest?.('.ttl') && !target.closest?.('input,button,a,.tw');
+
+/** F2 and Del are not a list's while typing, under a dialog or menu, on a sidebar profile (there they mean the profile) or
+ * in the To pane. */
+export const keyIgnored = (target: Clicked, overlay: boolean) =>
+  overlay || !!target.matches?.('input:not([type=checkbox]),select,textarea') || !!target.closest?.('.pr') || !!target.closest?.('#to');

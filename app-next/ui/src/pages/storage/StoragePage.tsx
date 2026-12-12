@@ -9,6 +9,7 @@ import { storageAsked } from '../../shell/store';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
 import { loadSorts, sorts, toggleSort } from '../chats/sorts';
+import { useRowKey } from '../chats/actions/pickKeys';
 import { SourceFilter } from '../chats/Toolbar';
 import {
   archived, cancelScan, includeRecent, loadTarget, problem, progress, readingArchived, scan, scanning, show, showArchived,
@@ -20,7 +21,7 @@ import { CompactMark, loadCompacted, planCompact } from './Compact';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
 import { type Filter, matches, noFilter, ofHarness, orcaProfileRow, profileOptions, sortValues, sourceOptions } from './filter';
-import { notice, rowId, selected } from './actions/store';
+import { notice, planLive, rowId, selected } from './actions/store';
 import './storage.css';
 
 const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini CLI' };
@@ -121,6 +122,8 @@ function Live({ filter, orca }: { filter: Filter; orca: Set<string> }) {
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
   useSelectionKeys(picks(), JSON.stringify([filter, choice, orca.size]));
+  // Del is the Delete… button, for the picked rows
+  useRowKey('Delete', 'storage', ticked.value, (keys) => void planLive('delete', keys));
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 76px 120px 70px 80px minmax(0,176px) 76px"
       head={['', 'Title', 'Harness', 'Source', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}

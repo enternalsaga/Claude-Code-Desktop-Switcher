@@ -47,14 +47,16 @@ interface GroupProps {
   action?: { label: string; onSelect: () => void };
   /** Without the folder icon: the group of the chats that have no folder. */
   plain?: boolean;
+  /** The folder of the group, for a drag that drops chats on its header. */
+  folder?: string;
   open: boolean;
   onToggle: () => void;
   children: ComponentChildren;
 }
 
-export function TreeGroup({ name, count, note, action, plain, open, onToggle, children }: GroupProps) {
+export function TreeGroup({ name, count, note, action, plain, folder, open, onToggle, children }: GroupProps) {
   const band = (
-    <button type="button" class="lg" aria-expanded={open} onClick={onToggle}>
+    <button type="button" class="lg" data-folder={folder} data-name={name} aria-expanded={open} onClick={onToggle}>
       <Icon name={open ? 'chevD' : 'chevR'} />
       {!plain && <Icon name="folder" />}
       <span>{name}</span>

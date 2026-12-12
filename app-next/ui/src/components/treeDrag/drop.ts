@@ -4,8 +4,10 @@ import { chainOf, type TreeRow } from './tree';
 
 export type Drop =
   | { mode: 'none' }
-  /** On itself or on one of its own child sessions. */
-  | { mode: 'no' }
+  /** On itself or on one of its own child sessions, or a group header that takes none of the dragged chats. */
+  | { mode: 'no'; why?: string }
+  /** A group header: the chats are relocated into its folder. This one asks at once instead of staging. */
+  | { mode: 'folder'; folder: string; name: string; el: HTMLElement }
   | { mode: 'profile'; profile: string; el: HTMLElement }
   /** `other`: in the second tree (the To pane), not in the one the chats were taken from. */
   | { mode: 'top'; el: HTMLElement; other?: boolean }
@@ -23,6 +25,10 @@ export interface Pane {
 export interface Source extends Pane {
   ids: string[];
   to?: Pane;
+  /** What a group header of this list means: a folder to relocate into, why it takes nothing, or undefined for top level. */
+  header?: (folder: string) => { folder: string } | { why: string } | undefined;
+  /** Only a folder header takes these chats (Codex: nothing else is staged for them). */
+  foldersOnly?: boolean;
 }
 
 const step = 18;
@@ -30,6 +36,10 @@ const step = 18;
 export function hitDrop(x: number, y: number, alt: boolean, source: Source): Drop {
   const node = document.elementFromPoint(x, y);
   if (!node || node.closest('dialog')) return { mode: 'none' };
+  const band = node.closest<HTMLElement>('.lg[data-folder]');
+  const meant = band && band.closest('.lv')?.id === source.list ? source.header?.(band.dataset.folder!) : undefined;
+  if (meant) return 'why' in meant ? { mode: 'no', why: meant.why } : { mode: 'folder', folder: meant.folder, name: band!.dataset.name!, el: band! };
+  if (source.foldersOnly) return { mode: 'none' };
   const profile = node.closest<HTMLElement>('.side [data-profile]');
   if (profile) return profile.dataset.profile === source.profile ? { mode: 'none' } : { mode: 'profile', profile: profile.dataset.profile!, el: profile };
   const list = node.closest<HTMLElement>('.lv');
@@ -65,7 +75,8 @@ export function hintOf(drop: Drop, source: Source, title: (id: string) => string
   const what = count(source.ids);
   const to = 'other' in drop && drop.other ? source.to!.profile : '';
   const put = to ? `copy ${what} to ${profileName(to)},` : `put ${what}`;
-  if (drop.mode === 'no') return 'Not here: a chat cannot go under itself or its own child sessions. · Esc: cancel';
+  if (drop.mode === 'no') return `Not here: ${drop.why ?? 'a chat cannot go under itself or its own child sessions'}. · Esc: cancel`;
+  if (drop.mode === 'folder') return `Drop: Relocate here… (${what} into ‘${drop.name}’, asks first) · Esc: cancel`;
   if (drop.mode === 'none') return `Dragging ${what} · Esc: cancel`;
   if (drop.mode === 'profile') return `Drop: copy ${what} to ${profileName(drop.profile)} · Esc: cancel`;
   if (drop.mode === 'merge') return `Drop: ${to ? `copy ${what} to ${profileName(to)}, then ` : ''}merge ${to ? 'it' : what} into ‘${title(drop.over)}’ (opens Merge, then stages it) · Release Alt: attach · Esc: cancel`;
@@ -79,6 +90,7 @@ export function chipOf(drop: Drop, ids: string[], title: (id: string) => string)
   const what = ids.length === 1 ? title(ids[0]) : `${ids.length} chats`;
   if (drop.mode === 'merge') return `⊕ Merge into ‘${title(drop.over)}’`;
   if (drop.mode === 'attach') return `↳ ${what}`;
+  if (drop.mode === 'folder') return `${what} · Relocate here…`;
   if (drop.mode === 'profile') return `→ ${what}`;
   if (drop.mode === 'line') return `${what} · ${drop.parent ? `same level, under ‘${title(drop.parent)}’` : 'top level'}`;
   if (drop.mode === 'top') return `${what} · top level`;

@@ -1,5 +1,6 @@
 .lr[data-chat]{position:relative;cursor:grab}
 .lr.dg{opacity:.45}
+.dno,.dno *{cursor:not-allowed!important}
 .lr.da,.lg.da,.lv.da,.side .da{box-shadow:inset 0 0 0 2px var(--info);background:var(--staged)}
 .lr.dm{box-shadow:inset 0 0 0 2px var(--accent-fill);background:var(--merge-bg)}
 .lr.dl-top::after,.lr.dl-bottom::after{content:"";position:absolute;left:var(--dl);right:8px;height:2px;background:var(--info)}

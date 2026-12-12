@@ -1,14 +1,14 @@
 // What every way into Rename shares: where the name is typed (on the row, or in the dialog) and the write.
 import { signal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
 import { BridgeFailure, call, type RenameItem, type RenameResult } from '../../../bridge';
-import { lit } from '../../../components/selection';
 import { queueProfiles, runWhenClosed } from '../../../shell/queue';
 import { offerLabel } from '../../../shell/queuePlan';
 import { statusText } from '../../../shell/statusText';
+import { hideNotice, showNotice } from '../../../shell/store';
 import { allId, listOf, rowKey, type Harness } from '../all';
-import { f2Targets, renameBlock, type RenameTarget } from '../rename';
+import { renameBlock, type RenameTarget } from '../rename';
 import { refreshChats, stateOf } from '../store';
+import { useRowKey } from './pickKeys';
 
 export interface RenameAsk {
   harness: Harness;
@@ -58,21 +58,16 @@ export function startRename(harness: Harness, targets: RenameTarget[]) {
   renameFor.value = { harness, targets };
 }
 
-/** F2 in a list; not while typing or in a dialog or menu. */
+/** F2 and a double-click: rename these rows, or say why not. With no row there is nothing to say. */
+export function askRename(harness: Harness, targets: RenameTarget[]) {
+  if (!targets.length) return;
+  const why = renameBlock(harness, targets);
+  if (why) return showNotice({ id: 'rename-block', kind: 'info', text: why, dismiss: () => hideNotice('rename-block') });
+  hideNotice('rename-block');
+  startRename(harness, targets);
+}
+
+/** F2 in a list renames the highlighted rows, else the focused one. */
 export function useRenameKey(list: string, harness: Harness, targetOf: (row: string) => RenameTarget | undefined) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F2' || e.defaultPrevented || document.querySelector('dialog[open],[role=menu]')) return;
-      if ((e.target as Element).matches?.('input:not([type=checkbox]),select,textarea')) return;
-      const rows = [...document.querySelectorAll<HTMLElement>(`#${list} [data-sel]`)].map((r) => r.dataset.sel!);
-      const focused = (document.activeElement?.closest(`#${list} [data-sel]`) as HTMLElement | null)?.dataset.sel;
-      const targets = f2Targets(rows.filter((id) => lit(list, id)), focused).map(targetOf).filter((t) => !!t);
-      if (!renameBlock(harness, targets)) {
-        e.preventDefault();
-        startRename(harness, targets);
-      }
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  });
+  useRowKey('F2', list, new Set(), (rows) => askRename(harness, rows.map(targetOf).filter((t) => !!t)));
 }
