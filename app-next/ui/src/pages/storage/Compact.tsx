@@ -134,6 +134,12 @@ export function CompactDialog() {
             the files read the same, and Uncompact undoes it.
           </p>
         )}
+        {plan.orcaChats > 0 && (
+          <p class="sttext">
+            {plan.orcaChats} of them {plan.orcaChats === 1 ? 'is an Orca worker\'s chat' : 'are Orca workers\' chats'}: each is released in
+            Orca first, or else left alone.
+          </p>
+        )}
         <Skipped rows={plan.skipped} />
       </Dialog>
     );

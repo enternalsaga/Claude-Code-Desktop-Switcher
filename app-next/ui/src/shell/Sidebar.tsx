@@ -120,6 +120,7 @@ function ProfileRow({ harness, p }: { harness: string; p: ShellProfile }) {
 const pages: { id: Page; label: string; icon: IconName }[] = [
   { id: 'drive', label: 'Drive', icon: 'drive' },
   { id: 'storage', label: 'Storage', icon: 'storage' },
+  { id: 'orca', label: 'Orca', icon: 'term' },
 ];
 
 /** Chats on Drive that wait for this machine; none while Drive has not been read. */

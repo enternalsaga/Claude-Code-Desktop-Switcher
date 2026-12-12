@@ -8,7 +8,7 @@ import { harnessProfiles } from '../pages/chats/harness/profiles';
 import { statusText } from './statusText';
 
 export type Harness = 'claude' | 'codex' | 'agy';
-export type Page = 'chats' | 'drive' | 'storage' | 'settings';
+export type Page = 'chats' | 'drive' | 'storage' | 'orca' | 'settings';
 
 /** What the shell needs of a profile. The binding to the host is only in refresh() below. */
 export interface ShellProfile {

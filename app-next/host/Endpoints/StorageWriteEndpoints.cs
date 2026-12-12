@@ -51,6 +51,9 @@ public sealed record StorageWriteContext(
 
     /// <summary>UI-42A: the sessions the chat list's plans built. Never mixed into <see cref="Held"/>.</summary>
     public HeldScan Chats { get; init; } = new();
+
+    /// <summary>UI-53: the Orca of this computer, null without one. A chat of its workers is released before it is written.</summary>
+    public Func<OrcaHost?> Orca { get; init; } = () => null;
 }
 
 /// <summary>
@@ -77,7 +80,7 @@ public static partial class StorageWriteEndpoints
         }));
         RegisterChats(calls, context);
         RegisterCompact(calls, context);
-        RegisterOrca(calls, context, OrcaHost.ThisComputer);
+        RegisterOrca(calls, context);
         RegisterQueued(calls, context);
         RegisterQuarantine(calls, context);
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));
@@ -216,6 +219,7 @@ public static partial class StorageWriteEndpoints
         if (cacheOnly > 0)
             text += $"\n\n{cacheOnly} of them exist{(cacheOnly == 1 ? "s" : "")} only in Codex's cache: " +
                     "they are deleted for good and do not go to the Recycle Bin.";
+        if (OrcaNote(c, safe) is { Length: > 0 } orca) text += "\n\n" + orca;
         if (picked.Stopped && safe.Count > 0) text += "\n\nThe sizes come from a scan that was stopped.";
         // for clear the page lists the rows itself, the refused ones included
         if (blocked.Count > 0 && action != "clear")
@@ -226,7 +230,7 @@ public static partial class StorageWriteEndpoints
     }
 
     private static StorageApplyView Apply(StorageWriteContext c, string action, IReadOnlyList<string> keys, IReadOnlyList<string> include,
-        From from, IProgress<CoreProgress> progress, CancellationToken cancel)
+        From from, IProgress<CoreProgress> progress, CancellationToken cancel, bool released = false)
     {
         if (action is not ("archive" or "delete" or "trim" or "summarize" or "clear")) throw new StorageException("unknown action");
         var picked = Pick(c, from, keys, cancel);
@@ -242,6 +246,11 @@ public static partial class StorageWriteEndpoints
         }
         results.AddRange(picked.Refused.Select(x => new StorageResultItem(x.Session.Key, x.Session.Title, "skipped", x.Reason)));
         results.AddRange(picked.Gone.Select(k => new StorageResultItem(k, k, "skipped", StorageInventory.NoLongerThere)));
+        if (!released && OrcaGate(c, sessions, cancel) is { Count: > 0 } held)
+        {
+            results.AddRange(sessions.Where(s => held.ContainsKey(s.Key)).Select(s => new StorageResultItem(s.Key, s.Title, "skipped", held[s.Key])));
+            sessions.RemoveAll(s => held.ContainsKey(s.Key));
+        }
 
         var titles = sessions.ToDictionary(s => s.Key, s => s.Title);
         StorageResultItem Item(string key, bool ok, bool skipped, string reason, IReadOnlyList<string> warnings) =>
@@ -479,7 +488,10 @@ public static partial class StorageWriteEndpoints
                 ? new DriveArchiveStore(d.Root, sync.Machine().Id, d.Key).PathMap(machine, sync.PathRoots())
                 : new Dictionary<string, string>(),
             path => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose())
-        { CodexReset = () => new CodexExeReset(CodexExe), Held = HeldScan.Shared, Chats = HeldScan.SharedChats };
+        {
+            CodexReset = () => new CodexExeReset(CodexExe), Held = HeldScan.Shared, Chats = HeldScan.SharedChats,
+            Orca = () => OrcaHost.ThisComputer() is var orca && Directory.Exists(orca.DataDir) ? orca : null,
+        };
     }
 }
 

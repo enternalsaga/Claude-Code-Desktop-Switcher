@@ -1,4 +1,4 @@
-// The Orca group of Storage (UI-51): Orca's workers by project and Run, what Orca takes on disk, and Clean. A worker's size is
+// The Orca page (UI-51, its own page since UI-53): Orca's workers by project and Run, what Orca takes on disk, and Clean. A worker's size is
 // that of its transcripts in the last Scan, so nothing is counted twice; the same chats carry the Orca label elsewhere.
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
@@ -10,11 +10,10 @@ import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
 import { statusText } from '../../shell/statusText';
+import { chatId } from './filter';
 import { orcaVerdict, toggleWarnings } from './orcaVerdict';
 import { scan, scanning, startScan } from './store';
 import './Orca.css';
-
-export const showOrca = signal(false);
 
 const view = signal<OrcaView | undefined>(undefined);
 const reading = signal(false);
@@ -110,20 +109,48 @@ function Cleanup({ report, toggles, off }: { report: OrcaCleanupReport; toggles:
   );
 }
 
+async function loadLabels() {
+  askedLabels = true;
+  try {
+    labels.value = new Set((await runJob('storage.orca.labels', undefined).result).ids);
+  } catch {
+    // only the label is missing
+  }
+}
+
+const none = new Set<string>();
+
+/** The chat ids of Orca's workers, asked when first needed and again for each new Scan. */
+export function useOrcaLabels(scannedAt: string | undefined) {
+  useEffect(() => void loadLabels(), [scannedAt]);
+  return labels.value ?? none;
+}
+
 /** "Orca" beside a chat that one of Orca's workers ran; <paramref> is a chat id or a storage key (harness:id.tag). */
 export function OrcaMark({ id }: { id: string }) {
-  if (!askedLabels) {
-    askedLabels = true;
+  if (!askedLabels) void loadLabels();
+  return labels.value?.has(chatId(id)) ? <span class="tm" title="Run by an Orca worker"> · Orca</span> : null;
+}
+
+const sizes = signal<{ at: string; worktrees: number; bytes: number } | undefined>(undefined);
+let sizing: string | undefined;
+
+/** What Orca's worktrees take, measured once per Scan; undefined until then. */
+export function useOrcaSize(scannedAt: string | undefined) {
+  useEffect(() => {
+    if (scannedAt === undefined || sizing === scannedAt) return;
+    sizing = scannedAt;
     void (async () => {
       try {
-        labels.value = new Set((await runJob('storage.orca.labels', undefined).result).ids);
+        const found = await runJob('storage.orca.size', undefined).result;
+        sizes.value = { at: scannedAt, ...found };
       } catch {
-        // only the label is missing
+        // the row stays without a size, and the next visit asks again
+        sizing = undefined;
       }
     })();
-  }
-  const own = id.includes(':') ? id.slice(id.indexOf(':') + 1).split('.')[0] : id;
-  return labels.value?.has(own) ? <span class="tm" title="Run by an Orca worker"> · Orca</span> : null;
+  }, [scannedAt]);
+  return sizes.value?.at === scannedAt ? sizes.value : undefined;
 }
 
 const picks = (): Picks => ({ list: 'orca', set: ticked.value, save: (next) => (ticked.value = next) });
@@ -209,8 +236,9 @@ function Ask() {
   );
 }
 
-/** <paramref name="scannedAt"/>: a new Scan gives the workers new sizes. */
-export function OrcaGroup({ scannedAt }: { scannedAt: string | undefined }) {
+/** The Orca page. A new Scan gives the workers new sizes. */
+export function OrcaGroup() {
+  const scannedAt = scan.value?.scannedAt;
   useEffect(() => void load(), [scannedAt]);
   useSelectionKeys(picks(), scannedAt ?? '');
   const now = view.value;
@@ -219,14 +247,13 @@ export function OrcaGroup({ scannedAt }: { scannedAt: string | undefined }) {
     <>
       <div class="ph">
         <div class="tl">
-          <h1>Storage · Orca</h1>
+          <h1>Orca</h1>
           <div class="meta">{reading.value ? 'Reading Orca…' : !scan.value ? 'Press Scan to see sizes and to clean.' : `${now?.workers.length ?? 0} workers`}</div>
         </div>
         <button type="button" class="btn" disabled={scanning.value} onClick={() => void startScan()}>
           <Icon name="refresh" />
           Scan
         </button>
-        <button type="button" class="btn" onClick={() => (showOrca.value = false)}>Back to sessions</button>
       </div>
       {problem.value && <div class="msg err stx" role="alert"><Icon name="warn" /><span class="tx">{problem.value}</span></div>}
       {now?.problem && <div class="msg err stx" role="alert"><Icon name="warn" /><span class="tx">Orca data could not be read ({now.problem}).</span></div>}

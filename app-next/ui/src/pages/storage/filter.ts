@@ -30,10 +30,24 @@ export const sourceOptions = (rows: StorageRow[]) => [...new Set(rows.map((r) =>
 
 export const sortValues = { title: (r: StorageRow) => r.title, source: (r: StorageRow) => r.source, active: (r: StorageRow) => r.lastActivity ?? 0 };
 
-export function matches(r: StorageRow, f: Filter) {
+/** The chat id of a storage key (harness:id.tag); a plain chat id is its own. */
+export const chatId = (id: string) => (id.includes(':') ? id.slice(id.indexOf(':') + 1).split('.')[0] : id);
+
+/** The harness choice. "orca" is no harness: it takes the chats of Orca's workers, whichever they run in. */
+export const ofHarness = (key: string, harness: string, chosen: string, orca: Set<string>) =>
+  !chosen || (chosen === 'orca' ? orca.has(chatId(key)) : harness === chosen);
+
+/** The Orca row of "Storage by profile": its workers' chats and its worktrees; null without either. Bytes: null until measured. */
+export function orcaProfileRow(rows: StorageRow[], orca: Set<string>, worktrees: { worktrees: number; bytes: number } | undefined) {
+  const chats = rows.filter((r) => orca.has(chatId(r.key)));
+  if (!chats.length && !worktrees?.worktrees) return null;
+  return { sessions: chats.length, bytes: worktrees ? chats.reduce((sum, r) => sum + r.bytes, worktrees.bytes) : null };
+}
+
+export function matches(r: StorageRow, f: Filter, orca: Set<string> = new Set()) {
   const q = f.search.trim().toLowerCase();
   return (
-    (!f.harness || r.harness === f.harness) &&
+    ofHarness(r.key, r.harness, f.harness, orca) &&
     (!f.profile || profilesOf(r).includes(f.profile)) &&
     (!f.sources.length || f.sources.includes(r.source)) &&
     r.bytes >= f.minMb * MB &&

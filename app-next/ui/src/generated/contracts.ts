@@ -358,6 +358,7 @@ export interface CompactPlanView {
   recent: number;
   locked: number;
   skipped: CompactSkip[];
+  orcaChats: number;
 }
 
 export interface CompactRunView {
@@ -654,6 +655,11 @@ export interface OrcaRow {
   keys: string[];
   workspace: string;
   runId: string;
+}
+
+export interface OrcaSizeView {
+  worktrees: number;
+  bytes: number;
 }
 
 export interface OrcaToggles {
@@ -1424,6 +1430,7 @@ export interface Methods {
   'storage.orca.clean': { params: OrcaCleanRequest; result: JobStarted; job: StorageApplyView };
   'storage.orca.cleanup.preview': { params: undefined; result: JobStarted; job: OrcaCleanupPreview };
   'storage.orca.labels': { params: undefined; result: JobStarted; job: OrcaLabels };
+  'storage.orca.size': { params: undefined; result: JobStarted; job: OrcaSizeView };
   'storage.orca.view': { params: undefined; result: JobStarted; job: OrcaView };
   'storage.orca.worktree.remove': { params: OrcaWorktreeRemoveRequest; result: JobStarted; job: StorageApplyView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };

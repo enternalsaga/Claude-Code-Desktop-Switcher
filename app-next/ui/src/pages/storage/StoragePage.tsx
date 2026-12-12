@@ -15,11 +15,11 @@ import {
   showQuarantine, startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { Quarantine } from './Quarantine';
-import { OrcaGroup, OrcaMark, showOrca } from './Orca';
+import { OrcaMark, useOrcaLabels, useOrcaSize } from './Orca';
 import { CompactMark, loadCompacted, planCompact } from './Compact';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
-import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptions } from './filter';
+import { type Filter, matches, noFilter, ofHarness, orcaProfileRow, profileOptions, sortValues, sourceOptions } from './filter';
 import { notice, rowId, selected } from './actions/store';
 import './storage.css';
 
@@ -67,7 +67,7 @@ function Session({ row }: { row: StorageRow }) {
   );
 }
 
-function ProfileTable({ rows }: { rows: StorageProfileRow[] }) {
+function ProfileTable({ rows, orca }: { rows: StorageProfileRow[]; orca: ReturnType<typeof orcaProfileRow> }) {
   return (
     <ListView id="storage-profiles" label="Storage by profile" cols="minmax(0,1fr) 110px 80px 90px 90px 90px"
       head={['Profile', 'Harness', <span class="num">Sessions</span>, <span class="num">Size</span>, <span class="num">Shared</span>, <span class="num">App data</span>]}>
@@ -84,6 +84,20 @@ function ProfileTable({ rows }: { rows: StorageProfileRow[] }) {
           ]}
         />
       ))}
+      {orca && (
+        <Row
+          key="orca"
+          title="The chats of Orca's workers and Orca's worktrees. These chats are also counted in their own profile rows."
+          cells={[
+            'Orca',
+            'Orca',
+            <span class="tm num">{orca.sessions}</span>,
+            <span class="tm num">{orca.bytes === null ? '…' : size(orca.bytes)}</span>,
+            <span class="tm num">—</span>,
+            <span class="tm num">—</span>,
+          ]}
+        />
+      )}
     </ListView>
   );
 }
@@ -96,17 +110,17 @@ function Select({ label, value, options, onPick }: { label: string; value: strin
   );
 }
 
-const harnesses: [string, string][] = [['', 'All'], ...Object.entries(harnessName)];
+const harnesses: [string, string][] = [['', 'All'], ...Object.entries(harnessName), ['orca', 'Orca']];
 
-function Live({ filter }: { filter: Filter }) {
+function Live({ filter, orca }: { filter: Filter; orca: Set<string> }) {
   const view = scan.value;
   const all = view?.sessions ?? [];
   // with no choice the order is the host's: biggest first
   const choice = sorts.value.storage;
-  const rows = sortBy(all.filter((r) => matches(r, filter)), choice, sortValues);
+  const rows = sortBy(all.filter((r) => matches(r, filter, orca)), choice, sortValues);
   const empty = scanning.value && !view ? 'Measuring the sessions…' : !view ? 'Not scanned yet. Press Scan to measure the sessions.'
     : !all.length ? 'No sessions on this computer.' : !rows.length ? 'Nothing matches the filter.' : '';
-  useSelectionKeys(picks(), JSON.stringify([filter, choice]));
+  useSelectionKeys(picks(), JSON.stringify([filter, choice, orca.size]));
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 76px 120px 70px 80px minmax(0,176px) 76px"
       head={['', 'Title', 'Harness', 'Source', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
@@ -117,12 +131,12 @@ function Live({ filter }: { filter: Filter }) {
   );
 }
 
-function Archived({ filter }: { filter: Filter }) {
+function Archived({ filter, orca }: { filter: Filter; orca: Set<string> }) {
   const view = archived.value;
   const live = new Set(scan.value?.sessions.map((r) => r.key));
   const q = filter.search.trim().toLowerCase();
   const all = view?.rows ?? [];
-  const found = all.filter((r) => (!filter.harness || r.harness === filter.harness) && (!q || r.title.toLowerCase().includes(q)));
+  const found = all.filter((r) => ofHarness(r.key, r.harness, filter.harness, orca) && (!q || r.title.toLowerCase().includes(q)));
   // the choice of the Storage table: here only the title is a column of it
   const rows = sortBy(found, sorts.value.storage, { title: (r) => r.title });
   const empty = readingArchived.value && !view ? 'Reading the archives…' : !all.length ? 'Nothing has been archived.' : !rows.length ? 'Nothing matches the filter.' : '';
@@ -172,6 +186,8 @@ export function StoragePage() {
 
   const view = scan.value;
   useEffect(() => void loadCompacted(), [view?.scannedAt]);
+  const orca = useOrcaLabels(view?.scannedAt);
+  const worktrees = useOrcaSize(view?.scannedAt);
   const old = showArchived.value;
   const held = showQuarantine.value;
   const profiles = profileOptions(view?.sessions ?? []);
@@ -179,14 +195,13 @@ export function StoragePage() {
   // a source the last scan no longer has would hide every row with no entry to untick
   const filter = { ...chosenFilter, sources: chosenFilter.sources.filter((s) => sources.includes(s)) };
   const chosen = (view?.sessions ?? []).filter((r) => ticked.value.has(r.key));
-  const listed = (view?.sessions ?? []).filter((r) => matches(r, filter));
+  const listed = (view?.sessions ?? []).filter((r) => matches(r, filter, orca));
   const shown = listed.length;
   const hidden = hiddenOf(new Set(chosen.map((r) => r.key)), listed.map((r) => r.key));
   const meta = !view ? 'Not scanned yet'
     : `Last scan ${clock(new Date(view.scannedAt))} (${view.files.toLocaleString('en-US')} files, ${view.seconds.toFixed(1)} s)${view.cancelled ? ' - stopped early' : ''} · ${view.sessions.length} sessions, ${size(view.bytes)} (shared counted once)`;
   const warnings = [...(view?.warnings ?? []), ...(old ? archived.value?.notes ?? [] : [])];
   const at = progress.value;
-  if (showOrca.value) return <><OrcaGroup scannedAt={view?.scannedAt} /><ActionDialogs /></>;
 
   return (
     <>
@@ -213,7 +228,7 @@ export function StoragePage() {
           Stop
         </button>
       </div>
-      {view && !held && <ProfileTable rows={view.profiles} />}
+      {view && !held && <ProfileTable rows={view.profiles} orca={orcaProfileRow(view.sessions, orca, worktrees)} />}
       {!held && <div class="tool stfilters">
         <Select label="Harness" value={filter.harness} options={harnesses} onPick={(harness) => set({ harness })} />
         {!old && (
@@ -242,7 +257,7 @@ export function StoragePage() {
           <span class="tx">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
         </div>
       )}
-      {held ? <Quarantine /> : old ? <Archived filter={filter} /> : <Live filter={filter} />}
+      {held ? <Quarantine /> : old ? <Archived filter={filter} orca={orca} /> : <Live filter={filter} orca={orca} />}
       <div class="bar stbar">
         {!old && !held && (
           <>
@@ -267,7 +282,6 @@ export function StoragePage() {
           <button type="button" aria-pressed={held} onClick={() => show('quarantine')}>
             Quarantine
           </button>
-          <button type="button" onClick={() => (showOrca.value = true)}>Orca</button>
         </div>
       </div>
       <div class="ss" role="status">

@@ -11,9 +11,10 @@ namespace Switcher;
 /// <summary>Which of these scanned sessions have a compacted file.</summary>
 [Bridge("storage.compact.state")] public sealed record CompactStateRequest(IReadOnlyList<string> Keys) : IJobRequest<CompactStateView>;
 
-/// <summary><paramref name="Keys"/>: what a run would work on. Sizes are of the picked chats now; no saving is predicted.</summary>
+/// <summary><paramref name="Keys"/>: what a run would work on. Sizes are of the picked chats now; no saving is predicted.
+/// <paramref name="OrcaChats"/>: how many of the keys are Orca workers' chats, each released before it is written.</summary>
 public sealed record CompactPlanView(IReadOnlyList<string> Keys, int Chats, long LogicalBytes, long DiskBytes, int Recent, int Locked,
-    IReadOnlyList<CompactSkip> Skipped);
+    IReadOnlyList<CompactSkip> Skipped, int OrcaChats);
 
 public sealed record CompactRunView(long BeforeBytes, long AfterBytes, IReadOnlyList<CompactSkip> Skipped, bool Cancelled);
 public sealed record CompactStateView(IReadOnlyList<string> Compacted);
@@ -55,7 +56,9 @@ public static partial class StorageWriteEndpoints
         // Uncompact has no age rule, so its ready rows are those a run would take
         var ready = compress ? preview.Ready : picked.Sessions.Where(StorageCompact.IsCompacted).Select(s => s.Key).ToList();
         var skipped = (compress ? preview.Skipped : []).Concat(Unpicked(picked, from)).ToList();
-        return new(ready, keys.Count, preview.LogicalBytes, preview.DiskBytes, compress ? preview.Recent : 0, compress ? preview.Locked : 0, skipped);
+        var orca = OrcaOwned(Workers(c.Orca()), picked.Sessions.Where(s => ready.Contains(s.Key)));
+        return new(ready, keys.Count, preview.LogicalBytes, preview.DiskBytes, compress ? preview.Recent : 0, compress ? preview.Locked : 0,
+            skipped, orca);
     }
 
     // rows that are gone or changed since they were listed, named by their title or key
@@ -71,11 +74,14 @@ public static partial class StorageWriteEndpoints
             : Scanned(c);
         var picked = Pick(c, from, r.Keys, cancel);
         var compact = new StorageCompact(c.Machine());
+        var held = OrcaGate(c, picked.Sessions, cancel);
+        var sessions = picked.Sessions.Where(s => !held.ContainsKey(s.Key)).ToList();
         // asked here, after the preview: the box may have been open for minutes
         var options = new StorageGuardOptions(c.Running());
         var result = r.Compress
-            ? compact.Compact(picked.Sessions, options, progress, cancel)
-            : compact.Uncompact(picked.Sessions, options, progress, cancel);
-        return new(result.BeforeBytes, result.AfterBytes, result.Skipped.Concat(Unpicked(picked, from)).ToList(), cancel.IsCancellationRequested);
+            ? compact.Compact(sessions, options, progress, cancel)
+            : compact.Uncompact(sessions, options, progress, cancel);
+        var skipped = result.Skipped.Concat(picked.Sessions.Where(s => held.ContainsKey(s.Key)).Select(s => new CompactSkip(s.Title, from.Say(held[s.Key]))));
+        return new(result.BeforeBytes, result.AfterBytes, skipped.Concat(Unpicked(picked, from)).ToList(), cancel.IsCancellationRequested);
     }
 }
