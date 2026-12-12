@@ -112,6 +112,13 @@ public static partial class StorageGuard
             .Any(b => full.Length > b.Length && full.StartsWith(b, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// The longest full path, in characters, that still goes to the Recycle Bin. Spike UI-45 (2026-12-12, Windows 11, the
+    /// SendToRecycleBin call of SendToRecycleBin below): a tree whose longest path is 259 characters is kept and restores,
+    /// one of 260 characters is deleted for good with no error. 259 is MAX_PATH - 1; the limit is 2 below that to be safe.
+    /// </summary>
+    internal const int RecyclePathLimit = 257;
+
     private static int LongestPath(StoragePart part) => part.Kind != "dir" || !Directory.Exists(part.Path)
         ? part.Path.Length
         : Walk(part.Path, WalkLimit).Select(e => e.FullName.Length).Append(part.Path.Length).Max();
@@ -123,7 +130,7 @@ public static partial class StorageGuard
         var byVolume = new Dictionary<string, (long Bytes, string Sample)>(StringComparer.OrdinalIgnoreCase);
         foreach (var part in session.Parts.Where(p => p.Kind != "row"))
         {
-            if (LongestPath(part) >= 250) return No("a path is too long for the Recycle Bin, Windows could delete it for good");
+            if (LongestPath(part) > RecyclePathLimit) return No("a path is too long for the Recycle Bin, Windows could delete it for good");
             var root = (Path.GetPathRoot(part.Path) ?? "").ToUpperInvariant();
             byVolume[root] = byVolume.TryGetValue(root, out var seen) ? (seen.Bytes + part.Bytes, seen.Sample) : (part.Bytes, part.Path);
         }
