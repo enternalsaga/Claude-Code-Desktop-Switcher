@@ -2,11 +2,11 @@ using System.Text.Json.Nodes;
 
 namespace Switcher.Core;
 
-/// <summary>Status: done, skipped or failed.</summary>
-public sealed record CodexRelocateRow(string ProfileId, string ChatId, string Status, string Reason = "");
+/// <summary>Status: done, skipped or failed. OldFolder: where a done row was, for Undo (UI-56).</summary>
+public sealed record CodexRelocateRow(string ProfileId, string ChatId, string Status, string Reason = "", string? OldFolder = null);
 
 /// <summary>
-/// UI-47: points Codex chats whose folder is gone at another folder, through Codex's own app-server (thread/resume with a cwd,
+/// UI-47, UI-56: points Codex chats at another folder, through Codex's own app-server (thread/resume with a cwd,
 /// tried on codex-cli 0.175.0: it writes threads.cwd in state_5.sqlite at once, leaves the rollout as it is, and a new server
 /// reads the new folder). Nothing here opens the database or a rollout for writing; no turn is run and no sign-in is needed.
 /// </summary>
@@ -21,7 +21,7 @@ public sealed class CodexRelocate(Func<IReadOnlyList<CodexProfile>> profiles, Pr
             is { } raw ? CodexChats.FromCodexPath(raw) : null;
 
     /// <summary>Row by row: what fails or times out fails alone, and the next one gets a new server.</summary>
-    public IReadOnlyList<CodexRelocateRow> Apply(IReadOnlyList<CodexThreadRef> items, string folder)
+    public IReadOnlyList<CodexRelocateRow> Apply(IReadOnlyList<CodexThreadRef> items, string folder, Func<string, string>? orca = null)
     {
         var limit = timeout ?? TimeSpan.FromSeconds(30);
         var rows = new List<CodexRelocateRow>();
@@ -45,8 +45,9 @@ public sealed class CodexRelocate(Func<IReadOnlyList<CodexProfile>> profiles, Pr
                         if (CodexChats.ThreadRow(profile, item.ChatId, log) is not { } thread) { rows.Add(row with { Reason = "row-gone" }); continue; }
                         if (CodexChats.Text(thread, "archived") is not (null or "0")) { rows.Add(row with { Reason = "is-archived" }); continue; }
                         var current = CodexChats.FromCodexPath(CodexChats.Text(thread, "cwd"));
-                        // only a chat whose folder is gone is moved: this is not a way to change where a working chat runs
-                        if (current.Length == 0 || Directory.Exists(current)) { rows.Add(row with { Reason = "folder-exists" }); continue; }
+                        if (current.Length == 0) { rows.Add(row with { Reason = "no-folder" }); continue; }
+                        if (SameFolder(current, folder)) { rows.Add(row with { Reason = ChatPipeline.SameFolderReason }); continue; }
+                        if (orca?.Invoke(item.ChatId) is { Length: > 0 } held) { rows.Add(row with { Reason = held }); continue; }
                         var rollout = CodexChats.ResolveRollout(CodexChats.Text(thread, "rollout_path"));
                         if (rollout?.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) == true) { rows.Add(row with { Reason = CodexArchive.Compressed }); continue; }
                         if (rollout is not null && StorageGuard.IsLocked(rollout)) { rows.Add(row with { Reason = "file-in-use" }); continue; }
@@ -63,7 +64,7 @@ public sealed class CodexRelocate(Func<IReadOnlyList<CodexProfile>> profiles, Pr
                             rows.Add(row with { Status = Failed, Reason = "Codex did not keep the new folder" });
                             continue;
                         }
-                        rows.Add(row with { Status = Done });
+                        rows.Add(row with { Status = Done, OldFolder = current });
                     }
                     catch (Exception ex) when (ex is CodexException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
                     {

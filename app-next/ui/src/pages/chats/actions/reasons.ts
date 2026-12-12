@@ -28,7 +28,7 @@ const reasons: Record<string, string> = {
   'file-in-use': 'Another program has its file open',
   'already-archived': 'Already archived',
   'folder-missing': 'The chosen folder is not there',
-  'folder-exists': 'Its folder exists',
+  'same-folder': 'It is already in that folder.',
   'is-archived': 'It is archived: unarchive it on the Storage page first',
   'no-folder': 'The chat records no folder',
   'records-differ': 'Its records in the profiles name different folders',

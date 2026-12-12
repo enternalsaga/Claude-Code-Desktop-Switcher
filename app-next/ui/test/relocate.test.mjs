@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { cliKeepsFolder, dropTarget, folderGone, headerDrop, leftOut, movable, relocateBlock } from '../src/pages/chats/relocate.ts';
+import { byHand, cliKeepsFolder, confirmLines, dropTarget, folderGone, headerDrop, leftOut, movable, relocateBlock, undoMoves } from '../src/pages/chats/relocate.ts';
 
 const t = (chatId, profileId = 'work') => ({ profileId, chatId, title: chatId });
 const data = {
@@ -18,18 +18,44 @@ test('a chat is gone when the group it is drawn in has its folder not found', ()
   assert.equal(folderGone(null, 'a'), false);
 });
 
-test('only chats whose folder is gone are relocated, and a command-line chat never', () => {
-  assert.deepEqual(movable([t('a'), t('b'), t('a', '')], gone).map((x) => x.chatId), ['a']);
-  assert.equal(relocateBlock('claude', [t('a'), t('b')], gone), '');
-  assert.equal(leftOut([t('a'), t('b'), t('b')], [t('a')]), '2 other chats are left as they are: the folder exists, or it is a command-line chat.');
+test('any chat of a profile is relocated, its folder gone or not, and a command-line chat never', () => {
+  assert.deepEqual(movable([t('a'), t('b'), t('a', '')]).map((x) => x.chatId), ['a', 'b']);
+  assert.equal(relocateBlock('claude', [t('b')]), '');
+  assert.equal(relocateBlock('codex', [t('b'), t('a', '')]), '');
+  assert.equal(leftOut([t('a'), t('b', ''), t('c', '')], [t('a')]), '2 other chats are left as they are: a command-line chat keeps the folder it was started in.');
+  assert.equal(leftOut([t('a'), t('b', '')], [t('a')]), '1 other chat is left as it is: a command-line chat keeps the folder it was started in.');
+  assert.equal(leftOut([t('a')], [t('a')]), '');
 });
 
 test('what cannot be relocated says why', () => {
-  assert.equal(relocateBlock('claude', [], gone), 'Tick a chat first');
-  assert.equal(relocateBlock('claude', [t('b')], gone), 'Its folder exists');
-  assert.equal(relocateBlock('codex', [t('b'), t('b')], gone), 'Their folders exist');
-  assert.equal(relocateBlock('claude', [t('a', '')], gone), cliKeepsFolder);
-  assert.equal(relocateBlock('agy', [t('a')], gone), 'Only Claude and Codex chats can be relocated');
+  assert.equal(relocateBlock('claude', []), 'Tick a chat first');
+  assert.equal(relocateBlock('claude', [t('a', '')]), cliKeepsFolder);
+  assert.equal(relocateBlock('agy', [t('a')]), 'Only Claude and Codex chats can be relocated');
+});
+
+test('the confirmation says what moves, what stays, and for Claude what the CLI picker will not list', () => {
+  assert.deepEqual(confirmLines('claude', 'D:\\here', ['Work', 'Home'], true), [
+    'Their folder becomes D:\\here',
+    'Changes the chat record in Work, Home; each profile has to be closed. The transcript stays where it is.',
+    'A bare "claude --resume" picker in the new folder will not list the chat; Desktop and "claude --resume <id>" keep working.',
+    'Paths already inside the conversation stay as they were.',
+    'It will work in D:\\here from now on.',
+  ]);
+  assert.deepEqual(confirmLines('codex', 'D:\\here', [], false), [
+    'Their folder becomes D:\\here',
+    'Asks Codex to use that folder; the Codex profile has to be closed. The chat file stays as it is.',
+    'Paths already inside the conversation stay as they were.',
+  ]);
+});
+
+test('Undo goes back to each chat\'s own old folder, and a row without one is named for doing it by hand', () => {
+  const row = (chatId, status, oldFolder = null) => ({ profileId: 'work', chatId, status, oldFolder });
+  const done = [row('a', 'done', 'D:\\one'), row('b', 'done', 'D:\\two'), row('c', 'done', 'D:\\one'), row('d', 'skipped', 'D:\\one'), row('e', 'done')];
+  assert.deepEqual(undoMoves(done), [
+    { folder: 'D:\\one', items: [{ profileId: 'work', chatId: 'a' }, { profileId: 'work', chatId: 'c' }] },
+    { folder: 'D:\\two', items: [{ profileId: 'work', chatId: 'b' }] },
+  ]);
+  assert.deepEqual(byHand(done).map((r) => r.chatId), ['e']);
 });
 
 const rows = [{ id: 'a', project: 'D:\\gone' }, { id: 'b', project: 'D:\\here' }, { id: 'c', project: 'D:\\other' }];
@@ -51,8 +77,12 @@ test('a header takes no drop from its own chats, a missing folder, no project, a
   assert.equal(over('D:\\here', ['a'], 'from'), null);
   assert.equal(over('D:\\here', ['a'], 'chats', false), null);
   assert.equal(over('D:\\here', ['a'], 'chats', true, 'agy'), null);
-  // its folder exists: relocate would not move it
-  assert.equal(over('D:\\here', ['c']), null);
+});
+
+test('a chat whose folder exists is dropped on another folder too', () => {
+  assert.deepEqual(over('D:\\here', ['c']), { folder: 'D:\\here', ids: ['c'] });
+  // already there on disk: nothing to move
+  assert.equal(over('D:\\other', ['c']), null);
 });
 
 test('a header means relocate, a refusal, or top level as before for a child on its own header', () => {
@@ -64,7 +94,7 @@ test('a header means relocate, a refusal, or top level as before for a child on 
   assert.deepEqual(at(['b'], 'D:\\here'), { why: 'they are in this group already' });
   assert.deepEqual(at(['a'], 'D:\\gone'), { why: 'they are in this group already' });
   assert.deepEqual(at(['a'], ''), { why: 'a chat can be relocated only to another folder that exists' });
-  assert.deepEqual(at(['c'], 'D:\\here'), { why: 'only a chat whose folder was not found can be relocated' });
+  assert.deepEqual(at(['c'], 'D:\\here'), { folder: 'D:\\here' });
 });
 
 test('the drag says that a dialog follows, and a refused header says so', async () => {

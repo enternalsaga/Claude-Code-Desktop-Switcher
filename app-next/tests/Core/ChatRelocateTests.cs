@@ -2,7 +2,7 @@ using Switcher.Core;
 
 namespace Switcher.Tests.Core;
 
-/// <summary>UI-47: a Claude chat whose folder is gone is pointed at another one: the records only, every profile or none.</summary>
+/// <summary>UI-47, UI-56: a Claude chat is pointed at another folder: the records only, every profile or none.</summary>
 public sealed class ChatRelocateTests : IDisposable
 {
     private readonly ChatPipelineFixture f = new();
@@ -99,6 +99,83 @@ public sealed class ChatRelocateTests : IDisposable
         Assert.All(before, kv => Assert.Equal(kv.Value, after[kv.Key]));
     }
 
+    private string Living => Directory.CreateDirectory(Path.Combine(f.Temp.Path, "still-here")).FullName;
+
+    [Fact]
+    public void A_chat_whose_folder_exists_moves_in_every_record_and_the_transcript_stays()
+    {
+        var old = Living;
+        var id = Chat("A", old);
+        Write("B", id, old);
+        var transcripts = Directory.GetFiles(Path.Combine(f.Home, "projects"), "*.jsonl", SearchOption.AllDirectories);
+
+        var row = One("A", id, there);
+
+        Assert.Equal(("done", old), (row.Status, row.OldFolder));
+        Assert.Equal(there, ChatHead.Read(f.Record("A", id))!.FirstValue("cwd"));
+        Assert.Equal(there, ChatHead.Read(f.Record("B", id))!.FirstValue("cwd"));
+        // where "claude --resume <id>" finds it: the project folder it was always in
+        Assert.Equal(transcripts, Directory.GetFiles(Path.Combine(f.Home, "projects"), "*.jsonl", SearchOption.AllDirectories));
+        Assert.True(Directory.Exists(old));
+    }
+
+    [Fact]
+    public void Relocating_back_to_the_old_folder_gives_the_records_as_they_were()
+    {
+        var old = Living;
+        var id = Chat("A", old);
+        Write("B", id, old);
+        var before = (File.ReadAllBytes(f.Record("A", id)), File.ReadAllBytes(f.Record("B", id)));
+
+        var row = One("A", id, there);
+        Assert.Equal("done", One("A", id, row.OldFolder!).Status);
+
+        Assert.Equal(before.Item1, File.ReadAllBytes(f.Record("A", id)));
+        Assert.Equal(before.Item2, File.ReadAllBytes(f.Record("B", id)));
+    }
+
+    [Fact]
+    public void A_record_that_named_the_new_folder_already_offers_no_undo()
+    {
+        var old = Living;
+        var id = Chat("A", old);
+        // a worktree chat moved to its repository: originCwd says that folder before the move, and a way back could not tell
+        File.WriteAllText(f.Record("A", id), File.ReadAllText(f.Record("A", id)).Replace($"\"originCwd\":\"{Json(old)}\"", $"\"originCwd\":\"{Json(there)}\""));
+
+        var row = One("A", id, there);
+
+        Assert.Equal(("done", null), (row.Status, row.OldFolder));
+    }
+
+    [Fact]
+    public void Only_the_row_that_named_the_new_folder_loses_its_undo()
+    {
+        var old = Living;
+        var worktree = Chat("A", old);
+        File.WriteAllText(f.Record("A", worktree), File.ReadAllText(f.Record("A", worktree)).Replace($"\"originCwd\":\"{Json(old)}\"", $"\"originCwd\":\"{Json(there)}\""));
+        var plain = f.Chat("A", "two", 1000);
+        Write("A", plain, old);
+
+        var rows = f.Pipeline.Relocate([new RelocateItem("A", worktree), new RelocateItem("A", plain)], there, []);
+
+        Assert.Equal([("done", null), ("done", old)], rows.Select(r => (r.Status, r.OldFolder)));
+    }
+
+    [Fact]
+    public void A_busy_cli_in_either_folder_and_an_orca_chat_are_refused()
+    {
+        var old = Living;
+        var id = Chat("A", old);
+        var before = f.Files();
+
+        Assert.Contains("CLI is running", One("A", id, there, old).Reason);
+        Assert.Contains("CLI is running", One("A", id, there, there).Reason);
+        var orca = Assert.Single(f.Pipeline.Relocate([new RelocateItem("A", id)], there, [],
+            cli => cli == ChatPipelineFixture.CliOf("one") ? "Orca runs this chat in its own worktree" : ""));
+        Assert.Equal(("skipped", "Orca runs this chat in its own worktree"), (orca.Status, orca.Reason));
+        Assert.Equal(before, f.Files());
+    }
+
     [Fact]
     public void What_cannot_be_relocated_is_refused_and_nothing_is_written()
     {
@@ -110,7 +187,8 @@ public sealed class ChatRelocateTests : IDisposable
         Assert.Equal("folder-missing", One("A", id, Path.Combine(f.Temp.Path, "nowhere")).Reason);
         Assert.Equal("folder-missing", One("A", id, "relative").Reason);
         Assert.Equal(ChatPipeline.CliKeepsFolder, One("", ChatPipelineFixture.CliOf("one"), there).Reason);
-        Assert.Equal("folder-exists", One("A", exists, there).Reason);
+        Assert.Equal("same-folder", One("A", exists, there).Reason);
+        Assert.Equal("same-folder", One("A", exists, there.ToUpperInvariant() + "\\").Reason);
         Assert.Equal("no-profile", One("Z", id, there).Reason);
         Assert.Equal("row-gone", One("A", "local_nothing", there).Reason);
         Assert.Contains("CLI is running", One("A", id, there, gone).Reason);

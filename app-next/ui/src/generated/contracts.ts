@@ -316,6 +316,7 @@ export interface CodexRelocateRow {
   chatId: string;
   status: string;
   reason: string;
+  oldFolder: string | null;
 }
 
 export interface CodexRenameRequest {
@@ -958,6 +959,7 @@ export interface RelocateResult {
   status: string;
   reason: string;
   waitFor: string[] | null;
+  oldFolder: string | null;
 }
 
 export interface RenameItem {

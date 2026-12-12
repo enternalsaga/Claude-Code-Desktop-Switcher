@@ -3,19 +3,25 @@ namespace Switcher.Core;
 /// <summary>A Claude chat to point at another folder. ProfileId "" is a command-line chat, which cannot be.</summary>
 public sealed record RelocateItem(string ProfileId, string ChatId);
 
-/// <summary>Status: done, skipped or failed. WaitFor: the open profiles that alone keep the row from being written (the hook of a Run-when-closed offer).</summary>
-public sealed record RelocateResult(string ProfileId, string ChatId, string Status, string Reason = "", IReadOnlyList<string>? WaitFor = null);
+/// <summary>Status: done, skipped or failed. WaitFor: the open profiles that alone keep the row from being written (the hook of a
+/// Run-when-closed offer). OldFolder: where a done row was, for Undo (UI-56); null when a relocate back would not restore it.</summary>
+public sealed record RelocateResult(string ProfileId, string ChatId, string Status, string Reason = "", IReadOnlyList<string>? WaitFor = null,
+    string? OldFolder = null);
 
 public sealed partial class ChatPipeline
 {
     public const string CliKeepsFolder = "A command-line chat keeps the folder it was started in";
 
+    public const string SameFolderReason = "same-folder";
+
     /// <summary>
-    /// UI-47: points chats whose folder is gone at an existing one. Only the records change (every profile that lists the chat's
+    /// UI-47, UI-56: points chats at another folder that exists. <paramref name="orca"/> says why a CLI session is Orca's to
+    /// move, or "". Only the records change (every profile that lists the chat's
     /// CLI session, all or nothing); the transcript, its folder and the earlier transcripts stay where they are, because
     /// "claude --resume" finds a session in any project folder (tried on 2.1.339). A record is written only while its profile is closed.
     /// </summary>
-    public IReadOnlyList<RelocateResult> Relocate(IReadOnlyList<RelocateItem> items, string folder, IReadOnlyList<string> cliFolders)
+    public IReadOnlyList<RelocateResult> Relocate(IReadOnlyList<RelocateItem> items, string folder, IReadOnlyList<string> cliFolders,
+        Func<string, string>? orca = null)
     {
         var all = profiles();
         var idle = new Dictionary<string, IdleResult>(Same);
@@ -26,7 +32,7 @@ public sealed partial class ChatPipeline
             var row = new RelocateResult(item.ProfileId, item.ChatId, Skipped);
             if (item.ProfileId.Length == 0) return row with { Reason = CliKeepsFolder };
             if (!there) return row with { Reason = "folder-missing" };
-            try { return RelocateRecord(row, folder, all, Idle, cliFolders); }
+            try { return RelocateRecord(row, folder, all, Idle, cliFolders, orca); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 log?.Invoke($"Relocate of {item.ChatId} failed: {ex.Message}");
@@ -62,7 +68,7 @@ public sealed partial class ChatPipeline
     }
 
     private RelocateResult RelocateRecord(RelocateResult row, string folder, IReadOnlyList<ChatProfile> all,
-        Func<ChatProfile, IdleResult> idle, IReadOnlyList<string> cliFolders)
+        Func<ChatProfile, IdleResult> idle, IReadOnlyList<string> cliFolders, Func<string, string>? orca)
     {
         var profile = all.FirstOrDefault(p => Same.Equals(p.Id, row.ProfileId));
         if (profile is null) return row with { Reason = "no-profile" };
@@ -71,8 +77,10 @@ public sealed partial class ChatPipeline
         var heads = copies.Select(c => (Copy: c, Old: ClaudeImport.FolderOf(ChatHead.Read(c.File)))).ToList();
         var old = heads[0].Old;
         if (string.IsNullOrEmpty(old)) return row with { Reason = "no-folder" };
-        if (Directory.Exists(old)) return row with { Reason = "folder-exists" };
         if (heads.Any(h => !Same.Equals(h.Old?.TrimEnd('\\'), old.TrimEnd('\\')))) return row with { Reason = "records-differ" };
+        if (Same.Equals(old.TrimEnd('\\', '/'), folder.TrimEnd('\\', '/'))) return row with { Reason = SameFolderReason };
+        if (orca is not null && copies.Select(c => ChatHead.Read(c.File)?.FirstValue("cliSessionId")).Where(cli => !string.IsNullOrEmpty(cli))
+                .Select(cli => orca(cli!)).FirstOrDefault(why => why.Length > 0) is { } held) return row with { Reason = held };
 
         // what closing a profile does not lift is said first
         var profilesOf = copies.Select(c => c.Profile).DistinctBy(p => p.Id, Same).ToList();
@@ -84,6 +92,10 @@ public sealed partial class ChatPipeline
         var open = checks.Where(c => !c.Check.Idle).Select(c => c.Profile.Id).ToList();
         if (open.Count > 0) return row with { Reason = "profile-running", WaitFor = open };
 
+        // a record that says the new folder already would say the old one after a way back
+        var named = "\"" + folder.Replace("\\", "\\\\") + "\"";
+        var exact = !copies.Any(c => File.ReadAllText(c.File).Contains(named, StringComparison.OrdinalIgnoreCase));
+
         // one transaction for every record: an error, or a record that does not say the new folder afterwards, takes them all back
         InTransaction("chat-relocate", txn =>
         {
@@ -92,6 +104,6 @@ public sealed partial class ChatPipeline
                 if (!Same.Equals(ClaudeImport.FolderOf(ChatHead.Read(copy.File))?.TrimEnd('\\'), folder.TrimEnd('\\')))
                     throw new IOException("The chat record does not keep its folder in a form that can be replaced; it was left as it is.");
         });
-        return row with { Status = Done };
+        return row with { Status = Done, OldFolder = exact ? old : null };
     }
 }

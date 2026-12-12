@@ -69,9 +69,31 @@ public sealed class CodexRelocateTests : IDisposable
         var rows = Relocate().Apply(Refs(Bad, One, Two, Zst, Arch, Gone, Prefixed), folder);
 
         Assert.Equal(["failed", "done", "skipped", "skipped", "skipped", "skipped", "done"], rows.Select(r => r.Status));
-        Assert.Equal(["folder-exists", CodexArchive.Compressed, "is-archived", "row-gone"], rows.Skip(2).Take(4).Select(r => r.Reason));
+        Assert.Equal(["same-folder", CodexArchive.Compressed, "is-archived", "row-gone"], rows.Skip(2).Take(4).Select(r => r.Reason));
+        Assert.Equal([missing, missing], rows.Where(r => r.Status == "done").Select(r => r.OldFolder));
         Assert.Equal([$"thread/resume {One} {folder} True", $"thread/resume {Prefixed} {folder} True"], Asked());
         Assert.Equal(before, File.ReadAllBytes(database));
+    }
+
+    [Fact]
+    public void A_chat_whose_folder_exists_moves_and_moves_back()
+    {
+        var other = Directory.CreateDirectory(fx.At("elsewhere")).FullName;
+
+        var there = Assert.Single(Relocate().Apply(Refs(Two), other));
+        Assert.Equal(("done", folder), (there.Status, there.OldFolder));
+        // the database is the fake's to leave as it was, so the way back is checked from what it was asked
+        Assert.Equal("done", Assert.Single(Relocate().Apply(Refs(One), there.OldFolder!)).Status);
+        Assert.Equal([$"thread/resume {Two} {other} True", $"thread/resume {One} {folder} True"], Asked());
+    }
+
+    [Fact]
+    public void An_orca_thread_is_refused_and_codex_is_not_asked()
+    {
+        var row = Assert.Single(Relocate().Apply(Refs(One), folder, id => id == One ? "Orca runs this chat in its own worktree" : ""));
+
+        Assert.Equal(("skipped", "Orca runs this chat in its own worktree"), (row.Status, row.Reason));
+        Assert.Empty(Asked());
     }
 
     [Fact]

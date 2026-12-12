@@ -14,7 +14,7 @@ public sealed record ChatsRenameResult(IReadOnlyList<RenameResult> Rows);
 /// <summary>UI-43: the profiles a queued rename of these rows waits for.</summary>
 [Bridge("chats.rename.profiles")] public sealed record ChatsRenameProfilesRequest(IReadOnlyList<RenameItem> Items) : IRequest<QueueProfiles>;
 
-/// <summary>UI-47: Claude chats whose folder is gone, pointed at an existing one. Writes at once; what is refused is told per row.</summary>
+/// <summary>UI-47, UI-56: Claude chats pointed at another folder that exists. Writes at once; what is refused is told per row.</summary>
 [Bridge("chats.relocate", Write = true)] public sealed record ChatsRelocateRequest(IReadOnlyList<RelocateItem> Items, string Folder) : IRequest<ChatsRelocateResult>;
 
 public sealed record ChatsRelocateResult(IReadOnlyList<RelocateResult> Rows);
@@ -74,7 +74,7 @@ public static class ChatOpsEndpoints
 
     public static void Register(Dispatcher calls)
     {
-        Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)), () => Machine.Here().CliFolders());
+        Register(calls, () => Machine.Here().Pipeline(Reopen(Run.Value)), () => Machine.Here().CliFolders(), ThisOrca);
         RegisterHandoff(calls, () => HandoffServices.Windows(id => Reopen(Run.Value).LaunchAsync(id)));
     }
 
@@ -104,14 +104,29 @@ public static class ChatOpsEndpoints
     private static ReopenLauncher Reopen(ProfileRunServices s) => new(s.Launcher, s.List, s.Started);
 
     /// <summary>The pipeline is asked for on each call, so that a changed install or setting is seen.</summary>
-    public static void Register(Dispatcher calls, Func<ChatPipeline> pipeline, Func<IReadOnlyList<string>> cliFolders)
+    public static void Register(Dispatcher calls, Func<ChatPipeline> pipeline, Func<IReadOnlyList<string>> cliFolders,
+        Func<OrcaHost?>? orca = null)
     {
         calls.Handle<ChatsRenameRequest, ChatsRenameResult>(r => Task.Run(() => new ChatsRenameResult(pipeline().Rename(r.Items, cliFolders()))));
         calls.Handle<ChatsRenameProfilesRequest, QueueProfiles>(r => Task.Run(() => new QueueProfiles(pipeline().RenameProfiles(r.Items))));
-        calls.Handle<ChatsRelocateRequest, ChatsRelocateResult>(r => Task.Run(() => new ChatsRelocateResult(pipeline().Relocate(r.Items, r.Folder, cliFolders()))));
+        calls.Handle<ChatsRelocateRequest, ChatsRelocateResult>(r => Task.Run(() => new ChatsRelocateResult(pipeline().Relocate(r.Items, r.Folder, cliFolders(), OrcaRuns(orca?.Invoke())))));
         calls.Handle<ChatsRelocateProfilesRequest, QueueProfiles>(r => Task.Run(() => new QueueProfiles(pipeline().RelocateProfiles(r.Items))));
         calls.HandleJob<ChatsPlanRequest, BatchPlan>((r, _, cancel) => pipeline().BatchPlanAsync(r.Steps, cancel));
         calls.HandleJob<ChatsApplyRequest, BatchResult>((r, progress, cancel) => pipeline().BatchApplyAsync(r.Plan, progress, cancel));
+    }
+
+    /// <summary>The Orca of this computer, null without one.</summary>
+    public static OrcaHost? ThisOrca() => OrcaHost.ThisComputer() is var orca && Directory.Exists(orca.DataDir) ? orca : null;
+
+    /// <summary>UI-56: why a session cannot be moved because it is Orca's, or "". Data that cannot be read refuses, as Storage does.</summary>
+    public static Func<string, string> OrcaRuns(OrcaHost? host)
+    {
+        // no Orca, or one that never had a worker
+        if (host is null || !File.Exists(Path.Combine(host.DataDir, "orchestration.db"))) return _ => "";
+        var listing = OrcaWorkers.Read(host.DataDir, host.HandoffDir);
+        if (listing.Problem.Length > 0) return _ => $"Orca's data can't be read ({listing.Problem}): can't tell which chats are Orca's.";
+        var ids = listing.Workers.Select(w => w.ProviderId).Where(id => id.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return id => ids.Contains(id) ? "Orca runs this chat in its own worktree" : "";
     }
 
     /// <summary>Storage.ArchiveTarget when it is a folder with a full path. Merged originals cannot go to Drive from here.</summary>

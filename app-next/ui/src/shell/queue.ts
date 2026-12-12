@@ -5,7 +5,7 @@ import { chatsId, refreshChats, stateOf } from '../pages/chats/store';
 import { allId } from '../pages/chats/all';
 import { active } from './queuePlan';
 import { statusText } from './statusText';
-import { hideNotice, profiles, showNotice } from './store';
+import { hideNotice, type Notice, profiles, showNotice } from './store';
 
 export const queue = signal<QueueEntry[]>([]);
 export const queueOpen = signal(false);
@@ -23,6 +23,9 @@ export async function dismissEntry(id: string) {
   await call('queue.cancel', { id });
 }
 
+/** UI-56: the button a finished item's notice has in place of Details; a lane that has one sets it. */
+export const endedAction: { of: (item: QueueEntry) => Notice['action'] } = { of: () => undefined };
+
 // what ran shows as a write by hand does: the lists that show those profiles read again, and a notice says what came of it
 function ended(item: QueueEntry) {
   for (const { harness, id } of item.profiles) {
@@ -34,7 +37,7 @@ function ended(item: QueueEntry) {
     id: noticeId(item),
     kind: item.state === 'done' ? 'ok' : 'warn',
     text: `${item.title}: ${item.text}`,
-    action: { label: 'Details', run: () => (queueOpen.value = true) },
+    action: endedAction.of(item) ?? { label: 'Details', run: () => (queueOpen.value = true) },
     dismiss: () => void dismissEntry(item.id),
   });
 }

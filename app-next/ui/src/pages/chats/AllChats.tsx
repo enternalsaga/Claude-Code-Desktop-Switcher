@@ -11,6 +11,7 @@ import { ParentDialog } from './actions/ParentDialog';
 import { PreviewDialog } from './actions/PreviewDialog';
 import { RenameDialog } from './actions/RenameDialog';
 import { exportChats } from './actions/files';
+import { blockOf, startRelocate } from './actions/Relocate';
 import { startRename } from './actions/renaming';
 import { Strip } from './actions/Strip';
 import { allId, bySource, chosenSources, oneProfile, profileData, sourcesOf, storageBlock, type Harness, type MergedData, type MergedRow } from './all';
@@ -43,6 +44,7 @@ function Blocked({ why, harness, targets, hidden, noStorage }: { why: string; ha
     { label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(harness, targets) },
     // reading takes no profile, so ticks of several can be exported
     { label: 'Export Markdown…', icon: 'lines', disabled: targets.length ? undefined : 'Tick a chat first', onSelect: () => void exportChats(harness, targets) },
+    { label: 'Relocate…', icon: 'folder', disabled: blockOf(harness, targets) || undefined, onSelect: () => void startRelocate(harness, targets) },
     'separator',
     // Storage acts on command-line chats too, which have no profile
     ...storageEntries(harness, targets, noStorage),

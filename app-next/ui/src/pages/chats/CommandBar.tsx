@@ -108,7 +108,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     // Antigravity has no fork
     ...(profile.harness === 'agy' ? [] : [off('Fork in terminal', 'fork')]),
     'separator',
-    { label: 'Choose folder…', icon: 'folder', disabled: noFolder || undefined, onSelect: () => void startRelocate(profile.harness as Harness, names) },
+    { label: 'Relocate…', icon: 'folder', disabled: noFolder || undefined, onSelect: () => void startRelocate(profile.harness as Harness, names) },
     'separator',
     ...(profile.harness === 'codex' ? [needs('Archive…', 'archive', n > 0, () => (archiveFor.value = names)), 'separator' as const] : []),
     ...storageEntries(profile.harness as Harness, names),

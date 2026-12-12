@@ -174,7 +174,7 @@ public static class QueueEndpoints
         {
             var codex = (CodexRelocateResult)await calls.InvokeAsync(
                 new CodexChatsRelocateRequest(relocate.Items.Select(i => new CodexThreadRef(i.ProfileId, i.ChatId)).ToList(), relocate.Folder), cancel);
-            result = new ChatsRelocateResult(codex.Rows.Select(x => new RelocateResult(x.ProfileId, x.ChatId, x.Status, x.Reason)).ToList());
+            result = new ChatsRelocateResult(codex.Rows.Select(x => new RelocateResult(x.ProfileId, x.ChatId, x.Status, x.Reason, OldFolder: x.OldFolder)).ToList());
         }
         else result = (ChatsRelocateResult)await calls.InvokeAsync(new ChatsRelocateRequest(relocate.Items, relocate.Folder), cancel);
         return Outcome(result.Rows.Count(x => x.Status == "done"), result.Rows.Count, result);

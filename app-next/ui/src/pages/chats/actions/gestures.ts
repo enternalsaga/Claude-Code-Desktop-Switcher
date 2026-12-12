@@ -23,9 +23,9 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
   const header = to || harness === 'agy' ? undefined : (folder: string) => headerDrop(
     { rows: read!.chats, projects: read!.projects, ids, list, sameList: true, harness }, folder,
     (id) => data.chats.find((c) => c.id === id)?.project, (id) => !!parentOf(data.chats, id));
-  // nothing but Relocate takes a Codex chat: one whose folder exists is not dragged at all
+  // nothing but Relocate takes a Codex chat, so it is dragged only where a header can take it
   const foldersOnly = harness !== 'claude';
-  if (foldersOnly && !(header && ids.some((id) => read!.projects.find((p) => p.key === read!.chats.find((c) => c.id === id)?.project)?.missing))) return;
+  if (foldersOnly && !header) return;
   // after a staged drop the group that was dragged is done with
   const clear = () => (by === 'highlight' ? dropHighlight(list) : update(profileId, { ticked: new Set() }));
   const title = (id: string) => (data.chats.find((c) => c.id === id) ?? to?.data.chats.find((c) => c.id === id))?.title ?? id;

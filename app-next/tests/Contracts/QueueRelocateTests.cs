@@ -95,21 +95,39 @@ public sealed class QueueRelocateTests : IDisposable
     }
 
     [Fact]
-    public async Task AFolderThatCameBackBeforeTheRunIsRefused()
+    public async Task AQueuedRelocateOfALivingChatKeepsItsOldFolderForUndo()
+    {
+        var id = TwoRecords();
+        Directory.CreateDirectory(Gone);
+        f.Open.Add("A");
+        await Add("claude", [new RelocateItem("A", id)], Here);
+
+        f.Open.Clear();
+        closed.SetResult();
+        var item = await Ended();
+
+        Assert.Equal("done", item.GetProperty("state").GetString());
+        Assert.Equal(Gone, item.GetProperty("relocate").GetProperty("rows")[0].GetProperty("oldFolder").GetString());
+    }
+
+    [Fact]
+    public async Task AFolderThatBecameTheChatsOwnBeforeTheRunIsRefused()
     {
         var id = TwoRecords();
         f.Open.Add("A");
         await Add("claude", [new RelocateItem("A", id)], Here);
 
-        Directory.CreateDirectory(Gone);
+        // moved there by hand while the item waited
+        File.WriteAllText(f.Record("A", id), File.ReadAllText(f.Record("A", id)).Replace(Gone.Replace("\\", "\\\\"), Here.Replace("\\", "\\\\")));
+        File.WriteAllText(f.Record("B", id), File.ReadAllText(f.Record("A", id)));
         f.Open.Clear();
         closed.SetResult();
         var item = await Ended();
 
         Assert.Equal("failed", item.GetProperty("state").GetString());
         var row = item.GetProperty("relocate").GetProperty("rows")[0];
-        Assert.Equal(("skipped", "folder-exists"), (row.GetProperty("status").GetString(), row.GetProperty("reason").GetString()));
-        Assert.Equal(Gone, ChatHead.Read(f.Record("A", id))!.FirstValue("cwd"));
+        Assert.Equal(("skipped", "same-folder"), (row.GetProperty("status").GetString(), row.GetProperty("reason").GetString()));
+        Assert.Equal(Here, ChatHead.Read(f.Record("A", id))!.FirstValue("cwd"));
     }
 
     [Fact]
