@@ -4,6 +4,7 @@ import type { IconName } from '../../../components/Icon';
 import type { MenuEntry } from '../../../components/Menu';
 import { hideNotice, profiles, selected, showNotice, type Harness } from '../../../shell/store';
 import { planChats, type LiveAction } from '../../storage/actions/store';
+import { planCompactChats } from '../../storage/Compact';
 import { allId } from '../all';
 import { chatsId, refreshChats } from '../store';
 
@@ -24,6 +25,9 @@ function onScreen(harness: Harness) {
 const report = (text: string) =>
   text ? showNotice({ id: 'chatstorage', kind: 'warn', text, dismiss: () => hideNotice('chatstorage') }) : hideNotice('chatstorage');
 
+const compact = (harness: Harness, targets: StorageTarget[], compress: boolean) =>
+  void planCompactChats(targets.map((t) => ({ harness, ...t })), compress, report);
+
 function run(harness: Harness, action: LiveAction, targets: StorageTarget[]) {
   const list = onScreen(harness);
   const picks = targets.map(({ profileId, chatId, title }) => ({ harness, profileId, chatId, title }));
@@ -41,6 +45,8 @@ export function storageEntries(harness: Harness, targets: StorageTarget[], why?:
     entry('summarize', 'lines', 'Summarize…'),
     // Claude's rows have the list's own Archive, which hides
     ...(harness === 'claude' ? [] : [entry('archive', 'archive', 'Archive to storage…')]),
+    { label: 'Compact…', icon: 'layers', disabled, onSelect: () => compact(harness, targets, true) },
+    { label: 'Uncompact…', icon: 'layers', disabled, onSelect: () => compact(harness, targets, false) },
     entry('delete', 'trash', 'Delete…'),
   ];
 }

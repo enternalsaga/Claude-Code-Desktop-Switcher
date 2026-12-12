@@ -76,6 +76,7 @@ public static partial class StorageWriteEndpoints
             return Apply(c, r.Action, r.Keys, r.Include, Scanned(c), progress, cancel);
         }));
         RegisterChats(calls, context);
+        RegisterCompact(calls, context);
         RegisterQueued(calls, context);
         RegisterQuarantine(calls, context);
         calls.HandleJob<StorageArchivedPlanRequest, StoragePlanView>((r, _, _) => Run(() => ArchivedPlan(context(), r)));

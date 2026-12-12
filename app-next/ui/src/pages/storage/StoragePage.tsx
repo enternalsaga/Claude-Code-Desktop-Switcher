@@ -14,6 +14,7 @@ import {
   showQuarantine, startScan, target, tickable, ticked, toggleInclude,
 } from './store';
 import { Quarantine } from './Quarantine';
+import { CompactMark, loadCompacted, planCompact } from './Compact';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
 import { type Filter, matches, noFilter, profileOptions, sortValues, sourceOptions } from './filter';
@@ -55,7 +56,7 @@ function Session({ row }: { row: StorageRow }) {
         harnessName[row.harness] ?? row.harness,
         <span title={row.source}>{row.source}</span>,
         row.profiles.join(', ') || 'CLI only',
-        <span class="tm">{size(row.bytes)}</span>,
+        <span class="tm">{size(row.bytes)}<CompactMark id={row.key} /></span>,
         <span class="tm">{row.when}</span>,
         row.folder || 'no folder',
         row.archived ? `${stateText(row)} · archived` : stateText(row),
@@ -160,6 +161,7 @@ export function StoragePage() {
   useEffect(() => void loadSorts(), []);
 
   const view = scan.value;
+  useEffect(() => void loadCompacted(), [view?.scannedAt]);
   const old = showArchived.value;
   const held = showQuarantine.value;
   const profiles = profileOptions(view?.sessions ?? []);
@@ -186,6 +188,11 @@ export function StoragePage() {
           Archive to <span class="tm stto">{target.value === undefined ? '…' : target.value ?? 'not chosen yet'}</span>
         </span>
         <ChangeTarget />
+        <button type="button" class="btn" disabled={!view || old || held} title="Compresses the ticked chats, or else every chat shown, that were idle for 30 days"
+          onClick={() => void planCompact((chosen.length ? chosen : listed).map((r) => r.key), true)}>
+          <Icon name="layers" />
+          Compact idle chats…
+        </button>
         <button type="button" class="btn" disabled={scanning.value} onClick={() => void startScan()}>
           <Icon name="refresh" />
           Scan

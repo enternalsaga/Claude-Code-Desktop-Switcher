@@ -5,6 +5,7 @@ import { Dialog } from '../../../components/Dialog';
 import { Icon, type IconName } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import { offerLabel, storageWaits } from '../../../shell/queuePlan';
+import { CompactDialog } from '../Compact';
 import { ticked } from '../store';
 import { browseFolder, chooseTarget, dismiss, openSummary, phase, planArchived, planLive, saveTarget, selected, type LiveAction } from './store';
 import './actions.css';
@@ -126,7 +127,7 @@ const statusName: Record<string, string> = { done: 'Done', skipped: 'Skipped', f
 
 export function ActionDialogs() {
   const now = phase.value;
-  if (!now) return null;
+  if (!now) return <CompactDialog />;
   if (now.kind === 'target') return <TargetDialog options={now.options} error={now.error} />;
   if (now.kind === 'busy') {
     const stop = () => now.stop?.();

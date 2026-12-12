@@ -334,6 +334,52 @@ export interface CodexThreadRef {
   chatId: string;
 }
 
+export interface CompactApplyRequest {
+  keys: string[];
+  compress: boolean;
+  chats: boolean;
+}
+
+export interface CompactChatsPlanRequest {
+  chats: StorageChatPick[];
+  compress: boolean;
+}
+
+export interface CompactPlanRequest {
+  keys: string[];
+  compress: boolean;
+}
+
+export interface CompactPlanView {
+  keys: string[];
+  chats: number;
+  logicalBytes: number;
+  diskBytes: number;
+  recent: number;
+  locked: number;
+  skipped: CompactSkip[];
+}
+
+export interface CompactRunView {
+  beforeBytes: number;
+  afterBytes: number;
+  skipped: CompactSkip[];
+  cancelled: boolean;
+}
+
+export interface CompactSkip {
+  path: string;
+  reason: string;
+}
+
+export interface CompactStateRequest {
+  keys: string[];
+}
+
+export interface CompactStateView {
+  compacted: string[];
+}
+
 export interface CutoverResult {
   blocked: string | null;
   rows: CutoverRow[];
@@ -1291,7 +1337,11 @@ export interface Methods {
   'storage.archived.apply': { params: StorageArchivedApplyRequest; result: JobStarted; job: StorageApplyView };
   'storage.archived.plan': { params: StorageArchivedPlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.chats.apply': { params: StorageChatsApplyRequest; result: JobStarted; job: StorageApplyView };
+  'storage.chats.compact.plan': { params: CompactChatsPlanRequest; result: JobStarted; job: CompactPlanView };
   'storage.chats.plan': { params: StorageChatsPlanRequest; result: JobStarted; job: StoragePlanView };
+  'storage.compact.apply': { params: CompactApplyRequest; result: JobStarted; job: CompactRunView };
+  'storage.compact.plan': { params: CompactPlanRequest; result: JobStarted; job: CompactPlanView };
+  'storage.compact.state': { params: CompactStateRequest; result: JobStarted; job: CompactStateView };
   'storage.plan': { params: StoragePlanRequest; result: JobStarted; job: StoragePlanView };
   'storage.quarantine.list': { params: undefined; result: QuarantineView };
   'storage.quarantine.purge': { params: QuarantinePurgeRequest; result: JobStarted; job: QuarantineDone };
