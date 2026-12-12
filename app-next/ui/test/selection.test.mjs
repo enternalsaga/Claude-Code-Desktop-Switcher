@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hiddenOf, highlight, keyTicks, lit, seeView, select, selectionKey, tickBox, tickedText, tickRows } from '../src/components/selection.ts';
+import { dragGroup, dropHighlight, hiddenOf, highlight, keyTicks, lit, seeView, select, selectionKey, tickBox, tickedText, tickRows } from '../src/components/selection.ts';
 
 const order = ['a', 'b', 'c', 'd', 'e'];
 const sorted = (set) => [...set].sort().join('');
@@ -99,4 +99,38 @@ test('a view change clears the highlight, so the next box acts on one row; ticks
   seeView('chats', 'search the');
   assert.deepEqual(['a', 'b', 'c'].filter((id) => lit('chats', id)), []);
   assert.equal(box(['a', 'b', 'c'], ['a', 'b', 'c'].filter((id) => lit('chats', id)), 'b'), 'ac');
+});
+
+// UI-46: a drag takes the group it is held in
+const drag = (lit, ticks, id) => dragGroup(order, lit, new Set(ticks), id);
+
+test('a drag inside a highlight of 2 or more rows takes every highlighted row, in list order', () => {
+  assert.deepEqual(drag(['d', 'b'], [], 'b'), { ids: ['b', 'd'], by: 'highlight' });
+});
+
+test('a drag of a ticked row outside the highlight takes every tick', () => {
+  assert.deepEqual(drag(['a', 'b'], ['c', 'e'], 'c'), { ids: ['c', 'e'], by: 'ticks' });
+});
+
+test('a drag of an unmarked row takes that row alone, whatever is highlighted or ticked', () => {
+  assert.deepEqual(drag(['a', 'b'], ['c'], 'd'), { ids: ['d'], by: 'row' });
+});
+
+test('the highlight wins over ticks when the row is in both', () => {
+  assert.deepEqual(drag(['a', 'b', 'c'], ['b', 'e'], 'b'), { ids: ['a', 'b', 'c'], by: 'highlight' });
+});
+
+test('a highlight of one row drags like a normal drag', () => {
+  assert.deepEqual(drag(['a'], [], 'a'), { ids: ['a'], by: 'row' });
+  assert.deepEqual(drag(['b'], ['b', 'c'], 'b'), { ids: ['b', 'c'], by: 'ticks' });
+});
+
+test('highlighted rows that are not in the list are not taken', () => {
+  assert.deepEqual(drag(['a', 'zz'], [], 'a'), { ids: ['a'], by: 'row' });
+});
+
+test('after a drop the highlight is gone and the ticks are not touched', () => {
+  highlight('t46', new Set(['a', 'b']));
+  dropHighlight('t46');
+  assert.equal(lit('t46', 'a'), false);
 });

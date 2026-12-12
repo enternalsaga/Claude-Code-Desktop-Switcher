@@ -51,6 +51,14 @@ export function hiddenOf(set: Set<string>, shown: Iterable<string>) {
 
 export const tickedText = (count: number, hidden: number) => `${count} ticked${hidden ? ` (${hidden} hidden by the filter)` : ''}`;
 
+/** The rows a drag of `id` takes (UI-46): the highlight when `id` is in one of 2 or more rows, else the ticks when `id` is ticked, else `id`. Only `rows` count. */
+export function dragGroup(rows: string[], highlighted: string[], ticks: Set<string>, id: string) {
+  const lit = rows.filter((row) => highlighted.includes(row));
+  if (lit.length > 1 && lit.includes(id)) return { ids: lit, by: 'highlight' as const };
+  if (ticks.has(id)) return { ids: rows.filter((row) => ticks.has(row)), by: 'ticks' as const };
+  return { ids: [id], by: 'row' as const };
+}
+
 /** A list that rows are picked in: `list` is the id of its ListView, the ticks stay in the list's own store. */
 export interface Picks {
   list: string;
@@ -81,6 +89,18 @@ const listOf = (e: Event) => (e.currentTarget as Element).closest('.lv')!;
 
 // the highlighted rows that are on screen
 const litIn = (list: string, view: Element) => rowsIn(view).filter((id) => highlights.peek()[list]?.has(id));
+
+/** The highlighted rows of list `list` that are on screen, in the order shown. */
+export const litRows = (list: string) => {
+  const view = document.getElementById(list);
+  return view ? litIn(list, view) : [];
+};
+
+/** Ends the highlight of `list` (after a drag took it). */
+export const dropHighlight = (list: string) => {
+  anchors.delete(list);
+  highlight(list, new Set());
+};
 
 function point(list: string, view: Element, id: string, keys: Keys) {
   const next = select(rowsIn(view), highlights.peek()[list] ?? new Set(), anchors.get(list), id, keys);

@@ -3,17 +3,21 @@ import type { ChatsListResult } from '../../../bridge';
 import type { Drop } from '../../../components/treeDrag/drop';
 import { parentOf } from '../../../components/treeDrag/tree';
 import { startDrag } from '../../../components/treeDrag/treeDrag';
+import { dragGroup, dropHighlight, litRows } from '../../../components/selection';
 import { mergeFor } from '../../../dialogs/merge/MergeDialog';
 import { stateOf, update } from '../store';
 import { busy } from './apply';
 import { profileName, stageMove, stageParent, stageTo, unstageParent } from './staging';
 import { idsOf, profileOf, whyNot } from './targets';
 
-/** Dragging a ticked chat takes all ticked ones. `data` is the tree as it is drawn, with the staged re-parents. */
+/** Dragging a chat takes the highlighted group it is in, else all ticked ones when it is ticked, else itself (UI-46). `data` is the tree as it is drawn, with the staged re-parents. */
 export function dragChat(e: MouseEvent, profileId: string, chatId: string, data: ChatsListResult, to?: { profile: string; data: ChatsListResult }) {
   if (busy()) return;
   const { ticked, data: read } = stateOf(profileId);
-  const ids = ticked.has(chatId) ? data.chats.filter((c) => ticked.has(c.id)).map((c) => c.id) : [chatId];
+  const list = to ? 'from' : 'chats';
+  const { ids, by } = dragGroup(data.chats.map((c) => c.id), litRows(list), ticked, chatId);
+  // after a staged drop the group that was dragged is done with
+  const clear = () => (by === 'highlight' ? dropHighlight(list) : update(profileId, { ticked: new Set() }));
   const title = (id: string) => (data.chats.find((c) => c.id === id) ?? to?.data.chats.find((c) => c.id === id))?.title ?? id;
   const refs = (list: string[]) => list.map((id) => ({ id, title: title(id) }));
 
@@ -24,7 +28,7 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
       const [from, target] = [profileOf(profileId), profileOf(pane.profile)];
       if (!from || !target || whyNot(from, target, ids.length)) return;
       stageTo(profileId, target, refs(ids));
-      update(profileId, { ticked: new Set() });
+      clear();
       return;
     }
     if (drop.mode === 'merge') {
@@ -33,14 +37,14 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
       const chats = [...pane.data.chats.filter((c) => chosen.has(c.id)), ...data.chats.filter((c) => ids.includes(c.id) && !there.has(c.id))];
       const onStaged = () => {
         stageMove(profileId, pane.profile, refs(ids));
-        update(profileId, { ticked: new Set() });
+        clear();
       };
       mergeFor.value = { profileId: pane.profile, mode: 'newer', fromDrop: true, data: pane.data, chats, onStaged };
       return;
     }
     const parent = drop.mode === 'attach' ? drop.over : drop.mode === 'line' ? drop.parent : '';
     stageMove(profileId, pane.profile, refs(ids), parent ? { id: parent, title: title(parent) } : undefined);
-    update(profileId, { ticked: new Set() });
+    clear();
   };
 
   const onDrop = (drop: Drop) => {
@@ -64,9 +68,9 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
       unstageParent(profileId, back);
       stageParent(profileId, refs(changed.filter((id) => !back.includes(id))), parent ? { id: parent, title: title(parent) } : null);
     } else return;
-    update(profileId, { ticked: new Set() });
+    clear();
   };
 
   const second = to && { list: 'to', profile: to.profile, rows: to.data.chats };
-  startDrag(e, { list: to ? 'from' : 'chats', profile: profileId, ids, rows: data.chats, to: second, title, profileName, onDrop });
+  startDrag(e, { list, profile: profileId, ids, rows: data.chats, to: second, title, profileName, onDrop });
 }
