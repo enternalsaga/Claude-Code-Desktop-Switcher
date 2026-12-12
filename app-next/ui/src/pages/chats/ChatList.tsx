@@ -12,8 +12,9 @@ import { size } from '../../shell/format';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
-import { harnessOfAll, listOf, type MergedRow } from './all';
+import { harnessOfAll, listOf, type Harness, type MergedRow } from './all';
 import { CodexArchiveDialog } from './actions/CodexArchive';
+import { RelocateDialog, startRelocate } from './actions/Relocate';
 import { RowMenu } from './mirror/RowMenu';
 import { mirrorMarks, openRowMenu, ownerOf, useMirrorPins } from './mirror/store';
 import { sortGroups, type Values } from './sort';
@@ -114,8 +115,12 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
   );
 }
 
-function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean; to?: ToPane; mirror: Map<string, string> | null; marks?: (id: string) => Mark | undefined }) {
+function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks, harness }: { profileId: string; group: Group; state: ProfileChats; narrowed: boolean; to?: ToPane; mirror: Map<string, string> | null; marks?: (id: string) => Mark | undefined; harness: Harness }) {
   const { project, rows } = group;
+  // every chat drawn in the group, not only those the filters leave on screen
+  const relocate = project.missing && !to && harness !== 'agy'
+    ? { label: 'Relocate…', onSelect: () => void startRelocate(harness, state.data!.chats.filter((c) => c.project === project.key).map((c) => targetOf(profileId, c))) }
+    : undefined;
   // a search opens every group, so that no match stays out of sight
   const open = narrowed || !state.collapsed.has(project.key);
   return (
@@ -124,6 +129,7 @@ function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks }: 
       plain={!project.key}
       count={narrowed ? `${rows.length} of ${project.count}` : project.count}
       note={project.missing ? '(folder not found)' : undefined}
+      action={relocate}
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
@@ -166,11 +172,12 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
     <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : all ? (mirrored ? allMirrorCols : allCols) : mirrored ? mirrorCols : cols}
       head={to ? fromHead : all ? (mirrored ? allMirrorHead : allHead) : mirrored ? mirrorHead : head}
       sort={{ keys, choice: sorts.value[kind], onSort: (key) => toggleSort(kind, key) }}>
-      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marks) || state.sources.length > 0} to={to} mirror={mirror} marks={marks} />)}
+      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marks) || state.sources.length > 0} to={to} mirror={mirror} marks={marks} harness={harness} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
     {!to && <RowMenu />}
     {!to && <CodexArchiveDialog />}
+    {!to && <RelocateDialog />}
     </>
   );
 }

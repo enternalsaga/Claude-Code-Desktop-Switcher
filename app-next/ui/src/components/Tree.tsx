@@ -33,6 +33,8 @@ interface GroupProps {
   /** Shown in brackets, e.g. "212" or "3 of 212". */
   count: string | number;
   note?: string;
+  /** A button at the right of the band, beside the group's own toggle (not inside it). */
+  action?: { label: string; onSelect: () => void };
   /** Without the folder icon: the group of the chats that have no folder. */
   plain?: boolean;
   open: boolean;
@@ -40,16 +42,26 @@ interface GroupProps {
   children: ComponentChildren;
 }
 
-export function TreeGroup({ name, count, note, plain, open, onToggle, children }: GroupProps) {
+export function TreeGroup({ name, count, note, action, plain, open, onToggle, children }: GroupProps) {
+  const band = (
+    <button type="button" class="lg" aria-expanded={open} onClick={onToggle}>
+      <Icon name={open ? 'chevD' : 'chevR'} />
+      {!plain && <Icon name="folder" />}
+      <span>{name}</span>
+      <span class="ct">({count})</span>
+      {note && <span class="nf">{note}</span>}
+    </button>
+  );
   return (
     <>
-      <button type="button" class="lg" aria-expanded={open} onClick={onToggle}>
-        <Icon name={open ? 'chevD' : 'chevR'} />
-        {!plain && <Icon name="folder" />}
-        <span>{name}</span>
-        <span class="ct">({count})</span>
-        {note && <span class="nf">{note}</span>}
-      </button>
+      {action ? (
+        <div class="lgw">
+          {band}
+          <button type="button" class="btn lga" onClick={action.onSelect}>
+            {action.label}
+          </button>
+        </div>
+      ) : band}
       {open && children}
     </>
   );

@@ -25,6 +25,7 @@ public static class Registry
         StorageEndpoints.Register(calls);
         CodexEndpoints.Register(calls);
         CodexArchiveEndpoints.Register(calls);
+        CodexRelocateEndpoints.Register(calls);
         AntigravityEndpoints.Register(calls);
         McpEndpoints.Register(calls);
         StorageWriteEndpoints.Register(calls);

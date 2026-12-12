@@ -20,6 +20,8 @@
 .lg{display:flex;align-items:center;gap:6px;height:26px;padding:0 6px;background:var(--band);border-bottom:1px solid var(--line);font-weight:600;width:100%}
 .lg .ct{font-weight:400;color:var(--muted)}
 .nf{color:var(--warn);font-weight:400}
+.lgw{position:relative;min-width:var(--minw,0)}
+.lga{position:absolute;right:8px;top:2px;height:22px;padding:0 8px}
 .tm{font-family:var(--fm)}
 .r{text-align:right}
 .ttl{display:flex !important;align-items:center;gap:3px}

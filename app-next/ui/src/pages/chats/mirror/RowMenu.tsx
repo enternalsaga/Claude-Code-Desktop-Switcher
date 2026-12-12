@@ -2,6 +2,7 @@
 import { PointerMenu, type MenuEntry } from '../../../components/Menu';
 import { profiles } from '../../../shell/store';
 import { archiveFor } from '../actions/CodexArchive';
+import { blockOf, startRelocate } from '../actions/Relocate';
 import { useFileEntries } from '../actions/files';
 import { cliMenu, startRename } from '../actions/renaming';
 import { storageEntries } from '../actions/storage';
@@ -56,5 +57,8 @@ export function RowMenu() {
   const hide: MenuEntry[] = m.harness === 'codex'
     ? [{ label: 'Archive…', onSelect: () => (archiveFor.value = [{ profileId: m.profileId, chatId: m.chatId, title: m.title }]) }, 'separator']
     : [];
-  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files, 'separator', ...hide, ...storage]} onClose={() => (rowMenu.value = null)} />;
+  // UI-47: the row's own folder; a chat whose folder is there is refused with the reason
+  const row = [{ profileId: m.profileId, chatId: m.chatId, title: m.title }];
+  const folder: MenuEntry[] = [{ label: 'Choose folder…', disabled: blockOf(m.harness, row) || undefined, onSelect: () => void startRelocate(m.harness, row) }, 'separator'];
+  return <PointerMenu x={m.x} y={m.y} label={`Chat ${m.title}`} entries={[...entries(m), 'separator', ...files, 'separator', ...folder, ...hide, ...storage]} onClose={() => (rowMenu.value = null)} />;
 }

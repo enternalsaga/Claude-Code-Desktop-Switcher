@@ -222,6 +222,19 @@ export interface ChatsRefreshRequest {
   profileId: string;
 }
 
+export interface ChatsRelocateProfilesRequest {
+  items: RelocateItem[];
+}
+
+export interface ChatsRelocateRequest {
+  items: RelocateItem[];
+  folder: string;
+}
+
+export interface ChatsRelocateResult {
+  rows: RelocateResult[];
+}
+
 export interface ChatsRenameProfilesRequest {
   items: RenameItem[];
 }
@@ -266,6 +279,11 @@ export interface CodexChatsRefreshRequest {
   profileId: string;
 }
 
+export interface CodexChatsRelocateRequest {
+  items: CodexThreadRef[];
+  folder: string;
+}
+
 export interface CodexChatsRenameRequest {
   items: RenameItem[];
 }
@@ -285,6 +303,17 @@ export interface CodexMissingFindRequest {
 export interface CodexMissingRepairRequest {
   profileId: string;
   paths: string[];
+}
+
+export interface CodexRelocateResult {
+  rows: CodexRelocateRow[];
+}
+
+export interface CodexRelocateRow {
+  profileId: string;
+  chatId: string;
+  status: string;
+  reason: string;
 }
 
 export interface CodexRenameRequest {
@@ -721,6 +750,19 @@ export interface QuotaWindow {
   resetsAt: string | null;
 }
 
+export interface RelocateItem {
+  profileId: string;
+  chatId: string;
+}
+
+export interface RelocateResult {
+  profileId: string;
+  chatId: string;
+  status: string;
+  reason: string;
+  waitFor: string[] | null;
+}
+
 export interface RenameItem {
   profileId: string;
   chatId: string;
@@ -1119,6 +1161,8 @@ export interface Methods {
   'chats.pipeline.apply': { params: ChatsApplyRequest; result: JobStarted; job: BatchResult };
   'chats.pipeline.plan': { params: ChatsPlanRequest; result: JobStarted; job: BatchPlan };
   'chats.refresh': { params: ChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'chats.relocate': { params: ChatsRelocateRequest; result: ChatsRelocateResult };
+  'chats.relocate.profiles': { params: ChatsRelocateProfilesRequest; result: QueueProfiles };
   'chats.rename': { params: ChatsRenameRequest; result: ChatsRenameResult };
   'chats.rename.profiles': { params: ChatsRenameProfilesRequest; result: QueueProfiles };
   'chats.sizes': { params: ChatsSizesRequest; result: ChatSizesResult };
@@ -1130,6 +1174,7 @@ export interface Methods {
   'codexChats.archive': { params: CodexChatsArchiveRequest; result: CodexArchiveResult };
   'codexChats.list': { params: CodexChatsListRequest; result: ChatsListResult };
   'codexChats.refresh': { params: CodexChatsRefreshRequest; result: JobStarted; job: ChatsListResult };
+  'codexChats.relocate': { params: CodexChatsRelocateRequest; result: CodexRelocateResult };
   'codexChats.rename': { params: CodexChatsRenameRequest; result: ChatsRenameResult };
   'codexChats.sizes': { params: CodexChatsSizesRequest; result: ChatSizesResult };
   'codexMissing.find': { params: CodexMissingFindRequest; result: JobStarted; job: MissingList };

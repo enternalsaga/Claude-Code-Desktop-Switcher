@@ -8,6 +8,7 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy } from './actions/apply';
 import { archiveFor } from './actions/CodexArchive';
+import { blockOf, startRelocate } from './actions/Relocate';
 import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
 import { startRename } from './actions/renaming';
@@ -87,6 +88,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
   };
   const names = rows.map((c) => ({ profileId: profile.id, chatId: c.id, title: c.title }));
   const noRename = renameBlock(profile.harness as Harness, names);
+  const noFolder = blockOf(profile.harness as Harness, names);
   const openMerge = (mode: MergeMode) => (mergeFor.value = { profileId: profile.id, mode, chats: rows, data: state.data!, untick });
   const merges: MenuEntry[] = [
     { label: 'Into the newer', icon: 'merge', onSelect: () => openMerge('newer') },
@@ -106,7 +108,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     // Antigravity has no fork
     ...(profile.harness === 'agy' ? [] : [off('Fork in terminal', 'fork')]),
     'separator',
-    off('Choose folder…', 'folder'),
+    { label: 'Choose folder…', icon: 'folder', disabled: noFolder || undefined, onSelect: () => void startRelocate(profile.harness as Harness, names) },
     'separator',
     ...(profile.harness === 'codex' ? [needs('Archive…', 'archive', n > 0, () => (archiveFor.value = names)), 'separator' as const] : []),
     ...storageEntries(profile.harness as Harness, names),

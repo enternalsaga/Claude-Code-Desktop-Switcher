@@ -130,11 +130,17 @@ public sealed class ClaudeImport(SafeWriter writer, IProfileState state, string 
     {
         var text = File.ReadAllText(record);
         var old = ChatHead.Read(record)?.FirstValue(CwdKeys);
-        if (!string.IsNullOrEmpty(old))
-            text = text.Replace("\"" + old.Replace("\\", "\\\\") + "\"", "\"" + folder.Replace("\\", "\\\\") + "\"", StringComparison.OrdinalIgnoreCase);
+        text = ReplaceFolder(text, old, folder);
         foreach (var key in CwdKeys) text = JsonText.SetTopLevelString(text, key, folder) ?? text;
         File.WriteAllText(record, text, new UTF8Encoding(false));
     }
+
+    /// <summary>Every JSON string of the record that is exactly the old folder becomes the new one; nothing else changes.</summary>
+    internal static string ReplaceFolder(string text, string? old, string folder) =>
+        string.IsNullOrEmpty(old) ? text
+            : text.Replace("\"" + old.Replace("\\", "\\\\") + "\"", "\"" + folder.Replace("\\", "\\\\") + "\"", StringComparison.OrdinalIgnoreCase);
+
+    internal static string? FolderOf(ChatHead? head) => head?.FirstValue(CwdKeys);
 
     // the project folder of the working folder, else wherever this session's transcript already is
     internal static string ProjectFolder(string claudeHome, string cwd, string cli)

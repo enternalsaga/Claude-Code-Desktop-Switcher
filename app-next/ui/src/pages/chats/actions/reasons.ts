@@ -27,6 +27,11 @@ const reasons: Record<string, string> = {
   'transcript-in-use': 'A running profile has this chat too',
   'file-in-use': 'Another program has its file open',
   'already-archived': 'Already archived',
+  'folder-missing': 'The chosen folder is not there',
+  'folder-exists': 'Its folder exists',
+  'is-archived': 'It is archived: unarchive it on the Storage page first',
+  'no-folder': 'The chat records no folder',
+  'records-differ': 'Its records in the profiles name different folders',
 };
 
 export const reasonText = (reason: string) => reasons[reason] ?? reason;

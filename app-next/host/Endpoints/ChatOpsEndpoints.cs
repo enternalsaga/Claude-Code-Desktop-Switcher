@@ -14,6 +14,14 @@ public sealed record ChatsRenameResult(IReadOnlyList<RenameResult> Rows);
 /// <summary>UI-43: the profiles a queued rename of these rows waits for.</summary>
 [Bridge("chats.rename.profiles")] public sealed record ChatsRenameProfilesRequest(IReadOnlyList<RenameItem> Items) : IRequest<QueueProfiles>;
 
+/// <summary>UI-47: Claude chats whose folder is gone, pointed at an existing one. Writes at once; what is refused is told per row.</summary>
+[Bridge("chats.relocate", Write = true)] public sealed record ChatsRelocateRequest(IReadOnlyList<RelocateItem> Items, string Folder) : IRequest<ChatsRelocateResult>;
+
+public sealed record ChatsRelocateResult(IReadOnlyList<RelocateResult> Rows);
+
+/// <summary>UI-47: the profiles a relocation of these rows writes to, for its confirmation.</summary>
+[Bridge("chats.relocate.profiles")] public sealed record ChatsRelocateProfilesRequest(IReadOnlyList<RelocateItem> Items) : IRequest<QueueProfiles>;
+
 /// <summary>The next step of a handoff: the prompt onto the clipboard and the target profile opened (Start-HarnessHandoff).</summary>
 [Bridge("harness.handoff", Write = true)]
 public sealed record HarnessHandoffRequest(string Harness, string ProfileId, string Prompt, string? Url) : IRequest<ProfileRunResult>;
@@ -100,6 +108,8 @@ public static class ChatOpsEndpoints
     {
         calls.Handle<ChatsRenameRequest, ChatsRenameResult>(r => Task.Run(() => new ChatsRenameResult(pipeline().Rename(r.Items, cliFolders()))));
         calls.Handle<ChatsRenameProfilesRequest, QueueProfiles>(r => Task.Run(() => new QueueProfiles(pipeline().RenameProfiles(r.Items))));
+        calls.Handle<ChatsRelocateRequest, ChatsRelocateResult>(r => Task.Run(() => new ChatsRelocateResult(pipeline().Relocate(r.Items, r.Folder, cliFolders()))));
+        calls.Handle<ChatsRelocateProfilesRequest, QueueProfiles>(r => Task.Run(() => new QueueProfiles(pipeline().RelocateProfiles(r.Items))));
         calls.HandleJob<ChatsPlanRequest, BatchPlan>((r, _, cancel) => pipeline().BatchPlanAsync(r.Steps, cancel));
         calls.HandleJob<ChatsApplyRequest, BatchResult>((r, progress, cancel) => pipeline().BatchApplyAsync(r.Plan, progress, cancel));
     }
