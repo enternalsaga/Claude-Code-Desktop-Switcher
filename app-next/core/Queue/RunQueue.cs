@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 
 namespace Switcher.Core;
 
@@ -16,21 +17,24 @@ public sealed record QueueItemView(string Id, string Title, IReadOnlyList<QueueP
 public sealed class QueueRefusedException(string message) : Exception(message);
 
 /// <summary>
-/// UI-43: writes that wait until their profiles are closed. In memory only. Items that share a profile run in the order they
+/// UI-43: writes that wait until their profiles are closed. UI-44: with a <see cref="QueueStore"/> the waiting ones are kept in a
+/// file; the next start offers them (<see cref="Pending"/>) and nothing runs until each is answered. Items that share a profile run in the order they
 /// were added. Waiting is on the exit of the process the guard found, never a timer loop; after an exit the profile gets a
 /// moment to settle and is checked once more, so a helper or a reopened app is waited for in turn. A run holds the write lock.
 /// Nothing is ever closed here.
 /// </summary>
 public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Task> watch,
-    Func<TimeSpan, CancellationToken, Task> delay, WriteLock writes)
+    Func<TimeSpan, CancellationToken, Task> delay, WriteLock writes, QueueStore? store = null)
 {
     /// <summary>After a process exit: its helpers and last file writes get this long.</summary>
     // 3 s: Claude Desktop goes on writing records and its database for a moment after the process the guard saw has gone
     public static readonly TimeSpan Settle = TimeSpan.FromSeconds(3);
 
-    private sealed class Item(string id, string title, IReadOnlyList<QueueProfile> profiles)
+    private sealed class Item(string id, string title, IReadOnlyList<QueueProfile> profiles, JsonNode? payload, DateTime queuedAt)
     {
         public readonly string Id = id, Title = title;
+        public readonly JsonNode? Payload = payload;
+        public readonly DateTime QueuedAt = queuedAt;
         public readonly IReadOnlyList<QueueProfile> Profiles = profiles;
         public readonly CancellationTokenSource Cancel = new();
         public readonly TaskCompletionSource Ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,6 +43,10 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
     }
 
     private readonly List<Item> items = [];
+    private readonly object saving = new(); // taken before items, never inside it
+    private readonly List<SavedQueueItem> pending = [];
+    private bool loaded;
+    private volatile bool paused;
 
     public event Action? Changed;
 
@@ -55,8 +63,72 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
 
     private static bool Active(Item item) => item.State is "waiting" or "running";
 
-    /// <summary>The id of the new item. Throws <see cref="QueueRefusedException"/> when an app cannot be checked or watched.</summary>
-    public string Add(string title, IReadOnlyList<QueueProfile> profiles, Func<CancellationToken, Task<QueueOutcome>> run)
+    /// <summary>Windows is ending the session: nothing starts from now on, and the file keeps what waits.</summary>
+    public void Pause() => paused = true;
+
+    /// <summary>What an earlier run left and nobody has answered yet. Reads the file the first time.</summary>
+    public IReadOnlyList<SavedQueueItem> Pending
+    {
+        get { lock (saving) { Load(); return pending.ToList(); } }
+    }
+
+    /// <summary>Said when the file could not be read and was moved aside.</summary>
+    public string? Note { get; private set; }
+
+    /// <summary>Drops one saved item, or all of them when <paramref name="id"/> is null. How many.</summary>
+    public int Discard(string? id)
+    {
+        lock (saving)
+        {
+            Load();
+            var n = pending.RemoveAll(p => id is null || p.Id == id);
+            Save();
+            return n;
+        }
+    }
+
+    // the file is read before anything is written over it
+    private void Load()
+    {
+        if (loaded) return;
+        loaded = true;
+        if (store is null) return;
+        var (found, note) = store.Load();
+        pending.AddRange(found);
+        Note = note;
+    }
+
+    // pending ones first (older), then what waits now; only items given a payload are kept
+    private void Save()
+    {
+        if (store is null) return;
+        List<SavedQueueItem> waiting;
+        lock (items)
+            waiting = items.Where(i => i.State == "waiting" && i.Payload is not null)
+                .Select(i => new SavedQueueItem(i.Id, i.Title, i.Profiles, i.QueuedAt, i.Payload!)).ToList();
+        try { store.Save([.. pending, .. waiting]); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"host: queue: not saved: {ex.Message}");
+        }
+    }
+
+    private void Persist()
+    {
+        lock (saving)
+        {
+            Load();
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// The id of the new item. Throws <see cref="QueueRefusedException"/> when an app cannot be checked or watched.
+    /// <paramref name="payload"/> keeps the item for the next start; <paramref name="queuedAt"/> is when it was first queued;
+    /// <paramref name="resumes"/> is the saved item this one replaces.
+    /// </summary>
+    public string Add(string title, IReadOnlyList<QueueProfile> profiles, Func<CancellationToken, Task<QueueOutcome>> run,
+        JsonNode? payload = null, DateTime? queuedAt = null, string? resumes = null)
     {
         var open = false;
         foreach (var profile in profiles)
@@ -67,12 +139,18 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
             _ = Watch(profile, idle.Pids[0]);
             open = true;
         }
-        var item = new Item(Guid.NewGuid().ToString("N"), title, profiles);
+        var item = new Item(Guid.NewGuid().ToString("N"), title, profiles, payload, queuedAt ?? DateTime.UtcNow);
         Task[] earlier;
-        lock (items)
+        lock (saving)
         {
-            earlier = items.Where(i => Active(i) && Shares(i, item)).Select(i => i.Ended.Task).ToArray();
-            items.Add(item);
+            Load();
+            lock (items)
+            {
+                earlier = items.Where(i => Active(i) && Shares(i, item)).Select(i => i.Ended.Task).ToArray();
+                items.Add(item);
+            }
+            if (resumes is not null) pending.RemoveAll(p => p.Id == resumes);
+            Save();
         }
         Changed?.Invoke();
         _ = Task.Run(() => WaitAndRun(item, earlier, open, run));
@@ -90,6 +168,7 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
             if (item.State != "running") items.Remove(item);
         }
         item.Cancel.Cancel();
+        Persist();
         Changed?.Invoke();
         return true;
     }
@@ -127,6 +206,8 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
             while (true)
             {
                 cancel.ThrowIfCancellationRequested();
+                // Windows is ending: a profile it closed is no reason to run; the item stays in the file
+                if (paused) return;
                 if (Open(item) is { } open)
                 {
                     if (open.Idle.Reason != "running") throw new QueueRefusedException(Unchecked(open.Profile));
@@ -166,9 +247,11 @@ public sealed class RunQueue(Func<QueueProfile, IdleResult> check, Func<int, Tas
     {
         lock (items)
         {
-            if (!items.Contains(item)) return false;
+            if (paused || !items.Contains(item)) return false;
             item.State = "running";
         }
+        // a run that has begun is not offered again after a crash: it may have written half of it
+        Persist();
         Changed?.Invoke();
         return true;
     }

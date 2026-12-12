@@ -67,6 +67,7 @@ public sealed class TrayHost : IDisposable
     public void Watch(RunQueue watched)
     {
         queue = watched;
+        Microsoft.Win32.SystemEvents.SessionEnding += OnSessionEnding;
         watched.Changed += () =>
         {
             var ended = watched.Items.Where(i => i.State is "done" or "failed").ToList();
@@ -85,14 +86,17 @@ public sealed class TrayHost : IDisposable
         };
     }
 
-    // the queue is kept in memory only
+    // UI-44: the queue is kept in a file, so leaving only says that the next start asks about what waits
     private bool StayForQueue()
     {
-        if (queue?.Waiting is not (> 0 and var n)) return false;
-        var what = n == 1 ? "1 action waiting for a profile to close will be dropped" : $"{n} actions waiting for profiles to close will be dropped";
-        return MessageBox.Show(form, what + ". Exit anyway?", "SessionJanus", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-            MessageBoxDefaultButton.Button2) != DialogResult.Yes;
+        if (queue is null || queue.Waiting + queue.Pending.Count is not (> 0 and var n)) return false;
+        var what = n == 1 ? "1 action waiting for a profile to close is kept" : $"{n} actions waiting for profiles to close are kept";
+        return MessageBox.Show(form, what + " and will be offered again the next time SessionJanus starts. Nothing runs while it is closed. Exit?",
+            "SessionJanus", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes;
     }
+
+    // Windows is ending the session: the apps it closes must not set the queue off. The file keeps what waits.
+    private void OnSessionEnding(object? sender, Microsoft.Win32.SessionEndingEventArgs e) => queue?.Pause();
 
     /// <summary>Brings the window back from the tray or the taskbar.</summary>
     public static void Show(Form form)
@@ -110,6 +114,7 @@ public sealed class TrayHost : IDisposable
 
     public void Dispose()
     {
+        Microsoft.Win32.SystemEvents.SessionEnding -= OnSessionEnding;
         notify.Visible = false;
         notify.Dispose();
     }
@@ -117,7 +122,11 @@ public sealed class TrayHost : IDisposable
     private void OnClosing(object? sender, FormClosingEventArgs e)
     {
         // Windows shutting down is not asked about
-        if (e.CloseReason != CloseReason.UserClosing) return;
+        if (e.CloseReason != CloseReason.UserClosing)
+        {
+            if (e.CloseReason == CloseReason.WindowsShutDown) queue?.Pause();
+            return;
+        }
         if (exiting || !Switched("KeepInTray", whenMissing: true))
         {
             if (!StayForQueue()) return;

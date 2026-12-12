@@ -39,7 +39,7 @@ public class RunQueueTests
         return Task.FromResult(new QueueOutcome(true, name + " done"));
     };
 
-    private static async Task Until(Func<bool> done) => Assert.True(await Task.Run(() => SpinWait.SpinUntil(done, 5000)), "timed out");
+    private static Task Until(Func<bool> done) => TestWait.Until(done);
 
     private static QueueItemView Item(RunQueue queue, string title) => queue.Items.Single(i => i.Title == title);
 
@@ -219,7 +219,7 @@ public class RunQueueTests
         Assert.False(later.IsCompleted);
 
         run.SetResult(new(true, ""));
-        (await later.WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+        (await later.WaitAsync(TestWait.Guard)).Dispose();
     }
 
     [Fact]

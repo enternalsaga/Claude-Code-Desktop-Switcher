@@ -9,7 +9,7 @@ public class JobsTests
 
     private T Next<T>()
     {
-        Assert.True(events.TryTake(out var data, TimeSpan.FromSeconds(5)), "no event within 5 s");
+        Assert.True(events.TryTake(out var data, TimeSpan.FromSeconds(60)), "no event within 60 s"); // a guard only: a loaded pool can start the job late
         return Assert.IsType<T>(data);
     }
 

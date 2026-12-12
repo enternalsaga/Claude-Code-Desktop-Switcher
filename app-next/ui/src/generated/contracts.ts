@@ -691,6 +691,14 @@ export interface QueueChangedEvent {
   items: QueueEntry[];
 }
 
+export interface QueueDiscardRequest {
+  id: string | null;
+}
+
+export interface QueueDiscarded {
+  count: number;
+}
+
 export interface QueueEntry {
   id: string;
   title: string;
@@ -700,6 +708,18 @@ export interface QueueEntry {
   plan: BatchResult | null;
   rename: ChatsRenameResult | null;
   storage: StorageApplyView | null;
+}
+
+export interface QueuePendingEntry {
+  id: string;
+  title: string;
+  profiles: QueueProfile[];
+  queuedAt: string;
+}
+
+export interface QueuePendingView {
+  items: QueuePendingEntry[];
+  note: string | null;
 }
 
 export interface QueueProfile {
@@ -715,6 +735,15 @@ export interface QueueProfiles {
 export interface QueueRename {
   harness: string;
   items: RenameItem[];
+}
+
+export interface QueueResumeRequest {
+  id: string | null;
+}
+
+export interface QueueResumed {
+  queued: number;
+  refused: string[];
 }
 
 export interface QueueStorage {
@@ -1212,7 +1241,10 @@ export interface Methods {
   'profiles.updates': { params: undefined; result: ProfilesUpdates };
   'queue.add': { params: QueueAddRequest; result: QueueAdded };
   'queue.cancel': { params: QueueCancelRequest; result: JobCancelResult };
+  'queue.discard': { params: QueueDiscardRequest; result: QueueDiscarded };
   'queue.list': { params: undefined; result: QueueView };
+  'queue.pending': { params: undefined; result: QueuePendingView };
+  'queue.resume': { params: QueueResumeRequest; result: QueueResumed };
   'quota.all': { params: undefined; result: QuotaAllResult };
   'quota.refresh': { params: QuotaRefreshRequest; result: QuotaRefreshResult };
   'routing.openDefaultApps': { params: undefined; result: RoutingOpened };

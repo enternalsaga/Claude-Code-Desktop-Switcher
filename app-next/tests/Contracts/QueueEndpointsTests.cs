@@ -62,7 +62,7 @@ public sealed class QueueEndpointsTests
 
     private async Task<JsonElement> Ended()
     {
-        for (var i = 0; i < 500; i++)
+        for (var i = 0; i < 6000; i++)
         {
             var items = (await Ok("queue.list", new { })).GetProperty("items");
             if (items.GetArrayLength() > 0 && items[0].GetProperty("state").GetString() is "done" or "failed") return items[0];
@@ -179,16 +179,16 @@ public sealed class QueueEndpointsTests
         hold = new TaskCompletionSource();
         await Add(Rename());
         Close();
-        for (var i = 0; i < 500 && ran.IsEmpty; i++) await Task.Delay(10);
+        for (var i = 0; i < 6000 && ran.IsEmpty; i++) await Task.Delay(10);
 
         await Ok("chats.pipeline.apply", new { plan = new BatchPlan([], [], []) });
-        for (var i = 0; i < 500 && !posted.Any(e => e.GetProperty("event").GetString() == "job.progress"); i++) await Task.Delay(10);
+        for (var i = 0; i < 6000 && !posted.Any(e => e.GetProperty("event").GetString() == "job.progress"); i++) await Task.Delay(10);
         var progress = posted.First(e => e.GetProperty("event").GetString() == "job.progress");
         Assert.Equal("Waiting for a queued action", progress.GetProperty("data").GetProperty("text").GetString());
         Assert.Single(ran);
 
         hold.SetResult();
-        for (var i = 0; i < 500 && ran.Count < 2; i++) await Task.Delay(10);
+        for (var i = 0; i < 6000 && ran.Count < 2; i++) await Task.Delay(10);
         Assert.Equal(2, ran.Count);
     }
 

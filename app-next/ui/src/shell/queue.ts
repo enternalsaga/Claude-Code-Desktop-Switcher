@@ -1,6 +1,6 @@
 // UI-43: the host's queue of writes that wait for a profile to close. The host keeps it, so a reloaded page reads it again.
 import { signal } from '@preact/signals';
-import { BridgeFailure, call, on, type QueueAddRequest, type QueueEntry, type QueueProfile } from '../bridge';
+import { BridgeFailure, call, on, type QueueAddRequest, type QueueEntry, type QueuePendingEntry, type QueueProfile } from '../bridge';
 import { chatsId, refreshChats, stateOf } from '../pages/chats/store';
 import { allId } from '../pages/chats/all';
 import { active } from './queuePlan';
@@ -49,6 +49,32 @@ on('queue.changed', (data) => show(data.items));
 
 export async function readQueue() {
   show((await call('queue.list')).items);
+}
+
+// UI-44: what the last run left in the file. The host keeps the list, so a reloaded page asks again; nothing runs until answered.
+export const pending = signal<QueuePendingEntry[]>([]);
+export const pendingOpen = signal(false);
+
+export async function readPending() {
+  const view = await call('queue.pending');
+  pending.value = view.items;
+  pendingOpen.value = view.items.length > 0;
+  if (view.note) showNotice({ id: 'queue-note', kind: 'warn', text: view.note, dismiss: () => hideNotice('queue-note') });
+}
+
+/** Run or Discard one saved item, or all of them when no id is given. */
+export async function answerPending(action: 'resume' | 'discard', id?: string) {
+  try {
+    if (action === 'discard') await call('queue.discard', { id: id ?? null });
+    else {
+      const done = await call('queue.resume', { id: id ?? null });
+      if (done.refused.length) showNotice({ id: 'queue', kind: 'warn', text: done.refused.join(' '), dismiss: () => hideNotice('queue') });
+    }
+  } catch (error) {
+    showNotice({ id: 'queue', kind: 'warn', text: error instanceof BridgeFailure ? error.message : String(error), dismiss: () => hideNotice('queue') });
+  }
+  await readPending();
+  await readQueue();
 }
 
 /** False when the host refused it; the notice says why. */
