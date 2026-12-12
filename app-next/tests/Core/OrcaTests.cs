@@ -181,8 +181,28 @@ public sealed class OrcaTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, """{"ok":false}""")]
-    [InlineData(0, """{"ok":true,"result":{"outcome":"release_pending"}}""")]
+    [InlineData("""{"ok":true,"result":{"dispatchId":"ctx_1","state":"released","processAction":"none","archive":"transcript captured"}}""")]
+    [InlineData("""{"ok":true,"result":{"dispatchId":"ctx_1","state":"already_released","processAction":"none","archive":{"state":"retained"}}}""")]
+    public void AReleaseThatIsDoneGoesOn(string output)
+    {
+        var worker = Worker();
+        orca.Releases["ctx_1"] = new(0, output);
+        Assert.Empty(orca.Cleaner().Release(worker));
+    }
+
+    [Theory]
+    // retained: Orca released nothing, it owns no terminal or the tab was kept open
+    [InlineData(0, """{"ok":true,"result":{"dispatchId":"ctx_1","state":"retained","processAction":"none"}}""")]
+    [InlineData(0, """{"ok":true,"result":{"dispatchId":"ctx_1","state":"release_pending"}}""")]
+    [InlineData(0, """{"ok":true,"result":{"dispatchId":"ctx_1","state":"release_unknown"}}""")]
+    [InlineData(0, """{"ok":true,"result":{"dispatchId":"ctx_1","state":"something_new"}}""")]
+    [InlineData(0, """{"ok":true,"result":{"dispatchId":"ctx_1"}}""")]
+    [InlineData(0, """{"ok":true}""")]
+    [InlineData(0, """{"ok":false,"result":{"state":"released"}}""")]
+    [InlineData(1, """{"ok":false,"error":{"code":"dispatch_not_found"}}""")]
+    [InlineData(1, """{"ok":true,"result":{"state":"released"}}""")]
+    [InlineData(0, """not json "ok": released""")]
+    [InlineData(0, """["released"]""")]
     public void AReleaseThatIsNotDoneStops(int exit, string output)
     {
         var worker = Worker();

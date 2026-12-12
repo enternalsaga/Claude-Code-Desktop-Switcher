@@ -83,7 +83,7 @@ internal sealed class OrcaFixture : IDisposable
                 page = new { nextCursor = (string?)null },
             }),
             ["agent", "list", ..] => Ok(new { agents = AgentStates.Select(a => new { orcaSessionId = a.Key, state = a.Value.State, worktreeId = a.Value.Worktree }) }),
-            ["orchestration", "worker-release", "--dispatch", var id, ..] => Releases.TryGetValue(id, out var reply) ? reply : Ok(new { outcome = "already_released" }),
+            ["orchestration", "worker-release", "--dispatch", var id, ..] => Releases.TryGetValue(id, out var reply) ? reply : Ok(new { dispatchId = id, state = "already_released", processAction = "none", archive = "transcript captured" }),
             ["worktree", "rm", ..] => Ok(new { }),
             _ => null,
         };

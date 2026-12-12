@@ -52,7 +52,8 @@ public sealed class OrcaClean(Func<IReadOnlyList<string>, OrcaReply?> cli, Func<
         try
         {
             using var doc = JsonDocument.Parse(reply.Out);
-            return doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
                 && doc.RootElement.TryGetProperty("result", out var result) ? result.Clone() : null;
         }
         catch (JsonException) { return null; }
@@ -122,11 +123,10 @@ public sealed class OrcaClean(Func<IReadOnlyList<string>, OrcaReply?> cli, Func<
     {
         foreach (var dispatch in worker.Dispatches)
         {
-            var reply = cli(["orchestration", "worker-release", "--dispatch", dispatch.Id, "--json"]);
-            // only release_unknown exits 1; release_pending exits 0 and is not done yet
-            if (reply is not { Exit: 0 } || !reply.Out.Contains("\"ok\":", StringComparison.Ordinal)
-                || reply.Out.Contains("\"ok\":false", StringComparison.Ordinal) || reply.Out.Contains("\"ok\": false", StringComparison.Ordinal)
-                || reply.Out.Contains("release_pending", StringComparison.Ordinal) || reply.Out.Contains("release_unknown", StringComparison.Ordinal))
+            // an ok answer is not enough: "retained" released nothing (no terminal of Orca's, or a tab kept open and maybe being
+            // read), and "release_pending" is not done yet
+            if (Call("orchestration", "worker-release", "--dispatch", dispatch.Id) is not { } result
+                || Text(result, "state") is not ("released" or "already_released"))
                 return $"Orca did not release the dispatch {dispatch.Id}; nothing was deleted.";
         }
         return "";
