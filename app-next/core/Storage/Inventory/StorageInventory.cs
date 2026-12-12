@@ -89,7 +89,7 @@ public static partial class StorageInventory
     private static partial Regex NotInKey();
 
     public static StorageInventoryResult Get(StorageRoots roots, ScanCache? cache = null, IProgress<CoreProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool folderTotals = true)
     {
         var watch = Stopwatch.StartNew();
         var scan = new Scan(cache ?? new ScanCache(), progress, [], ct);
@@ -111,10 +111,13 @@ public static partial class StorageInventory
             }
             folders.Add(new StorageProfileFolder(harness, id, name, data, sessionRoot, bytes, files, isDefault));
         }
-        scan.Expect("folders", 0);
-        foreach (var p in roots.ClaudeProfiles) Folder("claude", p.Id, p.Name, p.DataDir, p.SessionRoot, p.IsDefault);
-        foreach (var p in roots.CodexHomes) Folder("codex", p.Id, p.Name, p.Home, "", Same.Equals(p.Id, "Default"));
-        foreach (var p in roots.AgyDirs) Folder("antigravity", p.Id, p.Name, p.Home, "", false);
+        if (folderTotals) // walks every profile folder whole: left out by a caller that shows no per-profile size (UI-50D)
+        {
+            scan.Expect("folders", 0);
+            foreach (var p in roots.ClaudeProfiles) Folder("claude", p.Id, p.Name, p.DataDir, p.SessionRoot, p.IsDefault);
+            foreach (var p in roots.CodexHomes) Folder("codex", p.Id, p.Name, p.Home, "", Same.Equals(p.Id, "Default"));
+            foreach (var p in roots.AgyDirs) Folder("antigravity", p.Id, p.Name, p.Home, "", false);
+        }
 
         var cancelled = ct.IsCancellationRequested;
         if (!cancelled) scan.Cache.RemoveUnseen();

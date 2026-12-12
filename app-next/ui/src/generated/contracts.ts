@@ -607,6 +607,10 @@ export interface MissingRepairRequest {
   paths: string[];
 }
 
+export interface OpenStorageEvent {
+  filter: string;
+}
+
 export interface PathRoot {
   name: string;
   path: string;
@@ -1371,4 +1375,5 @@ export interface Events {
   'job.progress': JobProgressEvent;
   'queue.changed': QueueChangedEvent;
   'quota.changed': QuotaChangedEvent;
+  'storage.open': OpenStorageEvent;
 }

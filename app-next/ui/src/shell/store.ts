@@ -74,6 +74,14 @@ function setQuota(key: string, quota: ProfileQuota) {
 
 const quotaNotice = (key: string) => `quota-${key}`;
 
+/** The filter of a "-Open storage" not yet taken by the Storage page (UI-50D). */
+export const storageAsked = signal<string | null>(null);
+
+on('storage.open', ({ filter }) => {
+  page.value = 'storage';
+  storageAsked.value = filter;
+});
+
 // Claude recorded a new reading after the click
 on('quota.changed', ({ profileKey, quota }) => {
   setQuota(profileKey, quota);

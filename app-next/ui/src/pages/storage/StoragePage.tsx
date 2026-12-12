@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { clickRow, hiddenOf, lit, noTextSelect, tickBox, tickedText, useSelectionKeys, type Picks } from '../../components/selection';
 import { size } from '../../shell/format';
+import { storageAsked } from '../../shell/store';
 import { clock } from '../../shell/time';
 import { sortBy } from '../chats/sort';
 import { loadSorts, sorts, toggleSort } from '../chats/sorts';
@@ -159,6 +160,14 @@ export function StoragePage() {
   const set = (part: Partial<Filter>) => setFilter((f) => ({ ...f, ...part }));
   useEffect(() => void loadTarget(), []);
   useEffect(() => void loadSorts(), []);
+  const asked = storageAsked.value;
+  useEffect(() => {
+    if (asked === null) return;
+    storageAsked.value = null;
+    show(asked === 'archive' ? 'archived' : 'live');
+    // 'compact': the chats idle long enough, which "Compact idle chats…" then takes
+    setFilter({ ...noFilter, harness: asked === 'gemini' ? 'gemini' : '', idleDays: asked === 'compact' ? 30 : 0 });
+  }, [asked]);
 
   const view = scan.value;
   useEffect(() => void loadCompacted(), [view?.scannedAt]);

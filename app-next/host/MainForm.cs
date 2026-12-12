@@ -77,6 +77,15 @@ public sealed class MainForm : Form
         else tray.AddAccount();
     }
 
+    private string? openStorage;
+
+    /// <summary>Shows the Storage page with a filter ("-Open storage", UI-50D), as soon as the page is there to hear it.</summary>
+    public void OpenStorage(string filter)
+    {
+        if (pageShown) calls?.Emit(new OpenStorageEvent(filter));
+        else openStorage = filter;
+    }
+
     /// <summary>
     /// With -Tray the first show is refused, so the window stays in the notification area; the page is still loaded, because
     /// the tray menu works through its bridge. Load and Shown come when the window is first opened.
@@ -160,6 +169,8 @@ public sealed class MainForm : Form
                 if (pageShown) return; // also after a failed load, so that the browser's error page can be read
                 pageShown = true;
                 splash.Visible = false;
+                if (openStorage is { } filter) calls.Emit(new OpenStorageEvent(filter)); // the page's script has run by now
+                openStorage = null;
                 Console.WriteLine($"host: page shown after {started.ElapsedMilliseconds} ms");
             };
             core.Navigate(url);
@@ -174,6 +185,9 @@ public sealed class MainForm : Form
         }
     }
 }
+
+/// <summary>Show the Storage page; Filter is '', chat, gemini, archive or compact.</summary>
+[BridgeEvent("storage.open")] public sealed record OpenStorageEvent(string Filter);
 
 public static class AppPaths
 {

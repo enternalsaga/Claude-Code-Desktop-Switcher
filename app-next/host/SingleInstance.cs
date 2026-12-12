@@ -85,6 +85,15 @@ public sealed class SingleInstance : IDisposable
         catch (Exception ex) when (ex is IOException or JsonException) { Console.WriteLine($"host: forwarded launch: {ex.Message}"); }
     }
 
+    // no profile has a "?" in its name, so this is never one
+    private const string Open = "?open-storage:";
+
+    /// <summary>What is handed over for "-Open storage"; <see cref="OpenFilter"/> reads it back.</summary>
+    public static string OpenRequest(string filter) => Open + filter;
+
+    /// <summary>The filter of an open request, or null when what was handed over is something else.</summary>
+    public static string? OpenFilter(string forwarded) => forwarded.StartsWith(Open, StringComparison.Ordinal) ? forwarded[Open.Length..] : null;
+
     /// <summary>
     /// Hands "-Launch <paramref name="value"/>" to the running instance. False when there is none to take it, and this process
     /// then launches itself; <paramref name="failure"/> is the message to show.
