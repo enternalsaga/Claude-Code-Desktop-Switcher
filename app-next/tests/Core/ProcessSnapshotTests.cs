@@ -29,7 +29,7 @@ public sealed class ProcessSnapshotTests
         P(10, "claude.exe", "\"Claude.exe\" --user-data-dir=C:\\prof\\Work", Desktop),
         P(11, "Claude.exe", "Claude.exe --type=renderer", Desktop, 10),
         P(12, "claude.exe", "claude --resume", @"C:\u\.local\bin\claude.exe"),
-        P(13, "node.exe", @"node C:\x\claude-code\cli.js", @"C:\node\node.exe"),
+        P(13, "node.exe", @"node C:\x\@anthropic-ai\claude-code\cli.js", @"C:\node\node.exe"),
         P(14, "node.exe", "node server.js", @"C:\node\node.exe"),
         P(15, "notclaude.exe", "claude-code", @"C:\x\notclaude.exe"),
         P(20, "ChatGPT.exe", "ChatGPT.exe", @"C:\Program Files\WindowsApps\OpenAI.Codex_1\ChatGPT.exe"),

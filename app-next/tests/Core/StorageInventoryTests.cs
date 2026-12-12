@@ -173,4 +173,25 @@ public sealed class StorageInventoryTests : IDisposable
         Assert.Equal([@"D:\a", "*"], ClaudeCliFolders.Find(processes, desktop, id => id == 10 ? @"D:\a" : throw new InvalidOperationException()));
         Assert.Equal(Environment.CurrentDirectory.TrimEnd('\\'), ClaudeCliFolders.Read(Environment.ProcessId).TrimEnd('\\'), ignoreCase: true);
     }
+
+    [Theory]
+    // our own MCP server, matched through the name of the repository (UI-49)
+    [InlineData(@"node H:\AI_Software\Claude-Code-Desktop-Switcher\mcp\harness-transcripts\server.mjs", false)]
+    [InlineData(@"node D:\work\claude-code-desktop\server.js", false)]
+    [InlineData(@"node D:\work\claude-code\server.js", false)]
+    [InlineData(@"node C:\npm\node_modules\@anthropic-ai\claude-code-desktop\cli.js", false)]
+    // npm global, as the claude.cmd shim starts it
+    [InlineData(@"""C:\Program Files\nodejs\node.exe""  ""C:\Users\u\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\cli.js""", true)]
+    [InlineData("node C:/Users/u/AppData/Roaming/npm/node_modules/@anthropic-ai/claude-code/cli.js", true)]
+    // npx cache
+    [InlineData(@"node C:\Users\u\AppData\Local\npm-cache\_npx\0a1b2c\node_modules\.bin\\..\@Anthropic-AI\Claude-Code\cli.js", true)]
+    [InlineData("node C:/Users/u/AppData/Local/npm-cache/_npx/0a1b2c/node_modules/@anthropic-ai/claude-code/cli.js", true)]
+    // the wrapper that the current package ships beside its native binary
+    [InlineData(@"node C:\npm\node_modules\@anthropic-ai\claude-code\cli-wrapper.cjs --resume", true)]
+    public void A_node_process_is_a_CLI_only_when_it_runs_the_Claude_Code_package(string line, bool cli)
+    {
+        var processes = new Processes(("node.exe", new(11, 1, line, @"C:\n\node.exe")));
+
+        Assert.Equal(cli ? [@"D:\a"] : [], ClaudeCliFolders.Find(processes, new Regex("^x:"), _ => @"D:\a"));
+    }
 }

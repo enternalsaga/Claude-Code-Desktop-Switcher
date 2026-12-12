@@ -8,8 +8,8 @@ namespace Switcher.Core;
 
 /// <summary>
 /// Storage.CliProcess.ps1: the working folders of the running Claude Code CLIs, which the storage guard keeps hands off. A CLI
-/// is a claude.exe that is not the desktop app, or a node.exe whose command line names claude-code. A folder that cannot be
-/// read gives '*', which blocks every Claude session.
+/// is a claude.exe that is not the desktop app, or a node.exe that runs a file of the @anthropic-ai/claude-code package. A
+/// folder that cannot be read gives '*', which blocks every Claude session.
 /// </summary>
 public static class ClaudeCliFolders
 {
@@ -19,7 +19,8 @@ public static class ClaudeCliFolders
         var found = new List<string>();
         var clis = processes.Find("claude.exe")
             .Where(p => !(p.CommandLine ?? "").Contains("--type=") && !(p.ExecutablePath is { Length: > 0 } exe && desktopExe.IsMatch(exe)))
-            .Concat(processes.Find("node.exe").Where(p => (p.CommandLine ?? "").Contains("claude-code", StringComparison.OrdinalIgnoreCase)));
+            // the package itself, not any path that merely says claude-code (a repository, our own MCP server: UI-49)
+            .Concat(processes.Find("node.exe").Where(p => Regex.IsMatch(p.CommandLine ?? "", @"[\\/]@anthropic-ai[\\/]claude-code[\\/]", RegexOptions.IgnoreCase)));
         foreach (var p in clis)
         {
             string folder;
