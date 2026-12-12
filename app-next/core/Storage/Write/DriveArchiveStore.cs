@@ -25,6 +25,9 @@ public sealed partial class DriveArchiveStore(string syncRoot, string machineId,
 
     private readonly SyncFiles files = new(retryDelayMs);
 
+    /// <summary>The sync folder the archives are written under.</summary>
+    public string Root => syncRoot;
+
     private static string RelPath(string machine, string harness, string sessionKey, string archiveId) =>
         $"archives/{machine}/{harness}/{ArchiveFile.KeySafe(sessionKey)}{(archiveId.Length > 0 ? "." + archiveId : "")}.harchive.zip.enc";
 

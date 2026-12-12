@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -36,6 +37,28 @@ public static partial class ArchiveFile
     public static string NewId(DateTimeOffset now) => now.UtcDateTime.ToString("yyyyMMdd'T'HHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
 
     public static string KeySafe(string key) => key.Replace(':', '_');
+
+    // the name Create gives a zip it is still writing
+    [GeneratedRegex(@"\.harchive\.zip\.tmp-[0-9a-f]{32}\z")]
+    private static partial Regex TempZip();
+
+    /// <summary>Removes the half-written zips a crash left in our work folder (cleanup_partials of archive.py); nothing else.</summary>
+    public static int RemoveStaleTemps(string workDir)
+    {
+        if (!Directory.Exists(workDir)) return 0;
+        var removed = 0;
+        foreach (var path in Directory.GetFiles(workDir).Where(p => TempZip().IsMatch(p)))
+        {
+            try
+            {
+                File.Delete(path);
+                removed++;
+            }
+            // still being written: it is not stale
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return removed;
+    }
 
     public static string Sha256(string path)
     {
@@ -108,9 +131,31 @@ public static partial class ArchiveFile
         }
     }
 
+    /// <summary>Free bytes for this user where <paramref name="folder"/> is or will be; null when Windows does not say.</summary>
+    public static long? FreeBytes(string folder)
+    {
+        // the folder may not be made yet
+        for (var at = Path.GetFullPath(folder); at is not null; at = Path.GetDirectoryName(at))
+            if (Directory.Exists(at)) return GetDiskFreeSpaceEx(at, out var free, out _, out _) ? (long)free : null;
+        return null;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetDiskFreeSpaceEx(string folder, out ulong freeToCaller, out ulong total, out ulong free);
+
+    // a zip of JSONL is far smaller than the chat, so a quarter of its bytes is room enough (archive.py)
+    private static void AssertRoom(long bytes, string?[] folders, Func<string, long?> freeBytes)
+    {
+        var need = (bytes + 3) / 4;
+        foreach (var folder in folders)
+            if (folder is not null && freeBytes(folder) is { } free && free < need)
+                throw new StorageException($"archive-low-space: {free / 1048576.0:N1} MB free at {folder}, and {need / 1048576.0:N1} MB are needed to archive this chat.");
+    }
+
     /// <summary>Builds &lt;outDir&gt;\&lt;key&gt;.&lt;archiveId&gt;.harchive.zip. Changes nothing it archives.</summary>
+    /// <param name="storeFolder">Where the zip will be kept, when that is a folder: it needs the room too.</param>
     public static BuiltArchive Create(StorageSession session, string outDir, string machineId, string archiveId, DateTimeOffset now,
-        ArchiveLimits? limits = null)
+        ArchiveLimits? limits = null, Func<string, long?>? freeBytes = null, string? storeFolder = null)
     {
         limits ??= new ArchiveLimits();
         var restore = RestoreInfo(session);
@@ -119,6 +164,7 @@ public static partial class ArchiveFile
         if (total > limits.MaxBytes)
             throw new StorageException($"archive-too-large: {total / 1073741824.0:N1} GB is over the {limits.MaxBytes / 1073741824.0:N1} GB limit for one archive.");
         if (files.Count > limits.MaxEntries) throw new StorageException($"archive-too-large: {files.Count} files is over the limit of {limits.MaxEntries} for one archive.");
+        AssertRoom(total, [outDir, storeFolder], freeBytes ?? FreeBytes);
         Directory.CreateDirectory(outDir);
         var final = Path.Combine(outDir, $"{KeySafe(session.Key)}.{archiveId}.harchive.zip");
         var tmp = final + ".tmp-" + Guid.NewGuid().ToString("N");
@@ -136,7 +182,8 @@ public static partial class ArchiveFile
                     using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     var written = file.LastWriteTimeUtc.Ticks;
                     using (var source = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    using (var target = zip.CreateEntry(name, CompressionLevel.Fastest).Open())
+                    // not SmallestSize: over 3x slower than Fastest on JSONL, and no smaller than this
+                    using (var target = zip.CreateEntry(name, CompressionLevel.Optimal).Open())
                         for (int read; (read = source.Read(buffer)) > 0; size += read)
                         {
                             sha.AppendData(buffer, 0, read);

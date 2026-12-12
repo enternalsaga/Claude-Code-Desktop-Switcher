@@ -45,7 +45,11 @@ internal static class Program
             return Task.CompletedTask;
         });
         // a development run never deletes anything by itself
-        if (options.DevUrl is null) QuarantineHost.StartPurging();
+        if (options.DevUrl is null)
+        {
+            QuarantineHost.StartPurging();
+            _ = Task.Run(StorageWriteEndpoints.RemoveStaleTemps);
+        }
         Application.Run(form);
     }
 

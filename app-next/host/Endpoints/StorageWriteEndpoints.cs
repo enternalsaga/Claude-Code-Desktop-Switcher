@@ -381,6 +381,11 @@ public static partial class StorageWriteEndpoints
 
     // ---- this computer -----------------------------------------------------------------------------------------------------
 
+    private static string WorkFolder(InstallFolders folders) => Path.Combine(folders.LocalAppData, "ClaudeProfiles", ".switcher", "storage-work");
+
+    /// <summary>At the start of the real app only: nothing of this process is being archived then.</summary>
+    public static void RemoveStaleTemps() => ArchiveFile.RemoveStaleTemps(WorkFolder(InstallFolders.Current()));
+
     private static StorageWriteContext Here()
     {
         var folders = InstallFolders.Current();
@@ -447,7 +452,7 @@ public static partial class StorageWriteEndpoints
             return StorageGuard.ThisComputer(() => sync.Accounts(), rpc.Call) with { Quarantine = QuarantineHost.Store };
         }
 
-        return new(read.Roots, read.CachePath, Path.Combine(home, "storage-work"), settings, Machine, Running, Target, read.Archives,
+        return new(read.Roots, read.CachePath, WorkFolder(folders), settings, Machine, Running, Target, read.Archives,
             () => Drive() is not null, () => installed.Value.Keys.ToList(),
             (tool, prompt, folder, cancel) => StorageSummarizer.Cli(installed.Value)(tool, prompt, folder, cancel),
             machine => Drive() is { } d

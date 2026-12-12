@@ -11,7 +11,7 @@ public sealed record StorageResult(string Key, bool Ok, bool Skipped, string Rea
 /// Archive and delete (Invoke-StorageArchive). Per session: guard, build, check, store, check the stored copy, index, and
 /// only then remove the original. One that fails or is skipped does not stop the rest; cancel stops before the next one.
 /// </summary>
-public sealed class StorageArchiver(StorageRoots roots, StorageMachine machine, string workDir)
+public sealed class StorageArchiver(StorageRoots roots, StorageMachine machine, string workDir, Func<string, long?>? freeBytes = null)
 {
     private readonly StorageRemover remover = new(roots, machine);
 
@@ -28,7 +28,14 @@ public sealed class StorageArchiver(StorageRoots roots, StorageMachine machine, 
             string where;
             try
             {
-                built = ArchiveFile.Create(session, workDir, machineId, ArchiveFile.NewId(machine.Now), machine.Now);
+                var storeFolder = store switch
+                {
+                    LocalArchiveStore local => local.MonthFolder(session.Harness),
+                    DriveArchiveStore drive => drive.Root,
+                    _ => null,
+                };
+                built = ArchiveFile.Create(session, workDir, machineId, ArchiveFile.NewId(machine.Now), machine.Now,
+                    freeBytes: freeBytes, storeFolder: storeFolder);
                 zipBuilt?.Invoke(built.ZipPath);
                 where = store.Put(built, session, workDir, placed);
             }
