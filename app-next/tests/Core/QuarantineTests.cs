@@ -375,7 +375,7 @@ public sealed class QuarantineTests : IDisposable
         var group = Assert.Single(store.Groups());
         Assert.True(group.Elsewhere);
         var refused = Assert.Throws<StorageException>(() => store.Restore("one", _ => null));
-        Assert.Contains("already purged, or is in progress in another app", refused.Message);
+        Assert.Contains("already purged, or in progress in another app", refused.Message);
         now = now.AddMinutes(30);
         Assert.Equal(new PurgeOutcome(0, 0), store.PurgeNow("PURGE"));
 
@@ -396,19 +396,86 @@ public sealed class QuarantineTests : IDisposable
         Directory.Move(e.Item, claim);
         now = now.AddMinutes(61);
 
-        if (verb == "restoring")
+        // the dead holder's claim does not hide the chat
+        var group = Assert.Single(store.Groups());
+        Assert.False(group.Partial || group.Elsewhere);
+        store.Restore("one", _ => null);
+
+        Assert.True(File.Exists(original));
+        Assert.False(Directory.Exists(claim) || File.Exists(e.ManifestPath));
+        // the new claim is named after the item, not after the claim it takes over
+        Assert.Contains(log, l => l.EndsWith($" as {e.Item}.restoring-sessionjanus-{Environment.ProcessId}"));
+    }
+
+    [Fact]
+    public void APurgeTakesOverAStaleClaimUnderACleanName()
+    {
+        now = DateTimeOffset.UtcNow;
+        var store = Store();
+        var (_, e) = One(store);
+        Directory.Move(e.Item, e.Item + ".purging-sessionjanus-999999");
+        now = now.AddMinutes(61);
+
+        Assert.Equal(new PurgeOutcome(1, 0), store.PurgeNow("PURGE"));
+
+        Assert.Contains(log, l => l.EndsWith($" as {e.Item}.purging-sessionjanus-{Environment.ProcessId}"));
+        Assert.Empty(Directory.GetDirectories(Root));
+    }
+
+    [Fact]
+    public void WhatADeadPurgePartlyDeletedIsNotRestored()
+    {
+        now = DateTimeOffset.UtcNow;
+        var store = Store();
+        var folder = Path.Combine(f.Projects, "D--p", "two");
+        NewFile(Path.Combine(folder, "a.txt"));
+        NewFile(Path.Combine(folder, "b.txt"));
+        store.Move(store.NewBatch(), "two", "Two", [folder]);
+        var e = Assert.Single(store.Entries());
+        var claim = e.Item + ".purging-diskatlas-4242";
+        Directory.Move(e.Item, claim);
+        File.Delete(Path.Combine(claim, "two", "a.txt"));
+        now = now.AddMinutes(61);
+
+        Assert.Contains("already deleted", Assert.Throws<StorageException>(() => store.Restore("two", _ => null)).Message);
+
+        // given back its own name, marked, and still there for the purge
+        Assert.True(File.Exists(Path.Combine(e.Item, "two", "b.txt")));
+        Assert.False(Directory.Exists(folder));
+        Assert.True(Assert.Single(store.Groups()).Partial);
+        Assert.Equal(new PurgeOutcome(1, 0), store.PurgeNow("PURGE"));
+    }
+
+    // another process holds the folder the way a claim does (DELETE access, delete not shared): ours must not get it
+    [Fact]
+    public void AClaimHeldOpenByAnotherProcessStopsRestoreAndPurge()
+    {
+        var store = Store();
+        var (original, e) = One(store);
+        var script = $$"""
+            Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode)] public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string n, uint a, uint s, IntPtr p, uint d, uint f, IntPtr t);'
+            $h = [W.K]::CreateFileW('{{e.Item.Replace("'", "''")}}', 0x10000, 3, [IntPtr]::Zero, 3, 0x02200000, [IntPtr]::Zero)
+            if ($h.IsInvalid) { 'failed' } else { 'held' }
+            [void][Console]::ReadLine()
+            $h.Dispose()
+            """;
+        using var other = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)))
+            { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        try
         {
-            store.Restore("one", _ => null);
-            Assert.True(File.Exists(original));
+            Assert.Equal("held", other.StandardOutput.ReadLine());
+            Assert.Contains("in progress in another app", Assert.Throws<StorageException>(() => store.Restore("one", _ => null)).Message);
+            Assert.Equal(new PurgeOutcome(0, 0), store.PurgeNow("PURGE"));
+            Assert.True(File.Exists(Path.Combine(e.Item, "one.jsonl")) && File.Exists(e.ManifestPath));
+            Assert.False(File.Exists(original));
         }
-        else
+        finally
         {
-            // a purge that died may have deleted a part
-            Assert.Contains("already deleted", Assert.Throws<StorageException>(() => store.Restore("one", _ => null)).Message);
-            Assert.Equal(new PurgeOutcome(1, 0), store.PurgeNow("PURGE"));
+            other.StandardInput.WriteLine();
+            other.WaitForExit();
         }
 
-        Assert.False(Directory.Exists(claim) || File.Exists(e.ManifestPath));
+        Assert.Equal(new PurgeOutcome(1, 0), store.PurgeNow("PURGE"));
     }
 
     [Fact]
@@ -419,7 +486,7 @@ public sealed class QuarantineTests : IDisposable
         Directory.Delete(e.Item, true);
 
         Assert.True(Assert.Single(store.Groups()).Elsewhere);
-        Assert.Contains("already purged", Assert.Throws<StorageException>(() => store.Restore("one", _ => null)).Message);
+        Assert.Contains("already purged, or in progress in another app", Assert.Throws<StorageException>(() => store.Restore("one", _ => null)).Message);
 
         now = now.AddDays(15);
         Assert.Equal(new PurgeOutcome(0, 0), store.Purge());

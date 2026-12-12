@@ -15,7 +15,7 @@ public sealed record PurgeOutcome(int Purged, int Partial);
 // restore, list and purge: the ways out of the quarantine
 public sealed partial class QuarantineStore
 {
-    private const string AlreadyTaken = "it was already purged, or is in progress in another app";
+    private const string AlreadyTaken = "already purged, or in progress in another app";
 
     /// <summary>The chats of this app that have a manifest. Items of DiskAtlas are not listed.</summary>
     public IReadOnlyList<QuarantineGroup> Groups() => Entries()
@@ -23,7 +23,7 @@ public sealed partial class QuarantineStore
         .Select(e => (Entry: e, HeldAt(e).State))
         .GroupBy(x => x.Entry.Group)
         .Select(g => new QuarantineGroup(g.Key, g.First().Entry.Label, g.Sum(x => x.Entry.Bytes), g.Min(x => x.Entry.PurgeAfter),
-            g.Any(x => x.Entry.Partial || x.State == Hold.StalePurge), g.Any(x => x.State == Hold.Elsewhere),
+            g.Any(x => x.Entry.Partial), g.Any(x => x.State == Hold.Elsewhere),
             [.. g.Select(x => x.Entry.OriginalPath)]))
         .OrderBy(g => g.PurgeAfter)
         .ToList();
@@ -37,7 +37,7 @@ public sealed partial class QuarantineStore
         lock (gate)
         {
             var entries = Entries().Where(e => e.Source == OurSource && e.Group == group && group.Length > 0).ToList();
-            if (entries.Count == 0) throw new StorageException("restore-refused: that item is no longer in the quarantine.");
+            if (entries.Count == 0) throw new StorageException($"restore-refused: {AlreadyTaken}.");
             var held = entries.Select(e => (Entry: e, Path: CheckRestore(e, refusal))).ToList();
 
             var claimed = new List<(QuarantineEntry Entry, string Claim)>();
@@ -50,6 +50,7 @@ public sealed partial class QuarantineStore
                     // a purge may have had it between the look and the claim
                     if (Read(e.ManifestPath) is not { } now || new QuarantineEntry(e.Root, e.RunDir, e.Number, e.ManifestPath, e.Item, now).Partial)
                         throw new StorageException($"restore-refused: {AlreadyTaken}.");
+                    CheckClaimed(e, path, claimed[^1].Claim);
                 }
                 foreach (var (e, claim) in claimed)
                 {
@@ -76,13 +77,24 @@ public sealed partial class QuarantineStore
         }
     }
 
+    // what only the claimed folder can tell, now that nobody else can change it
+    private void CheckClaimed(QuarantineEntry e, string held, string claim)
+    {
+        if (IsLink(File.GetAttributes(Extended(claim)))) throw new StorageException("restore-refused: its folder is a junction or link.");
+        // taken over from a purge that died: it comes back only when nothing of it was deleted
+        if (!Path.GetFileName(held).StartsWith(e.Number + ".purging-", StringComparison.OrdinalIgnoreCase)) return;
+        if (Measure(Path.Combine(claim, Path.GetFileName(Path.GetFullPath(e.OriginalPath)))).Bytes >= e.Bytes) return;
+        MarkPartial(e);
+        throw new StorageException("restore-refused: a part of this chat was already deleted.");
+    }
+
     // the folder to claim, once nothing speaks against the restore
     private string CheckRestore(QuarantineEntry e, Func<string, string?> refusal)
     {
         static StorageException No(string why) => new($"restore-refused: {why}.");
         var (state, held) = HeldAt(e);
         if (state == Hold.Elsewhere) throw No(AlreadyTaken);
-        if (e.Partial || state == Hold.StalePurge) throw No("a part of this chat was already deleted");
+        if (e.Partial) throw No("a part of this chat was already deleted");
         if (Refusal(e, held) is { } astray)
         {
             probes.Log($"quarantine: restore refused for {e.ManifestPath}: {astray}");
@@ -92,7 +104,7 @@ public sealed partial class QuarantineStore
         if (original.Length == 0 || !Path.IsPathFullyQualified(original) || original.Split('\\', '/').Contains("..")) throw No("the manifest names no usable path");
         var full = Path.GetFullPath(original);
         if (refusal(full) is { Length: > 0 } why) throw No(why);
-        if (!Exists(Path.Combine(held!, Path.GetFileName(full)))) throw No($"{full} is no longer in the quarantine");
+        if (!Exists(Path.Combine(held!, Path.GetFileName(full)))) throw No(AlreadyTaken);
         if (Exists(full)) throw No($"{full} exists again");
         var parent = Path.GetDirectoryName(full);
         if (parent is null || !Directory.Exists(Extended(parent))) throw No($"the folder {parent} is gone");
@@ -145,17 +157,22 @@ public sealed partial class QuarantineStore
                 partial++;
                 probes.Log($"quarantine: purgePartial {e.Item} ({e.OriginalPath}); it is tried again at the next pass");
                 // marked before the name is given back, so that no restore takes a part for the whole
-                try
-                {
-                    var manifest = (JsonObject)e.Manifest.DeepClone();
-                    manifest["purgePartial"] = true;
-                    Write(e.ManifestPath, manifest);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { probes.Log($"quarantine: {e.ManifestPath} was not marked: {ex.Message}"); }
+                MarkPartial(e);
                 Release(claim, e.Item);
             }
             return new(purged, partial);
         }
+    }
+
+    private void MarkPartial(QuarantineEntry e)
+    {
+        try
+        {
+            var manifest = (JsonObject)e.Manifest.DeepClone();
+            manifest["purgePartial"] = true;
+            Write(e.ManifestPath, manifest);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { probes.Log($"quarantine: {e.ManifestPath} was not marked: {ex.Message}"); }
     }
 
     // the manifest last, then the run folder when it is empty

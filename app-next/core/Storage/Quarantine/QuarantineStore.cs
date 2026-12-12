@@ -132,6 +132,7 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
     {
         var claim = $"{item}.{verb}-{OurSource}-{Environment.ProcessId}";
         if (!held.Equals(claim, StringComparison.OrdinalIgnoreCase) && !RenameExclusive(held, claim)) return null;
+        if (!held.Equals(item, StringComparison.OrdinalIgnoreCase)) probes.Log($"quarantine: took over {held} as {claim}");
         // for an app that measures the age of a claim by the folder's time
         try { Directory.SetLastWriteTimeUtc(Extended(claim), probes.Clock().UtcDateTime); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
