@@ -48,7 +48,7 @@ public sealed partial class QuarantineStore
                 {
                     claimed.Add((e, Claim(path, e.Item, "restoring") ?? throw new StorageException($"restore-refused: {AlreadyTaken}.")));
                     // a purge may have had it between the look and the claim
-                    if (Read(e.ManifestPath) is not { } now || new QuarantineEntry(e.Root, e.RunDir, e.Number, e.ManifestPath, e.Item, now).Partial)
+                    if (Read(e.ManifestPath, e.Root) is not { } now || new QuarantineEntry(e.Root, e.RunDir, e.Number, e.ManifestPath, e.Item, now).Partial)
                         throw new StorageException($"restore-refused: {AlreadyTaken}.");
                     CheckClaimed(e, path, claimed[^1].Claim);
                 }

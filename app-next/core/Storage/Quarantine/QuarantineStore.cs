@@ -28,7 +28,7 @@ public sealed record QuarantineEntry(string Root, string RunDir, string Number, 
 
     private string Text(string name) => Manifest[name] is JsonValue v && v.TryGetValue(out string? text) ? text ?? "" : "";
 
-    // ISO 8601 as this app writes it, or seconds since 1970
+    // seconds since 1970 as this app and DiskAtlas write it, or ISO 8601 as this app wrote it first
     private static DateTimeOffset? Date(JsonNode? node)
     {
         if (node is not JsonValue value) return null;
@@ -77,7 +77,7 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
                     // only <n>.json: a temp manifest or a stray file is not an entry
                     if (!file.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || number.Length == 0 || !number.All(char.IsAsciiDigit)) continue;
                     var path = Path.Combine(runDir, file.Name);
-                    if (Read(path) is { } manifest) entries.Add(new(top, runDir, number, path, Path.Combine(runDir, number), manifest));
+                    if (Read(path, top) is { } manifest) entries.Add(new(top, runDir, number, path, Path.Combine(runDir, number), manifest));
                 }
             }
         }
@@ -99,13 +99,17 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
         }
     }
 
-    private JsonObject? Read(string manifest)
+    // DiskAtlas's D51 rules for what is an item: schema 1, a purge date, and an original path outside the root
+    private JsonObject? Read(string manifest, string root)
     {
         try
         {
             var node = JsonNode.Parse(File.ReadAllText(Extended(manifest))) as JsonObject;
-            // a newer format, or one that does not say a number, is left exactly as it is
-            return node?["schema"] is { } schema && !(schema is JsonValue value && value.TryGetValue(out int version) && version <= 1) ? null : node;
+            if (node is not null && node["schema"] is JsonValue value && value.TryGetValue(out int version) && version == 1 &&
+                node["purgeAfter"] is not null && !LiesInside(node["originalPath"], root)) return node;
+            // anything else, a newer format included, is left exactly as it is
+            probes.Log($"quarantine: the manifest {manifest} is not valid and is left alone");
+            return null;
         }
         // gone since the folder was listed: DiskAtlas purges the same root
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
@@ -114,6 +118,14 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
             probes.Log($"quarantine: the manifest {manifest} could not be read: {ex.Message}");
             return null;
         }
+    }
+
+    private static bool LiesInside(JsonNode? original, string root)
+    {
+        if (original is not JsonValue value || !value.TryGetValue(out string? path) || !Path.IsPathFullyQualified(path)) return false;
+        try { return Within(Path.GetFullPath(path), root); }
+        // not a path at all: nothing can be restored to it, and it says nothing about the quarantine
+        catch (ArgumentException) { return false; }
     }
 
     // temp then rename, so that a manifest is never half written
@@ -181,12 +193,9 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
         return ChangedUtc(claim.FullName) is { } changed && changed > written ? changed : written;
     }
 
-    // what a manifest says must not reach the quarantine itself, and what is acted on must be a folder under its own run
+    // what is acted on must be a folder under its own run
     private string? Refusal(QuarantineEntry e, string? held)
     {
-        var original = e.OriginalPath;
-        if (original.Length > 0 && Path.IsPathFullyQualified(original) && Within(Path.GetFullPath(original), e.Root))
-            return "its original path lies inside the quarantine";
         if (held is null) return null;
         if (!Path.GetFullPath(held).StartsWith(e.RunDir + '\\', StringComparison.OrdinalIgnoreCase)) return "its folder is outside its run folder";
         try { return IsLink(File.GetAttributes(Extended(held))) ? "its folder is a junction or link that leads outside its run folder" : null; }

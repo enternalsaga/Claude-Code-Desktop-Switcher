@@ -61,8 +61,8 @@ public sealed partial class QuarantineStore
                         ["label"] = label,
                         ["originalPath"] = path,
                         ["bytes"] = found.Bytes,
-                        ["quarantinedAt"] = Stamp(now),
-                        ["purgeAfter"] = Stamp(purgeAfter),
+                        ["quarantinedAt"] = now.ToUnixTimeSeconds(),
+                        ["purgeAfter"] = purgeAfter.ToUnixTimeSeconds(),
                         ["runId"] = batch.RunId,
                         ["longCount"] = found.LongCount,
                         ["volumeSerial"] = found.Serial,
@@ -197,8 +197,6 @@ public sealed partial class QuarantineStore
 
     private static bool Within(string path, string folder) =>
         path.Equals(folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder.TrimEnd('\\') + '\\', StringComparison.OrdinalIgnoreCase);
-
-    private static string Stamp(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
 
     private static StorageException Refused(string why) =>
         new(why.StartsWith("quarantine", StringComparison.Ordinal) ? "quarantine-refused: " + why + "." : $"quarantine-refused: cannot be quarantined, {why}.");

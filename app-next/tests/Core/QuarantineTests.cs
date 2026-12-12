@@ -86,7 +86,7 @@ public sealed class QuarantineTests : IDisposable
         {
             var m = e.Manifest;
             Assert.Equal((1, "sessionjanus", "Fix the build"), ((int)m["schema"]!, (string)m["source"]!, (string)m["label"]!));
-            Assert.Equal(("2026-12-12T10:00:00Z", "2026-12-26T10:00:00Z"), ((string)m["quarantinedAt"]!, (string)m["purgeAfter"]!));
+            Assert.Equal((now.ToUnixTimeSeconds(), now.AddDays(14).ToUnixTimeSeconds()), ((long)m["quarantinedAt"]!, (long)m["purgeAfter"]!));
             Assert.StartsWith("sj-", (string)m["runId"]!);
             Assert.Equal(Path.GetFileName(e.RunDir), (string)m["runId"]!);
             Assert.Equal(QuarantineStore.VolumeSerialOf(Root), (ulong?)m["volumeSerial"]!);
@@ -345,7 +345,7 @@ public sealed class QuarantineTests : IDisposable
         store.Purge();
 
         Assert.True(Directory.Exists(astray) && File.Exists(astray + ".json"));
-        Assert.Contains(log, l => l.Contains("purge refused"));
+        Assert.Contains($"quarantine: the manifest {astray}.json is not valid and is left alone", log);
         Assert.False(File.Exists(gone + ".json"));
         Assert.True(Directory.Exists(newer));
     }
@@ -510,20 +510,85 @@ public sealed class QuarantineTests : IDisposable
         Assert.False(File.Exists(original));
     }
 
+    // DiskAtlas's D51 rules: such a manifest is not an item at all. It is left as it is, and only its path is logged
+    [Theory]
+    [InlineData("schema-missing")]
+    [InlineData("schema-zero")]
+    [InlineData("schema-text")]
+    [InlineData("purge-missing")]
+    [InlineData("purge-null")]
+    [InlineData("original-inside-root")]
+    public void AnInvalidManifestIsNeverListedRestoredOrPurged(string why)
+    {
+        var store = Store();
+        var (original, e) = One(store);
+        var manifest = (JsonObject)e.Manifest.DeepClone();
+        switch (why)
+        {
+            case "schema-missing": manifest.Remove("schema"); break;
+            case "schema-zero": manifest["schema"] = 0; break;
+            case "schema-text": manifest["schema"] = "1"; break;
+            case "purge-missing": manifest.Remove("purgeAfter"); break;
+            case "purge-null": manifest["purgeAfter"] = null; break;
+            default: manifest["originalPath"] = Path.Combine(Root, "da-run", "one.jsonl"); break;
+        }
+        File.WriteAllText(e.ManifestPath, manifest.ToJsonString());
+        var written = File.ReadAllText(e.ManifestPath);
+        log.Clear();
+
+        Assert.Empty(store.Groups());
+        Assert.Throws<StorageException>(() => store.Restore("one", _ => null));
+        now = now.AddDays(15);
+        Assert.Equal(new PurgeOutcome(0, 0), store.Purge());
+        Assert.Equal(new PurgeOutcome(0, 0), store.PurgeNow("PURGE"));
+
+        Assert.True(File.Exists(Path.Combine(e.Item, "one.jsonl")));
+        Assert.Equal(written, File.ReadAllText(e.ManifestPath));
+        Assert.False(File.Exists(original));
+        Assert.All(log, l => Assert.Equal($"quarantine: the manifest {e.ManifestPath} is not valid and is left alone", l));
+        Assert.NotEmpty(log);
+    }
+
+    // DiskAtlas's _numbers_valid (trash/quarantine.py): purgeAfter is required, and every number present is a real integer
+    private static bool NumbersValid(JsonObject raw)
+    {
+        static bool IsInt(JsonNode? value) => value is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number &&
+                                              v.ToJsonString().All(c => char.IsAsciiDigit(c) || c == '-');
+        return IsInt(raw["purgeAfter"]) && new[] { "bytes", "quarantinedAt", "longCount", "volumeSerial" }
+            .All(name => !raw.ContainsKey(name) || IsInt(raw[name]));
+    }
+
     [Fact]
-    public void AnOriginalPathInsideTheRootIsRefused()
+    public void WhatMoveWritesPassesTheNumberRulesOfDiskAtlas()
+    {
+        var store = Store();
+        Assert.True(Delete(store, LongSession()).Ok);
+
+        foreach (var e in store.Entries())
+        {
+            var written = (JsonObject)JsonNode.Parse(File.ReadAllText(e.ManifestPath))!;
+            Assert.All(new[] { "purgeAfter", "quarantinedAt", "bytes", "longCount", "volumeSerial" }, name => Assert.True(written.ContainsKey(name), name));
+            Assert.True(NumbersValid(written), written.ToJsonString());
+        }
+    }
+
+    // items written before the dates became numbers, and numbers as DiskAtlas writes them
+    [Theory]
+    [InlineData("iso")]
+    [InlineData("seconds")]
+    public void ADateInEitherFormIsReadAndTheManifestIsNotRewritten(string form)
     {
         var store = Store();
         var (_, e) = One(store);
         var manifest = (JsonObject)e.Manifest.DeepClone();
-        manifest["originalPath"] = Path.Combine(Root, "da-run", "one.jsonl");
+        manifest["purgeAfter"] = form == "iso" ? (JsonNode)"2026-12-26T10:00:00Z" : now.AddDays(14).ToUnixTimeSeconds();
         File.WriteAllText(e.ManifestPath, manifest.ToJsonString());
 
-        Assert.Contains("inside the quarantine", Assert.Throws<StorageException>(() => store.Restore("one", _ => null)).Message);
-        Assert.Equal(new PurgeOutcome(0, 0), store.PurgeNow("PURGE"));
-
-        Assert.True(File.Exists(Path.Combine(e.Item, "one.jsonl")) && File.Exists(e.ManifestPath));
-        Assert.Contains(log, l => l.Contains("refused"));
+        Assert.Equal(now.AddDays(14), Assert.Single(store.Groups()).PurgeAfter);
+        Assert.Equal(new PurgeOutcome(0, 0), store.Purge());
+        Assert.Equal(manifest.ToJsonString(), File.ReadAllText(e.ManifestPath));
+        now = now.AddDays(14);
+        Assert.Equal(new PurgeOutcome(1, 0), store.Purge());
     }
 
     [Fact]
