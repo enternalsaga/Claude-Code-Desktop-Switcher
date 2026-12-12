@@ -28,6 +28,16 @@ export function treeOrder<T>(items: T[], id: (item: T) => string, parent: (item:
   return out;
 }
 
+/** The rows left when the chats in `closed` are folded: a closed row stays, everything under it goes. */
+export function unfold<T extends { id: string; depth: number }>(rows: T[], closed: Set<string>): T[] {
+  let under = Infinity;
+  return rows.filter((row) => {
+    if (row.depth > under) return false;
+    under = closed.has(row.id) ? row.depth : Infinity;
+    return true;
+  });
+}
+
 interface GroupProps {
   name: string;
   /** Shown in brackets, e.g. "212" or "3 of 212". */
@@ -67,11 +77,13 @@ export function TreeGroup({ name, count, note, action, plain, open, onToggle, ch
   );
 }
 
-/** The title cell of a tree row. */
-export function TreeTitle({ node, children }: { node: { depth: number; hasChildren: boolean }; children: ComponentChildren }) {
+/** The title cell of a tree row. With `onToggle` the chevron folds what is under the row. */
+export function TreeTitle({ node, open = true, onToggle, children }: { node: { depth: number; hasChildren: boolean }; open?: boolean; onToggle?: () => void; children: ComponentChildren }) {
   return (
     <span class="ttl" style={{ paddingLeft: 6 + node.depth * 18 }}>
-      {node.hasChildren ? <span class="tw"><Icon name="chevD" /></span> : <span class="tsp" />}
+      {!node.hasChildren ? <span class="tsp" /> : onToggle
+        ? <button type="button" class="tw" aria-expanded={open} aria-label={open ? 'Hide the chats under it' : 'Show the chats under it'} onClick={onToggle}><Icon name={open ? 'chevD' : 'chevR'} /></button>
+        : <span class="tw"><Icon name="chevD" /></span>}
       <span class="tn" title={typeof children === 'string' ? children : undefined}>{children}</span>
     </span>
   );

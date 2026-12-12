@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Switcher.Core;
 
 public sealed record CodeSession(string File, string Account, string Org, string Title, string Folder, DateTime UpdatedUtc,
-    string Id, string? Parent, string? SpawnedFrom, double Activity, string? Cwd = null, string? Cli = null);
+    string Id, string? Parent, string? SpawnedFrom, double Activity, string? Cwd = null, string? Cli = null, string? DisplayParent = null);
 
 /// <summary>The chat records of one profile (Get-CodeSessions): root\account\org\local_*.json.</summary>
 public static class CodeSessions
@@ -62,9 +62,12 @@ public static class CodeSessions
         var leaf = folder is null ? ""
             : folder.Contains("\\scratch-workspaces\\", StringComparison.OrdinalIgnoreCase) ? "(no folder)"
             : Path.GetFileName(folder.TrimEnd('\\', '/'));
-        var spawned = head?.SpawnedFrom?.FirstValue("sessionId");
-        return new CodeSession(path, account, org, title, leaf, writtenUtc, id, head?.FirstValue("forkedFromSessionId"),
+        // a chat moved to the top level keeps both links; Claude Desktop follows neither then
+        var detached = head?.Values.GetValueOrDefault("lineageDetached") is true;
+        var forked = detached ? null : head?.FirstValue("forkedFromSessionId");
+        var spawned = detached ? null : head?.SpawnedFrom?.FirstValue("sessionId");
+        return new CodeSession(path, account, org, title, leaf, writtenUtc, id, forked,
             spawned, ChatHead.Activity(head, writtenUtc), head?.FirstValue(CwdNames),
-            head?.FirstValue("cliSessionId"));
+            head?.FirstValue("cliSessionId"), head?.FirstValue("displayParentSessionId"));
     }
 }

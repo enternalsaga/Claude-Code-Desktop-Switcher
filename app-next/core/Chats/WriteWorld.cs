@@ -33,6 +33,8 @@ public sealed partial class ChatPipeline
         public required string Id { get; init; }
         public required string Title { get; set; }
         public string Parent { get; set; } = "";
+        /// <summary>Where "Nest under" put it, beside the lineage; a write of the parent clears it.</summary>
+        public string DisplayParent { get; set; } = "";
         public double Activity { get; set; }
         public string Cli { get; set; } = "";
         public IReadOnlyList<string> PreviousTitles { get; set; } = [];
@@ -63,6 +65,7 @@ public sealed partial class ChatPipeline
                 {
                     Id = s.Id, Title = s.Title, Activity = s.Activity, Updated = s.UpdatedUtc,
                     Parent = !string.IsNullOrEmpty(s.SpawnedFrom) ? s.SpawnedFrom : s.Parent ?? "",
+                    DisplayParent = s.DisplayParent ?? "",
                     Cli = head?.FirstValue("cliSessionId") ?? "", PreviousTitles = head?.PreviousTitles ?? [],
                 };
             }

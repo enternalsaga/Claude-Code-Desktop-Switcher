@@ -6,7 +6,7 @@ import type { ChatRow } from '../../../bridge';
 import { Icon } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import { MenuButton } from '../../../components/Menu';
-import { TreeGroup, TreeTitle } from '../../../components/Tree';
+import { TreeGroup, TreeTitle, unfold } from '../../../components/Tree';
 import { harnesses, loadedAt, type ShellProfile } from '../../../shell/store';
 import { busy } from '../actions/apply';
 import { copied, markOf, staged, stageTo } from '../actions/staging';
@@ -33,7 +33,7 @@ function chosenOf(target: string, from: ProfileChats, to: ToPane) {
   return picked.flatMap((p) => sameProject(to.data.projects, p)?.key ?? []);
 }
 
-function ToLine({ profileId, chat }: { profileId: string; chat: ToPane['data']['chats'][number] }) {
+function ToLine({ profileId, chat, open, onFold }: { profileId: string; chat: ToPane['data']['chats'][number]; open: boolean; onFold: () => void }) {
   const s = staged.value;
   const coming = s.moves.some((m) => m.to === profileId && m.id === chat.id) || s.transfers.some((t) => t.to === profileOf(profileId)?.key && t.id === chat.id);
   const done = Object.entries(copied.value).some(([key, to]) => to === profileId && key.endsWith(`|${chat.id}`));
@@ -43,7 +43,7 @@ function ToLine({ profileId, chat }: { profileId: string; chat: ToPane['data']['
     <Row
       class={done && !coming ? 'cp' : mark ? `sg${onDisk ? '' : ' gs'}` : undefined}
       data-chat={chat.id}
-      cells={[<TreeTitle node={chat}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, <span class="mt" title={mark}>{mark}</span>]}
+      cells={[<TreeTitle node={chat} open={open} onToggle={onFold}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, <span class="mt" title={mark}>{mark}</span>]}
     />
   );
 }
@@ -65,7 +65,8 @@ function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: s
           open={!state!.collapsed.has(project.key)}
           onToggle={() => update(pane!.profile, { collapsed: toggle(state!.collapsed, project.key) })}
         >
-          {rows.map((chat) => <ToLine key={chat.id} profileId={pane!.profile} chat={chat} />)}
+          {unfold(rows, state!.collapsed).map((chat) => <ToLine key={chat.id} profileId={pane!.profile} chat={chat}
+            open={!state!.collapsed.has(chat.id)} onFold={() => update(pane!.profile, { collapsed: toggle(state!.collapsed, chat.id) })} />)}
         </TreeGroup>
       ))}
       {!view?.shown && <div class="emp">{!view ? 'Reading chats…' : view.total ? 'No chat matches.' : 'No chats here yet'}</div>}

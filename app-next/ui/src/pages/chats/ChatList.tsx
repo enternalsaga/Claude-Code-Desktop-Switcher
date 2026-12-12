@@ -4,7 +4,7 @@ import type { ChatRow, ChatsListResult } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { ListView, Row } from '../../components/ListView';
 import { clickRow, lit, noTextSelect, tickBox, useSelectionKeys, type Picks } from '../../components/selection';
-import { TreeGroup, TreeTitle } from '../../components/Tree';
+import { TreeGroup, TreeTitle, unfold } from '../../components/Tree';
 import { dragChat } from './actions/gestures';
 import { cliMenu, editing, useRenameKey } from './actions/renaming';
 import { NameInput } from './actions/NameInput';
@@ -82,7 +82,7 @@ function DriveCell({ mark }: { mark?: Mark }) {
   );
 }
 
-function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: drive }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane; mirror: Map<string, string> | null; mark?: Mark }) {
+function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: drive, open, onFold }: { profileId: string; chat: ChatRow; ticked: Set<string>; data: ChatsListResult; bytes?: number; to?: ToPane; mirror: Map<string, string> | null; mark?: Mark; open: boolean; onFold?: () => void }) {
   const merged = harnessOfAll(profileId) ? (chat as MergedRow) : undefined;
   const at = own(profileId, chat);
   const live = mirror?.get(at.id);
@@ -105,7 +105,7 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
       }}
       cells={[
         <input type="checkbox" class="cx" checked={on} aria-label={`Tick ${chat.title}`} onChange={(e) => tickBox(e, chat.id, picksOf(profileId, ticked, to))} />,
-        <TreeTitle node={chat}>{typing ? <NameInput {...typing} /> : <>{chat.title}<OrcaMark id={at.id} /></>}</TreeTitle>,
+        <TreeTitle node={chat} open={open} onToggle={onFold}>{typing ? <NameInput {...typing} /> : <>{chat.title}<OrcaMark id={at.id} /></>}</TreeTitle>,
         ...(merged ? [<span title={merged.profileName}>{merged.profileName || '—'}</span>, <span>{merged.source}</span>] : []),
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),
@@ -134,7 +134,9 @@ function ProjectGroup({ profileId, group, state, narrowed, to, mirror, marks, ha
       open={open}
       onToggle={() => update(profileId, { collapsed: toggle(state.collapsed, project.key) })}
     >
-      {rows.map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} mirror={mirror} mark={marks?.(chat.id)} />)}
+      {/* a search opens every chat too: what it found may be under a closed one */}
+      {(narrowed ? rows : unfold(rows, state.collapsed)).map((chat) => <ChatLine key={chat.id} profileId={profileId} chat={chat} ticked={state.ticked} data={state.data!} bytes={state.sizes?.[chat.id]} to={to} mirror={mirror} mark={marks?.(chat.id)}
+        open={narrowed || !state.collapsed.has(chat.id)} onFold={narrowed ? undefined : () => update(profileId, { collapsed: toggle(state.collapsed, chat.id) })} />)}
     </TreeGroup>
   );
 }

@@ -11,7 +11,7 @@ public static class ChatParentText
     /// <summary>"" as parent means top level. The title in the link is the parent's: what Claude shows for the link.</summary>
     public static string Set(string json, string parentId, string parentTitle)
     {
-        if (parentId.Length == 0) return JsonText.RemoveTopLevelKeys(json, "spawnedFrom", "forkedFromSessionId");
+        if (parentId.Length == 0) return JsonText.RemoveTopLevelKeys(json, "spawnedFrom", "forkedFromSessionId", "displayParentSessionId");
         var span = ValueSpan(json, "spawnedFrom");
         var old = span is { } s ? json.Substring(s.Start, s.Length) : "";
         string? link = null;
@@ -25,6 +25,13 @@ public static class ChatParentText
             }
         }
         link ??= $"{{\"sessionId\":{JsonText.Quote(parentId)},\"sideSession\":true,\"title\":{JsonText.Quote(parentTitle)}}}";
+        // a chosen parent wins over "moved to the top level" and "Nest under", which Claude Desktop would follow instead
+        json = JsonText.RemoveTopLevelKeys(json, "lineageDetached", "lineageDetachedBy", "displayParentSessionId");
+        // Desktop follows a fork link before spawnedFrom: one that names another chat goes
+        if (ValueSpan(json, "forkedFromSessionId") is { } fork &&
+            !json.Substring(fork.Start, fork.Length).Equals(JsonText.Quote(parentId), StringComparison.OrdinalIgnoreCase))
+            json = JsonText.RemoveTopLevelKeys(json, "forkedFromSessionId");
+        span = ValueSpan(json, "spawnedFrom");
         if (span is { } at) return json[..at.Start] + link + json[(at.Start + at.Length)..];
         var before = json.LastIndexOf('}') - 1;
         while (char.IsWhiteSpace(json[before])) before--;
@@ -87,9 +94,11 @@ public sealed partial class ChatPipeline
                 if (!chats.TryGetValue(parent, out var over) || over.Consumed) return row with { Reason = "parent-gone" };
                 if (Same.Equals(parent, id) || world.Above(chats, parent).Contains(id, Same)) return row with { Reason = Loop };
             }
-            return Same.Equals(chat.Parent, parent) ? row with { Reason = "unchanged" } : row with { Status = WouldDo };
+            // a "Nest under" placement is something to clear, whatever the lineage already says
+            return Same.Equals(chat.Parent, parent) && chat.DisplayParent.Length == 0
+                ? row with { Reason = "unchanged" } : row with { Status = WouldDo };
         }).ToList();
-        foreach (var row in rows.Where(r => r.Status == WouldDo)) chats![row.ChatId].Parent = parent;
+        foreach (var row in rows.Where(r => r.Status == WouldDo)) (chats![row.ChatId].Parent, chats[row.ChatId].DisplayParent) = (parent, "");
         return rows;
     }
 

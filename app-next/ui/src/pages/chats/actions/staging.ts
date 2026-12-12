@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import type { ChatsListResult, ChatStep } from '../../../bridge';
 import { arrange } from '../../../components/treeDrag/tree';
 import type { ShellProfile } from '../../../shell/store';
+import { stateOf, toggle, update } from '../store';
 import { coreName, idsOf, profileName } from './targets';
 
 export { profileName };
@@ -70,8 +71,15 @@ function elsewhere(from: string, chats: ChatRef[]): Staged {
   return { ...staged.value, moves: staged.value.moves.filter(stays), transfers: staged.value.transfers.filter(stays) };
 }
 
+// the chat something was put under is opened, or what was dropped would vanish into it
+function opened(profileId: string, chatId: string) {
+  const { collapsed } = stateOf(profileId);
+  if (collapsed.has(chatId)) update(profileId, { collapsed: toggle(collapsed, chatId) });
+}
+
 export function stageMove(from: string, to: string, chats: ChatRef[], under?: ChatRef) {
   if (from === to || !chats.length) return;
+  if (under) opened(to, under.id);
   const rest = elsewhere(from, chats);
   set({ ...rest, moves: [...rest.moves, ...chats.map((c) => ({ ...c, from, to, under }))] });
 }
@@ -94,6 +102,8 @@ export function unstageParent(profileId: string, ids: string[]) {
 }
 
 export function stageParent(profileId: string, chats: ChatRef[], parent: ChatRef | null) {
+  // also with nothing to stage: a chat dropped back under its parent on disk goes there all the same
+  if (parent) opened(profileId, parent.id);
   if (!chats.length) return;
   const ids = new Set(chats.map((c) => c.id));
   const kept = staged.value.parents.filter((p) => p.profileId !== profileId || !ids.has(p.id));

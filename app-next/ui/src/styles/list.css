@@ -26,7 +26,8 @@
 .r{text-align:right}
 .ttl{display:flex !important;align-items:center;gap:3px}
 .ttl.ch{padding-left:24px !important}
-.tw{color:var(--muted)}.tsp{width:14px;flex:none}
+.tw{color:var(--muted);width:14px;flex:none}.tsp{width:14px;flex:none}
+button.tw{display:inline-flex;justify-content:center;padding:0;border:0;background:none;cursor:pointer}
 .tn{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cx{width:14px;height:14px;accent-color:var(--accent-fill);margin:0 0 0 2px;vertical-align:middle}
 .ds{display:inline-flex !important;align-items:center;gap:5px}

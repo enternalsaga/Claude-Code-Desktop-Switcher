@@ -10,9 +10,13 @@ public static class ChatTree
 {
     private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
 
-    /// <summary>The chat a chat hangs under: the session that started it, else the one it was forked from; "" for neither.</summary>
+    /// <summary>The lineage of a chat: the session that started it, else the one it was forked from; "" for neither.</summary>
     public static string ParentId(ListedChat chat) =>
         !string.IsNullOrEmpty(chat.SpawnedFrom) ? chat.SpawnedFrom : chat.Parent ?? "";
+
+    // the chat it is drawn under: where the owner put it ("Nest under") when that one is listed, else its lineage
+    private static string DrawnUnder(ListedChat chat, HashSet<string> listed) =>
+        chat.DisplayParent is { Length: > 0 } placed && !Ids.Equals(placed, chat.ChatId) && listed.Contains(placed) ? placed : ParentId(chat);
 
     /// <summary>
     /// The one project key of a working folder, for the tree groups and the project filter: the full folder without a trailing
@@ -34,7 +38,7 @@ public static class ChatTree
         var tops = new List<ListedChat>();
         foreach (var chat in chats)
         {
-            var parent = ParentId(chat);
+            var parent = DrawnUnder(chat, byId);
             if (parent.Length > 0 && !Ids.Equals(parent, chat.ChatId) && byId.Contains(parent)) Add(children, parent, chat);
             else tops.Add(chat);
         }
@@ -72,8 +76,9 @@ public static class ChatTree
     public static HashSet<string> SubtreeIds(IReadOnlyList<ListedChat> chats, IEnumerable<string> ids)
     {
         var children = new Dictionary<string, List<ListedChat>>(Ids);
+        var listed = new HashSet<string>(chats.Select(c => c.ChatId), Ids);
         foreach (var chat in chats)
-            if (ParentId(chat) is { Length: > 0 } parent) Add(children, parent, chat);
+            if (DrawnUnder(chat, listed) is { Length: > 0 } parent) Add(children, parent, chat);
         var seen = new HashSet<string>(Ids);
         foreach (var id in ids)
             if (!string.IsNullOrEmpty(id)) Walk(seen, children, id);
