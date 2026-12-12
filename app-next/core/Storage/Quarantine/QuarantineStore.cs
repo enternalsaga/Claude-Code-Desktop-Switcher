@@ -104,7 +104,10 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
     {
         try
         {
-            var node = JsonNode.Parse(File.ReadAllText(Extended(manifest))) as JsonObject;
+            // shares delete, so that reading never keeps a purge or a restore from removing the manifest
+            using var reader = new StreamReader(new FileStream(Extended(manifest), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete));
+            var node = JsonNode.Parse(reader.ReadToEnd()) as JsonObject;
             if (node is not null && node["schema"] is JsonValue value && value.TryGetValue(out int version) && version == 1 &&
                 node["purgeAfter"] is not null && !LiesInside(node["originalPath"], root)) return node;
             // anything else, a newer format included, is left exactly as it is
@@ -134,6 +137,26 @@ public sealed partial class QuarantineStore(QuarantineProbes probes)
         var temp = path + ".tmp";
         File.WriteAllText(Extended(temp), manifest.ToJsonString());
         File.Move(Extended(temp), Extended(path), overwrite: true);
+    }
+
+    // DiskAtlas or an antivirus may read a manifest without sharing delete, and is gone in a moment. No caller is on the
+    // UI thread. What is still held after the last try is thrown, and cleared by a later pass
+    private void DeleteManifest(string manifest)
+    {
+        const int tries = 10, sharingViolation = unchecked((int)0x80070020);
+        for (var i = 1; ; i++)
+        {
+            try
+            {
+                File.Delete(Extended(manifest));
+                return;
+            }
+            catch (Exception ex) when (i < tries && (ex is UnauthorizedAccessException || ex is IOException { HResult: sharingViolation }))
+            {
+                if (i == 1) probes.Log($"quarantine: {manifest} is in use, trying again");
+                Thread.Sleep(20);
+            }
+        }
     }
 
     /// <summary>

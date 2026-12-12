@@ -180,7 +180,7 @@ public sealed partial class QuarantineStore
     {
         try
         {
-            File.Delete(Extended(e.ManifestPath));
+            DeleteManifest(e.ManifestPath);
             if (!Directory.EnumerateFileSystemEntries(Extended(e.RunDir)).Any()) Directory.Delete(Extended(e.RunDir));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }

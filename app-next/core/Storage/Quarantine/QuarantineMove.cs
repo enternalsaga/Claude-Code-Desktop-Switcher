@@ -109,7 +109,7 @@ public sealed partial class QuarantineStore
     {
         try
         {
-            File.Delete(Extended(manifest));
+            DeleteManifest(manifest);
             Directory.Delete(Extended(item));
             var run = Path.GetDirectoryName(item)!;
             if (!Directory.EnumerateFileSystemEntries(Extended(run)).Any()) Directory.Delete(Extended(run));

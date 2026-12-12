@@ -640,9 +640,59 @@ public sealed class QuarantineTests : IDisposable
             // both true: both acted. Both false: neither got the folder, which is safe but still unexplained
             Assert.True(restored != (purged == 1), $"round {round}: restored {restored}, purged {purged}; {string.Join(" | ", log.TakeLast(5))}");
             Assert.Equal(restored, File.Exists(original));
-            Assert.False(Directory.Exists(e.Item) || File.Exists(e.ManifestPath));
+            Assert.False(Directory.Exists(e.Item) || File.Exists(e.ManifestPath),
+                $"round {round}: restored {restored}, purged {purged}; item {Directory.Exists(e.Item)}, manifest {File.Exists(e.ManifestPath)}; {string.Join(" | ", log.TakeLast(5))}");
             File.Delete(original);
         }
+    }
+
+    // a reader that does not share delete, as DiskAtlas or an antivirus may open a manifest
+    private static FileStream Reading(QuarantineEntry e) => new(e.ManifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    private static void TakeOut(QuarantineStore store, string how)
+    {
+        if (how == "purge") Assert.Equal(1, store.PurgeNow("PURGE").Purged);
+        else store.Restore("one", _ => null);
+    }
+
+    [Theory]
+    [InlineData("purge")]
+    [InlineData("restore")]
+    public void AManifestSomebodyIsReadingIsDeletedOnceLetGo(string how)
+    {
+        FileStream? reader = null;
+        // the reader lets go when the store says it will try again, so no timing decides this
+        var store = new QuarantineStore(new(_ => Root, () => [Root], path => serial(path), () => cloud, () => now, line =>
+        {
+            log.Add(line);
+            if (line.Contains("trying again")) reader?.Dispose();
+        }));
+        var (_, e) = One(store);
+        using (reader = Reading(e)) TakeOut(store, how);
+
+        Assert.False(File.Exists(e.ManifestPath));
+        Assert.False(Directory.Exists(e.RunDir)); // the claimed folder went with it
+        Assert.Empty(store.Groups());
+    }
+
+    [Theory]
+    [InlineData("purge")]
+    [InlineData("restore")]
+    public void AManifestThatStaysReadIsClearedByALaterPass(string how)
+    {
+        now = DateTimeOffset.UtcNow;
+        var store = Store();
+        var (original, e) = One(store);
+        using (Reading(e)) TakeOut(store, how);
+
+        Assert.True(File.Exists(e.ManifestPath));
+        Assert.Equal(how == "restore", File.Exists(original));
+        Assert.Contains(log, l => l.Contains("stayed") || l.Contains("was not tidied up"));
+
+        now += TimeSpan.FromHours(2); // a restore leaves its empty claimed folder, which is stale after an hour
+        store.PurgeNow("PURGE");
+        Assert.False(File.Exists(e.ManifestPath));
+        Assert.False(Directory.Exists(e.RunDir));
     }
 
     // the other app claims with a plain rename, as DiskAtlas's brief says: still only one of the two gets the item
