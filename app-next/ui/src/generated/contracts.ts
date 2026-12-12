@@ -677,6 +677,7 @@ export interface QueueAddRequest {
   plan?: BatchPlan | null;
   rename?: QueueRename | null;
   storage?: QueueStorage | null;
+  relocate?: QueueRelocate | null;
 }
 
 export interface QueueAdded {
@@ -708,6 +709,7 @@ export interface QueueEntry {
   plan: BatchResult | null;
   rename: ChatsRenameResult | null;
   storage: StorageApplyView | null;
+  relocate: ChatsRelocateResult | null;
 }
 
 export interface QueuePendingEntry {
@@ -730,6 +732,12 @@ export interface QueueProfile {
 
 export interface QueueProfiles {
   profiles: QueueProfile[];
+}
+
+export interface QueueRelocate {
+  harness: string;
+  items: RelocateItem[];
+  folder: string;
 }
 
 export interface QueueRename {

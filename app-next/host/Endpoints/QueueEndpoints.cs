@@ -5,12 +5,14 @@ namespace Switcher;
 
 /// <summary>
 /// UI-43: run a write once its profiles are closed. One of <paramref name="Plan"/> (an approved chat plan),
-/// <paramref name="Rename"/> and <paramref name="Storage"/> is given.
+/// <paramref name="Rename"/>, <paramref name="Storage"/> and <paramref name="Relocate"/> (UI-47B) is given.
 /// </summary>
 [Bridge("queue.add", Write = true, Unlocked = true)]
 public sealed record QueueAddRequest(string Title, IReadOnlyList<QueueProfile> Profiles, BatchPlan? Plan = null,
-    QueueRename? Rename = null, QueueStorage? Storage = null) : IRequest<QueueAdded>;
+    QueueRename? Rename = null, QueueStorage? Storage = null, QueueRelocate? Relocate = null) : IRequest<QueueAdded>;
 public sealed record QueueRename(string Harness, IReadOnlyList<RenameItem> Items);
+/// <summary>UI-47B: chats to point at <paramref name="Folder"/> once their profiles are closed; every guard is asked again then.</summary>
+public sealed record QueueRelocate(string Harness, IReadOnlyList<RelocateItem> Items, string Folder);
 public sealed record QueueStorage(string Action, IReadOnlyList<StorageChatPick> Chats);
 public sealed record QueueAdded(string Id);
 public sealed record QueueProfiles(IReadOnlyList<QueueProfile> Profiles);
@@ -21,7 +23,7 @@ public sealed record QueueProfiles(IReadOnlyList<QueueProfile> Profiles);
 
 /// <summary>State: waiting, running, done or failed. When it ran, the field of its kind has what a run by hand would say.</summary>
 public sealed record QueueEntry(string Id, string Title, IReadOnlyList<QueueProfile> Profiles, string State, string Text,
-    BatchResult? Plan, ChatsRenameResult? Rename, StorageApplyView? Storage);
+    BatchResult? Plan, ChatsRenameResult? Rename, StorageApplyView? Storage, ChatsRelocateResult? Relocate = null);
 public sealed record QueueView(IReadOnlyList<QueueEntry> Items);
 
 [BridgeEvent("queue.changed")] public sealed record QueueChangedEvent(IReadOnlyList<QueueEntry> Items);
@@ -90,7 +92,7 @@ public static class QueueEndpoints
 
     public static IReadOnlyList<QueueEntry> Entries(RunQueue queue) => queue.Items
         .Select(i => new QueueEntry(i.Id, i.Title, i.Profiles, i.State, i.Text,
-            i.Result as BatchResult, i.Result as ChatsRenameResult, i.Result as StorageApplyView))
+            i.Result as BatchResult, i.Result as ChatsRenameResult, i.Result as StorageApplyView, i.Result as ChatsRelocateResult))
         .ToList();
 
     // what to wait for is worked out here: the page's word is only checked against it
@@ -108,24 +110,32 @@ public static class QueueEndpoints
         }
         if (r.Storage is { } storage)
             return ((QueueProfiles)await calls.InvokeAsync(new StorageQueuedProfilesRequest(storage.Chats), CancellationToken.None)).Profiles;
+        if (r.Relocate is { } relocate)
+            return relocate.Harness != "codex"
+                ? ((QueueProfiles)await calls.InvokeAsync(new ChatsRelocateProfilesRequest(relocate.Items), CancellationToken.None)).Profiles
+                : CodexProfiles(relocate.Items.Select(i => i.ProfileId), r);
         var rename = r.Rename!;
         if (rename.Harness != "codex")
             return ((QueueProfiles)await calls.InvokeAsync(new ChatsRenameProfilesRequest(rename.Items), CancellationToken.None)).Profiles;
-        // a Codex thread is its profile's alone
-        return rename.Items.Select(i => i.ProfileId).Distinct(StringComparer.OrdinalIgnoreCase)
+        return CodexProfiles(rename.Items.Select(i => i.ProfileId), r);
+    }
+
+    // a Codex thread is its profile's alone
+    private static List<QueueProfile> CodexProfiles(IEnumerable<string> ids, QueueAddRequest r) =>
+        ids.Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(id => new QueueProfile("codex", id, r.Profiles.FirstOrDefault(p => p.Harness == "codex" && p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Name ?? id))
             .ToList();
-    }
 
     // queuedAt and resumes: a saved item run again keeps the time it was first queued and replaces its entry in the file
     private static async Task<QueueAdded> Add(Dispatcher calls, RunQueue queue, QueueAddRequest r, DateTime? queuedAt = null, string? resumes = null)
     {
-        if (new object?[] { r.Plan, r.Rename, r.Storage }.Count(x => x is not null) != 1)
+        if (new object?[] { r.Plan, r.Rename, r.Storage, r.Relocate }.Count(x => x is not null) != 1)
             throw new BridgeException(BridgeError.Invalid, "Nothing to queue.");
         var profiles = await WaitedFor(calls, r);
         if (profiles.Count == 0) throw new BridgeException(BridgeError.Invalid, "Nothing to queue.");
         var since = queuedAt ?? DateTime.UtcNow;
-        var run = r.Plan is { } plan ? Plan(calls, plan) : r.Rename is { } rename ? Rename(calls, rename) : Storage(calls, r.Storage!, since);
+        var run = r.Plan is { } plan ? Plan(calls, plan) : r.Rename is { } rename ? Rename(calls, rename)
+            : r.Relocate is { } relocate ? Relocate(calls, relocate) : Storage(calls, r.Storage!, since);
         // chat titles, ids and paths only: what the page sent, with the profiles the host worked out
         var payload = JsonSerializer.SerializeToNode(r with { Profiles = profiles }, BridgeJson.Options)!;
         try { return new(queue.Add(r.Title, profiles, run, payload, since, resumes)); }
@@ -153,6 +163,20 @@ public static class QueueEndpoints
         var result = rename.Harness == "codex"
             ? (ChatsRenameResult)await calls.InvokeAsync(new CodexChatsRenameRequest(rename.Items), cancel)
             : (ChatsRenameResult)await calls.InvokeAsync(new ChatsRenameRequest(rename.Items), cancel);
+        return Outcome(result.Rows.Count(x => x.Status == "done"), result.Rows.Count, result);
+    };
+
+    // the button's own calls, so every guard is asked again now: a folder that came back is refused as it is by hand
+    private static Func<CancellationToken, Task<QueueOutcome>> Relocate(Dispatcher calls, QueueRelocate relocate) => async cancel =>
+    {
+        ChatsRelocateResult result;
+        if (relocate.Harness == "codex")
+        {
+            var codex = (CodexRelocateResult)await calls.InvokeAsync(
+                new CodexChatsRelocateRequest(relocate.Items.Select(i => new CodexThreadRef(i.ProfileId, i.ChatId)).ToList(), relocate.Folder), cancel);
+            result = new ChatsRelocateResult(codex.Rows.Select(x => new RelocateResult(x.ProfileId, x.ChatId, x.Status, x.Reason)).ToList());
+        }
+        else result = (ChatsRelocateResult)await calls.InvokeAsync(new ChatsRelocateRequest(relocate.Items, relocate.Folder), cancel);
         return Outcome(result.Rows.Count(x => x.Status == "done"), result.Rows.Count, result);
     };
 

@@ -78,9 +78,9 @@ export async function answerPending(action: 'resume' | 'discard', id?: string) {
 }
 
 /** False when the host refused it; the notice says why. */
-export async function runWhenClosed(request: Omit<QueueAddRequest, 'plan' | 'rename' | 'storage'> & Partial<QueueAddRequest>) {
+export async function runWhenClosed(request: Omit<QueueAddRequest, 'plan' | 'rename' | 'storage' | 'relocate'> & Partial<QueueAddRequest>) {
   try {
-    await call('queue.add', { plan: null, rename: null, storage: null, ...request });
+    await call('queue.add', { plan: null, rename: null, storage: null, relocate: null, ...request });
     hideNotice('queue');
     return true;
   } catch (error) {

@@ -33,6 +33,12 @@ public sealed class QueueSavedEndpointsTests : IDisposable
             return Task.FromResult(new StorageApplyView([new("claude:x", "x", "done", "")], false));
         });
         calls.Handle<StorageQueuedProfilesRequest, QueueProfiles>(_ => Task.FromResult(new QueueProfiles([Work])));
+        calls.Handle<ChatsRelocateProfilesRequest, QueueProfiles>(_ => Task.FromResult(new QueueProfiles([Work])));
+        calls.Handle<ChatsRelocateRequest, ChatsRelocateResult>(r =>
+        {
+            ran.Enqueue(r);
+            return Task.FromResult(new ChatsRelocateResult(r.Items.Select(i => new RelocateResult(i.ProfileId, i.ChatId, "done")).ToList()));
+        });
         last = QueueEndpoints.Register(calls, _ => open ? new IdleResult(false, [7], "running") : new IdleResult(true, [], ""),
             _ => new TaskCompletionSource().Task, (_, _) => Task.CompletedTask, Store);
         return calls;
@@ -88,6 +94,28 @@ public sealed class QueueSavedEndpointsTests : IDisposable
         Assert.Equal(first, sent.Since);
         Assert.Empty((await Ok(next, "queue.pending")).GetProperty("items").EnumerateArray());
         Assert.False(File.Exists(Store.Path));
+    }
+
+    // UI-47B: the folder and the chats of a relocate survive the restart
+    [Fact]
+    public async Task ASavedRelocateKeepsItsFolderAndItemsAndRunsThemAgain()
+    {
+        await Ok(Start(), "queue.add", new
+        {
+            title = "Relocate 2 chats", profiles = Array.Empty<QueueProfile>(),
+            relocate = new QueueRelocate("claude", [new RelocateItem("work", "local_1"), new RelocateItem("work", "local_2")], @"D:\right here"),
+        });
+        Quit();
+        open = false;
+        var next = Start();
+
+        var id = (await Ok(next, "queue.pending")).GetProperty("items")[0].GetProperty("id").GetString();
+        await Ok(next, "queue.resume", new { id });
+        for (var i = 0; i < 6000 && ran.IsEmpty; i++) await Task.Delay(10);
+
+        var sent = Assert.IsType<ChatsRelocateRequest>(Assert.Single(ran));
+        Assert.Equal(@"D:\right here", sent.Folder);
+        Assert.Equal(["local_1", "local_2"], sent.Items.Select(i => i.ChatId));
     }
 
     [Fact]

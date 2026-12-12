@@ -43,10 +43,10 @@ public sealed class RunQueueSavedTests : IDisposable
     public void Dispose() => tmp.Dispose();
 
     [Fact]
-    public void AllThreeKindsOfPayloadComeBackFromTheFileWithTheirOwnQueuedTime()
+    public void EveryKindOfPayloadComeBackFromTheFileWithTheirOwnQueuedTime()
     {
         var at = new DateTime(2026, 12, 1, 8, 30, 15, DateTimeKind.Utc).AddTicks(1234);
-        var items = new[] { "plan", "rename", "storage" }
+        var items = new[] { "plan", "rename", "storage", "relocate" }
             .Select((kind, i) => new SavedQueueItem($"id{i}", $"t {kind}", [Work, new("codex", "home", "Home")], at.AddMinutes(i), Payload(kind))).ToList();
 
         Store.Save(items);

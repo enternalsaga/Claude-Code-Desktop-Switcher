@@ -4,7 +4,9 @@ import { signal } from '@preact/signals';
 import { call } from '../../../bridge';
 import { Dialog } from '../../../components/Dialog';
 import { tell } from '../../../dialogs/profile/store';
-import { hideNotice } from '../../../shell/store';
+import { queueProfiles, runWhenClosed } from '../../../shell/queue';
+import { offerLabel } from '../../../shell/queuePlan';
+import { hideNotice, showNotice } from '../../../shell/store';
 import { allId, listOf, type Harness } from '../all';
 import type { RenameTarget } from '../rename';
 import { folderGone, leftOut, movable, relocateBlock } from '../relocate';
@@ -46,6 +48,16 @@ export async function startRelocate(harness: Harness, targets: RenameTarget[]) {
   }
 }
 
+/** UI-47B: the rows refused "profile-running", and what they wait for; null when there are none. Claude names the profiles, a Codex chat is its profile's. */
+export function relocateLater(harness: 'claude' | 'codex', folder: string, rows: { profileId: string; chatId: string; reason: string; waitFor?: string[] | null }[], moving: RenameTarget[]) {
+  const waiting = rows.filter((r) => r.reason === 'profile-running');
+  if (!waiting.length) return null;
+  const items = waiting.map(({ profileId, chatId }) => ({ profileId, chatId }));
+  const profiles = queueProfiles(harness, [...new Set(waiting.flatMap((r) => r.waitFor?.length ? r.waitFor : [r.profileId]))]);
+  const title = items.length === 1 ? `Relocate ${moving.find((t) => t.chatId === items[0].chatId)?.title ?? 'a chat'}` : `Relocate ${items.length} chats`;
+  return { label: offerLabel(profiles), run: () => runWhenClosed({ title, profiles, relocate: { harness, items, folder } }) };
+}
+
 async function apply({ harness, moving, folder }: Ask) {
   relocateFor.value = null;
   hideNotice('relocate');
@@ -55,7 +67,11 @@ async function apply({ harness, moving, folder }: Ask) {
     const failed = rows.filter((r) => r.status !== 'done');
     const title = (id: string) => moving.find((t) => t.chatId === id)?.title ?? id;
     const done = rows.length - failed.length;
-    if (failed.length) tell('relocate', 'warn', `${done} relocated. ${failed.map((r) => `${title(r.chatId)}: ${reasonText(r.reason)}`).join(' · ')}`);
+    // UI-47B: the rows only an open profile kept out can wait for it to close; the others are as they were told
+    const later = relocateLater(harness, folder, rows, moving);
+    const action = later ? { label: later.label, run: () => (hideNotice('relocate'), void later.run()) } : undefined;
+    if (failed.length) showNotice({ id: 'relocate', kind: 'warn', action, dismiss: () => hideNotice('relocate'),
+      text: `${done} relocated. ${failed.map((r) => `${title(r.chatId)}: ${reasonText(r.reason)}`).join(' · ')}` });
     else tell('relocate', 'ok', `${done} chat${done === 1 ? '' : 's'} relocated.`);
   } catch (error) {
     tell('relocate', 'warn', failureOf(error));

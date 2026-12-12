@@ -12,6 +12,7 @@ function why(item: QueueEntry) {
   const reasons = [
     ...(item.plan?.rows ?? []).filter((r) => r.status !== 'done' && r.status !== 'superseded').map((r) => reasonText(r.reason)),
     ...(item.rename?.rows ?? []).filter((r) => r.status !== 'done').map((r) => reasonText(r.reason)),
+    ...(item.relocate?.rows ?? []).filter((r) => r.status !== 'done').map((r) => reasonText(r.reason)),
     ...(item.storage?.results ?? []).filter((r) => r.status !== 'done').map((r) => `${r.title}: ${r.reason}`),
   ];
   return [item.text, ...new Set(reasons.filter(Boolean))].filter(Boolean).join(' · ');
