@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 namespace Switcher.Core;
 
 /// <summary>A re-parent as Claude Desktop writes the user's own (UI-57): "Nest under" is displayParentSessionId, and a chat another
-/// one started is detached first. spawnedFrom is Desktop's history of who started the chat: never edited. Every other byte stays.</summary>
+/// one started is detached first. spawnedFrom is Desktop's history of who started the chat and is never edited, except the side link an
+/// older SessionJanus made up (no taskId): Desktop hides a chat that has one, so it goes. Every other byte stays.</summary>
 public static class ChatParentText
 {
     private static readonly Regex Tokens = new("\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\"|[{}\\[\\],:]", RegexOptions.CultureInvariant);
@@ -17,6 +18,12 @@ public static class ChatParentText
     public static string Set(string json, string parentId, string parentTitle)
     {
         var (origin, side, task) = StartedBy(json);
+        if (side && !task)
+        {
+            // the made-up link leaves with what it was detached by: the placement alone says where the chat is
+            json = JsonText.RemoveTopLevelKeys(json, "spawnedFrom", Detached, DetachedBy);
+            (origin, side) = ("", false);
+        }
         var forked = ValueSpan(json, Forked) is { } at ? json.Substring(at.Start, at.Length) : "null";
         if (parentId.Length == 0)
         {
@@ -28,9 +35,8 @@ public static class ChatParentText
         // Desktop follows a fork link before the rest: one that names another chat goes
         if (forked != "null" && !forked.Equals(JsonText.Quote(parentId), StringComparison.OrdinalIgnoreCase))
             json = JsonText.RemoveTopLevelKeys(json, Forked);
-        // back under the chat that started it: its own link says so again. Not a side link without a taskId (an older SessionJanus
-        // wrote those): Claude Desktop does not show the chat by it, so it takes a placement like any other parent
-        if (origin.Equals(parentId, StringComparison.OrdinalIgnoreCase) && !(side && !task)) return JsonText.RemoveTopLevelKeys(json, Detached, DetachedBy, Display);
+        // back under the chat that started it: its own link says so again
+        if (origin.Equals(parentId, StringComparison.OrdinalIgnoreCase)) return JsonText.RemoveTopLevelKeys(json, Detached, DetachedBy, Display);
         var placed = $"\"{Display}\":{JsonText.Quote(parentId)}";
         // Claude Desktop moves a side session only once it is detached
         return side

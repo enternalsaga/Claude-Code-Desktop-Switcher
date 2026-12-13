@@ -36,12 +36,13 @@ public sealed class HiddenChatTests : IDisposable
     [Theory]
     [InlineData(",\"lineageDetached\":true")]
     [InlineData(",\"displayParentSessionId\":\"local_top\"")]
-    public void AnOldLinkTheUserHasPlacedSinceDoesNotHide(string since)
+    [InlineData(",\"lineageDetached\":true,\"lineageDetachedBy\":\"user\",\"displayParentSessionId\":\"local_top\"")]
+    public void AnOldLinkHidesHoweverTheChatWasPlacedSince(string since)
     {
         Record("local_top");
         Record("local_old", Old("local_top") + since);
 
-        Assert.Empty(Hidden());
+        Assert.Equal(["local_old"], Hidden());
     }
 
     [Fact]

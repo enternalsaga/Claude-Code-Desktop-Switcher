@@ -43,9 +43,15 @@ public sealed class ReparentPlacementTests : IDisposable
         { Task, "", Task, Detached },
         { Placed("local_p"), "", "", "" },
         { "", "", "", "" },
-        // our old link does not show where it points: under that very chat it is a placement too, also a second time
-        { Ours, "local_o", Ours, Detached + Placed("local_o") },
-        { Ours + Detached + Placed("local_p"), "local_o", Ours, Detached + Placed("local_o") },
+        // our old link hides the chat in Claude Desktop whatever else the record says: it goes, and the placement alone stays
+        { Ours, "local_p", "", Placed("local_p") },
+        { Ours, "local_o", "", Placed("local_o") },
+        { Ours + Detached + Placed("local_p"), "local_o", "", Placed("local_o") },
+        { Ours + ForkOfX + Detached, "local_p", "", Placed("local_p") },
+        { Ours + ForkOfP, "local_p", ForkOfP, Placed("local_p") },
+        { Ours, "", "", "" },
+        { Ours + Detached + Placed("local_p"), "", "", "" },
+        { Ours + ForkOfX, "", ForkOfX, Detached },
     };
 
     [Theory]
@@ -156,8 +162,10 @@ public sealed class ReparentPlacementTests : IDisposable
         Assert.Equal("would-do", Assert.Single(plan.Rows).Status);
         await f.Pipeline.BatchApplyAsync(plan);
 
-        Assert.Contains("\"lineageDetached\":true,\"lineageDetachedBy\":\"user\""
-            + (underItsMaker ? $",\"displayParentSessionId\":\"{made}\"" : ""), File.ReadAllText(f.Record("A", chat)));
+        var written = File.ReadAllText(f.Record("A", chat));
+        Assert.DoesNotContain("spawnedFrom", written);
+        Assert.DoesNotContain("lineageDetached", written);
+        Assert.Equal(underItsMaker ? made : null, ChatHead.Read(f.Record("A", chat))!.FirstValue("displayParentSessionId"));
         Assert.False(Listed().HiddenInDesktop);
         var again = await f.Pipeline.BatchPlanAsync([new ChatStep("1", "reparent", [chat], ProfileId: "A", ParentId: parent)]);
         Assert.Equal("unchanged", Assert.Single(again.Rows).Reason);

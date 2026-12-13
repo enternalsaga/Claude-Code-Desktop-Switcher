@@ -1,6 +1,6 @@
 // Apply: plan (reads only) -> preview -> apply as a job with progress. What did not run stays staged.
 import { signal } from '@preact/signals';
-import { BridgeFailure, runJob, type BatchPlan, type BatchResult, type BatchRow, type QueueProfile } from '../../../bridge';
+import { BridgeFailure, runJob, type BatchPlan, type BatchResult, type BatchRow, type ChatStep, type QueueProfile } from '../../../bridge';
 import { statusText } from '../../../shell/statusText';
 import { runWhenClosed } from '../../../shell/queue';
 import { refresh } from '../../../shell/store';
@@ -9,7 +9,7 @@ import { allId } from '../all';
 import { reasonText } from './reasons';
 import { handoffsOf, notesOf, showHandoffs } from './handoffs';
 import { idsOf, profileName, uiName } from './targets';
-import { copied, keepOnly, staged, stepsOf, type Staged } from './staging';
+import { copied, count, keepOnly, staged, stepsOf, type Staged } from './staging';
 
 export type Phase =
   | { kind: 'idle' }
@@ -34,17 +34,24 @@ function failed(error: unknown) {
 /** The staged entries the preview was made from: only these may leave the strip. */
 let planned: Staged;
 
-export async function plan() {
+/** `only`: a step that is not staged; what is staged then stays as it is, whatever this one does. */
+export async function plan(only?: ChatStep) {
   if (busy()) return;
   phase.value = { kind: 'planning' };
   try {
-    planned = staged.value;
-    const result = await runJob('chats.pipeline.plan', { steps: stepsOf(planned) }).result;
-    phase.value = { kind: 'preview', plan: result };
+    planned = only ? { moves: [], parents: [], merges: [], archives: [], transfers: [] } : staged.value;
+    const result = await runJob('chats.pipeline.plan', { steps: only ? [only] : stepsOf(planned) }).result;
+    phase.value = only && !result.rows.length ? { kind: 'result', ok: true, text: 'Nothing to repair.' } : { kind: 'preview', plan: result };
   } catch (error) {
     failed(error);
   }
 }
+
+/** UI-57B: every chat of the profile that the old parent link hides is put under the chat it names (the plan finds them). */
+export const repairHidden = (profileId: string) => plan({
+  stepId: 'repair-0', kind: 'repair-hidden', chatIds: [], profileId, targetProfileId: null, targetParentId: null,
+  parentId: null, mode: null, title: null, sourceHarness: null, targetHarness: null,
+});
 
 /** UI-43: the approved plan, run once the profiles are closed; what it takes along leaves the strip. */
 export async function later(approved: BatchPlan, profiles: QueueProfile[]) {
@@ -110,7 +117,7 @@ function finish(approved: BatchPlan, result: BatchResult) {
       .filter((r) => r.kind === 'move' && r.status === 'done')
       .map((r) => [`${approved.steps.find((s) => s.stepId === r.stepId)!.profileId}|${r.chatId}`, r.profileId]),
   );
-  phase.value = stuck.length ? { kind: 'refused', names: stuck.map(profileName).join(', ') } : { kind: 'result', ...summary(result, closeFirst) };
+  phase.value = stuck.length && count(planned) ? { kind: 'refused', names: stuck.map(profileName).join(', ') } : { kind: 'result', ...summary(result, closeFirst) };
 }
 
 export async function apply(approved: BatchPlan) {

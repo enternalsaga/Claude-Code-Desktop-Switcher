@@ -47,7 +47,7 @@ public sealed class DetachedChatTests : IDisposable
     [InlineData("")]
     public void SettingAParentPlacesASideChatAndKeepsItsLink(string placed)
     {
-        const string link = ""","spawnedFrom":{"sessionId":"local_old","sideSession":true,"title":"Old"}""";
+        const string link = ""","spawnedFrom":{"sessionId":"local_old","sideSession":true,"title":"Old","taskId":"task_1"}""";
         var record = $$"""{"sessionId":"local_chat","title":"t \"q\""{{link}}{{placed.TrimEnd()}},"nested":{"lineageDetached":true},"last":1}""";
 
         var written = ChatParentText.Set(record, "local_new", "New");
@@ -66,7 +66,9 @@ public sealed class DetachedChatTests : IDisposable
         var nest = f.Chat("A", "nest", 20);
         var chat = f.Chat("A", "chat", 10, spawned ? made : null);
         var file = f.Record("A", chat);
-        File.WriteAllText(file, File.ReadAllText(file)[..^1] + $",\"displayParentSessionId\":\"{nest}\"}}");
+        // the link Desktop makes has a taskId
+        File.WriteAllText(file, File.ReadAllText(file).Replace("\"sideSession\":true", "\"sideSession\":true,\"taskId\":\"task_1\"")[..^1]
+            + $",\"displayParentSessionId\":\"{nest}\"}}");
 
         var plan = await f.Pipeline.BatchPlanAsync([new ChatStep("1", "reparent", [chat], ProfileId: "A", ParentId: "")]);
         var result = await f.Pipeline.BatchApplyAsync(plan);

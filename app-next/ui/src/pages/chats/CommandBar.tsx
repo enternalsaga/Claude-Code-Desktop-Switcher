@@ -6,7 +6,7 @@ import { mergeFor } from '../../dialogs/merge/MergeDialog';
 import { openSync } from '../../dialogs/sync/store';
 import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
-import { busy } from './actions/apply';
+import { busy, repairHidden } from './actions/apply';
 import { archiveFor } from './actions/CodexArchive';
 import { blockOf, startRelocate } from './actions/Relocate';
 import { exportChats } from './actions/files';
@@ -102,7 +102,8 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
     { label: 'Rename…', icon: 'pencil', disabled: noRename || undefined, onSelect: () => startRename(profile.harness as Harness, names) },
     needs('Export Markdown…', 'lines', n > 0, () => void exportChats(profile.harness as Harness, names)),
     'separator',
-    ...(claude ? [needs('Make top level', 'top', n > 0, topLevel), off('Tick with child sessions', 'ticks'), off('Move whole project…', 'move'), 'separator' as const] : []),
+    ...(claude ? [needs('Make top level', 'top', n > 0, topLevel), off('Tick with child sessions', 'ticks'), off('Move whole project…', 'move'),
+      { label: 'Repair hidden chats…', icon: 'tree' as const, onSelect: () => void repairHidden(profile.id) }, 'separator' as const] : []),
     { label: 'Continue here', icon: 'play', disabled: claude ? undefined : later, onSelect: () => void launch(profile) },
     off('Resume in terminal', 'term'),
     // Antigravity has no fork

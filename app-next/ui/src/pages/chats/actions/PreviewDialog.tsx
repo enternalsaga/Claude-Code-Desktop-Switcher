@@ -31,7 +31,9 @@ function changeOf(row: BatchRow, newer: boolean, targetHarness?: string | null):
   if (row.kind === 'archive') return `Archive from ${profileName(row.profileId)}`;
   if (row.kind === 'reattach') return 'Move under the merged chat';
   const parent = s.parents.find((p) => p.id === row.chatId);
-  return parent?.parentId ? `Put under ‘${parent.parentTitle}’` : 'Make top level';
+  // a repair is not staged: its row names the parent
+  const under = row.result != null ? row.result && titleOf({ ...row, chatId: row.result }) : parent?.parentId && parent.parentTitle;
+  return under ? `Put under ‘${under}’` : 'Make top level';
 }
 
 const ready = (row: BatchRow) => row.status === 'would-do';
@@ -44,7 +46,8 @@ export function PreviewDialog() {
   const waits = pipelineWaits(now.plan, queueName);
   const stepOf = (row: BatchRow) => now.plan.steps.find((x) => x.stepId === row.stepId);
   // a transfer says which way it goes
-  const willDo = (row: BatchRow) => (!ready(row) ? reasonText(row.reason) : row.kind === 'transfer' ? modeWord[row.result as Mode] : 'Ready');
+  // a row that is applied can still carry a note
+  const willDo = (row: BatchRow) => reasonText(row.reason) || (!ready(row) ? '' : row.kind === 'transfer' ? modeWord[row.result as Mode] : 'Ready');
   return (
     <Dialog
       title="Apply the staged changes"

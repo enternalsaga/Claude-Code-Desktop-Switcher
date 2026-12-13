@@ -6,7 +6,8 @@ namespace Switcher.Core;
 /// they are newest) into <paramref name="TargetProfileId"/>, under <paramref name="TargetParentId"/> when given. A reparent sets
 /// <paramref name="ParentId"/> (null or "" = top level). A merge joins the chats of <paramref name="ProfileId"/>, oldest first;
 /// with Mode "newer" it keeps the newest and archives the others (Title and ParentId are not used). An archive step archives
-/// the chats of <paramref name="ProfileId"/>.
+/// the chats of <paramref name="ProfileId"/>. A repair-hidden step names no chats: the plan finds those of
+/// <paramref name="ProfileId"/> that the old parent link hides, and its rows are re-parents.
 /// </summary>
 public sealed record ChatStep(string StepId, string Kind, IReadOnlyList<string> ChatIds, string? ProfileId = null,
     string? TargetProfileId = null, string? TargetParentId = null, string? ParentId = null, string? Mode = null, string? Title = null,
@@ -60,6 +61,7 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
             {
                 "move" => PlanMove(step, world),
                 "reparent" => PlanReparent(step, world),
+                RepairKind => PlanRepair(step, world, ct),
                 "merge" => PlanMerge(step, world, newId),
                 "archive" => PlanArchive(step, world),
                 TransferKind => PlanTransfer(step, world),
@@ -168,6 +170,7 @@ public sealed partial class ChatPipeline(Func<IReadOnlyList<ChatProfile>> profil
                 {
                     "move" => RunMove(step, mine, profile, all),
                     "reparent" => RunReparent(step, mine, profile),
+                    RepairKind => RunRepair(step, mine, profile),
                     "archive" => RunArchive(mine, profile, all, ct),
                     "merge" when step.Mode == Newer => RunNewer(step, mine, profile, all, ct),
                     _ => RunMerge(step, mine, profile, all, ct),

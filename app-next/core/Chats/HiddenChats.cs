@@ -6,11 +6,10 @@ namespace Switcher.Core;
 /// </summary>
 internal static class HiddenChats
 {
-    /// <summary>A record with the old writer's link that the user has not placed since.</summary>
+    /// <summary>A record with the old writer's link. A placement beside it does not make Desktop show the chat.</summary>
     public static bool OldLink(ChatHead? head) =>
         head?.SpawnedFrom is { } link && link.Values.GetValueOrDefault("sideSession") is true && link.FirstValue("sessionId") is not null
-        && link.FirstValue("taskId") is null && head.Values.GetValueOrDefault("lineageDetached") is not true
-        && head.FirstValue("displayParentSessionId") is null;
+        && link.FirstValue("taskId") is null;
 
     public static List<ListedChat> Mark(List<ListedChat> chats, IReadOnlySet<string> oldLinks)
     {
