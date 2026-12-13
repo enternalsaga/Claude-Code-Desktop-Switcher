@@ -436,6 +436,7 @@ export interface HarnessActions {
   rename: boolean;
   shortcuts: boolean;
   remove: boolean;
+  launch: boolean;
 }
 
 export interface HarnessHandoffRequest {

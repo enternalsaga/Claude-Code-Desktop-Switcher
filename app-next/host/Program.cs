@@ -133,7 +133,7 @@ internal static class Program
 public sealed record HostOptions(string? DevUrl, int CdpPort, bool DevTools, string? Launch = null, bool Tray = false, bool AddAccount = false,
     string? Export = null, bool BadExport = false, string? Open = null)
 {
-    private static readonly string[] Filters = ["chat", "gemini", "archive", "compact"];
+    private static readonly string[] Filters = ["chat", "archive", "compact"];
 
     // "storage[:filter]"; an unknown filter opens the page unfiltered
     private static string? StorageFilter(string value)

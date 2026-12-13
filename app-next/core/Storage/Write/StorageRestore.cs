@@ -127,6 +127,7 @@ public sealed class StorageRestore(StorageRoots roots, StorageMachine machine)
     /// <summary>Where every file goes on this machine, decided before anything is written.</summary>
     public RestorePlan Plan(ArchiveManifest manifest, IReadOnlyDictionary<string, string> map, StorageRunning running)
     {
+        if (manifest.Harness == "gemini") throw new StorageException("restore-refused: Gemini CLI is no longer supported.");
         var warnings = new List<string>();
         var used = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var missing = new HashSet<string>();

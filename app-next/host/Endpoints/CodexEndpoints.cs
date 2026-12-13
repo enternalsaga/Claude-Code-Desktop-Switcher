@@ -18,7 +18,7 @@ namespace Switcher;
 public sealed record CodexMissingRepairRequest(string ProfileId, IReadOnlyList<string> Paths) : IJobRequest<RepairResult>;
 
 /// <summary>What may be done with an Antigravity row besides launching it.</summary>
-public sealed record HarnessActions(bool Rename, bool Shortcuts, bool Remove);
+public sealed record HarnessActions(bool Rename, bool Shortcuts, bool Remove, bool Launch = true);
 
 /// <summary>
 /// A profile of another harness than Claude. <paramref name="Quota"/> is null where there is none.

@@ -60,7 +60,6 @@ public static class SizesExport
             ClaudeProfiles = all.ClaudeProfiles.Where(p => Local(p.SessionRoot)).ToList(),
             CodexHomes = all.CodexHomes.Where(h => Local(h.Home)).ToList(),
             AgyDirs = all.AgyDirs.Where(h => Local(h.Home)).ToList(),
-            GeminiTmp = Local(all.GeminiTmp) ? all.GeminiTmp : "",
         };
         // the app's cache is read, never written: it spares opening every transcript again
         var sessions = StorageInventory.Get(roots, ScanCache.Load(c.CachePath), folderTotals: false).Sessions;
@@ -80,7 +79,7 @@ public static class SizesExport
             var on = OnDisk(part);
             (disk, compacted) = (disk + on.Bytes, compacted || on.Compacted);
         }
-        return new(s.Harness, s.Harness == "gemini" ? "gemini" : "chat", compacted, string.Join(", ", s.Profiles.Select(p => p.Name)), s.Key,
+        return new(s.Harness, "chat", compacted, string.Join(", ", s.Profiles.Select(p => p.Name)), s.Key,
             s.Title, s.Bytes, disk, main.Path, Utc(s.LastActivity));
     }
 

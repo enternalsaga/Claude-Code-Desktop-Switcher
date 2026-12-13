@@ -95,6 +95,17 @@ public sealed class StorageArchiveGapsTests : IDisposable
     }
 
     [Fact]
+    public void AnArchiveOfGeminiCliIsNotRestored()
+    {
+        var built = ArchiveFile.Create(f.Session(), f.Work, StorageFixture.Machine, "20260101T000000000", f.Now);
+
+        var refused = Assert.Throws<StorageException>(() => new StorageRestore(f.Roots, f.Probes)
+            .Plan(built.Manifest with { Harness = "gemini" }, new Dictionary<string, string>(), new StorageRunning()));
+
+        Assert.Equal("restore-refused: Gemini CLI is no longer supported.", refused.Message);
+    }
+
+    [Fact]
     public void TheZipIsPackedHarderThanFastest()
     {
         var session = f.Session();

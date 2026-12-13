@@ -119,26 +119,16 @@ public sealed class SizesExportTests : IDisposable
     }
 
     [Fact]
-    public void GeminiChatsAndCockpitInstancesAreListedAsWhatTheyAre()
+    public void ACockpitInstanceIsListedUnderItsName()
     {
-        var gemini = temp.Write(@"gemini\tmp\project\chats\session-1.json",
-            """{"sessionId":"s1","messages":[{"type":"user","content":"hello gemini"}]}""");
         temp.Write($@"cockpit\projects\D--p\{Id}.jsonl", """{"type":"user","message":{"role":"user","content":"from cockpit"}}""" + "\n");
         var cockpit = new CockpitInstance("claude", "cockpit:abc", "Cockpit · one", Path.Combine(temp.Path, "cockpit"));
-        var roots = StorageInventory.Roots(Path.Combine(temp.Path, "none"), [], [], [], [cockpit], Path.Combine(temp.Path, "gemini", "tmp"));
+        var roots = StorageInventory.Roots(Path.Combine(temp.Path, "none"), [], [], [], [cockpit]);
 
-        var items = Export(_ => false, roots).GetProperty("items").EnumerateArray().Where(i => i.GetProperty("category").GetString() != "archive").ToList();
+        var item = Assert.Single(Export(_ => false, roots).GetProperty("items").EnumerateArray(), i => i.GetProperty("category").GetString() != "archive");
 
-        Assert.Equal([("claude", "chat"), ("gemini", "gemini")],
-            items.Select(i => (i.GetProperty("harness").GetString()!, i.GetProperty("category").GetString()!)));
-        Assert.Equal("Cockpit · one", items[0].GetProperty("profile").GetString());
-        Assert.Equal(gemini, items[1].GetProperty("path").GetString(), ignoreCase: true);
-
-        // a Gemini folder on a remote drive is not read either
-        var far = Path.Combine(temp.Path, "gemini");
-        var without = Export(path => path.StartsWith(far, StringComparison.OrdinalIgnoreCase), roots);
-        Assert.Empty(Items(without, "gemini", "gemini"));
-        Assert.Equal(1, without.GetProperty("skippedRemote").GetInt32());
+        Assert.Equal(("claude", "chat", "Cockpit · one"),
+            (item.GetProperty("harness").GetString(), item.GetProperty("category").GetString(), item.GetProperty("profile").GetString()));
     }
 
     [Fact]
@@ -193,7 +183,7 @@ public sealed class SizesExportTests : IDisposable
             Assert.True(HostOptions.Parse(bad) is { BadExport: true, Export: null }, string.Join(' ', bad));
 
         Assert.Equal("", HostOptions.Parse(["-Open", "storage"]).Open);
-        foreach (var filter in new[] { "chat", "gemini", "archive", "compact" })
+        foreach (var filter in new[] { "chat", "archive", "compact" })
             Assert.Equal(filter, HostOptions.Parse(["-open", $"Storage:{filter.ToUpperInvariant()}"]).Open);
         Assert.Equal("", HostOptions.Parse(["-Open", "storage:nonsense"]).Open);
         Assert.Null(HostOptions.Parse(["-Open", "settings"]).Open);

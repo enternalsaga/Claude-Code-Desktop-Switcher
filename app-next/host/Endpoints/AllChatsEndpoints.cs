@@ -103,7 +103,7 @@ public static class AllChatsEndpoints
 
     public static IReadOnlyList<ChatSource> Antigravity(AgyProfiles profiles) => profiles.Get()
         .Select(p => new ChatSource(p.Id, p.Name, () => AntigravityEndpoints.Cached(p.Id), _ => AntigravityEndpoints.ReadProfile(p),
-            _ => p.Kind == "ide" ? "IDE" : "App"))
+            _ => p.Kind switch { "ide" => "IDE", "cli" => "CLI", _ => "App" }))
         .ToList();
 
     // each profile's tree is kept whole (a chat two of them list is a row in each), and the trees are laid out by project,

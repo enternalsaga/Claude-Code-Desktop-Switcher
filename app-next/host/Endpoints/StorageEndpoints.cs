@@ -153,8 +153,9 @@ public static class StorageEndpoints
             var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, settings,
                 _ => new AgyRunning(new Dictionary<string, int>(), false), _ => null);
             return StorageInventory.Roots(claudeHome, ChatProfile.From(new ProfilesList(paths, settings, () => none), paths),
-                codex.Get(), agy.Get().Select(a => new StorageHome(a.Id, a.Name, a.DataDir, a.Kind)).ToList(),
-                CockpitInstances.Read(user, Console.WriteLine), Path.Combine(user, ".gemini", "tmp"));
+                codex.Get(),
+                [.. agy.Get().Select(a => new StorageHome(a.Id, a.Name, a.DataDir, a.Kind))],
+                CockpitInstances.Read(user, Console.WriteLine));
         }
 
         return new(Roots, Path.Combine(home, "storage-cache.json"), () => ArchiveTargetSetting.Get(settings),

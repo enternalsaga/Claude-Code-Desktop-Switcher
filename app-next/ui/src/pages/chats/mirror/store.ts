@@ -5,6 +5,7 @@ import { call, type MirrorChatState, type MirrorPinned, type MirrorResult } from
 import { failureText, tell } from '../../../dialogs/profile/store';
 import { harnesses, hideNotice, profiles, showNotice, type Harness, type ShellProfile } from '../../../shell/store';
 import { launch } from '../../profile/actions';
+import { canLaunch } from '../harness/agyMenu';
 import { launchHarness } from '../harness/profiles';
 
 export const pins = signal<MirrorPinned[]>([]);
@@ -99,7 +100,8 @@ export async function reflect(m: RowMenu, target: ShellProfile) {
     if (r.status !== 'done') return tell('mirror', 'warn', r.reason ?? 'Could not reflect the chat.');
     if (r.mode === 'clipboard') {
       await navigator.clipboard.writeText(r.prompt!);
-      await (target.harness === 'claude' ? launch(target) : launchHarness(target));
+      // the agy CLI has no window to open: the prompt on the clipboard is the whole step
+      if (canLaunch(target)) await (target.harness === 'claude' ? launch(target) : launchHarness(target));
     }
     showNotice({ id: 'mirror', kind: 'info', needsAction: r.mode === 'clipboard', dismiss: () => hideNotice('mirror'),
       text: r.mode === 'clipboard'

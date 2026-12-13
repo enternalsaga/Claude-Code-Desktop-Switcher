@@ -59,6 +59,7 @@ public sealed class AgyApp(AgyProfiles profiles, IAgySystem system, ProfileGuard
     /// <summary>"focused" when its window could be brought forward, "started" otherwise.</summary>
     public string Start(AgyProfile profile)
     {
+        if (profile.Kind == "cli") throw new AgyException("Antigravity CLI runs in a terminal.");
         if (profile.IsDefault)
         {
             if (profile.Pid is { } open && system.ShowWindow(open)) return "focused";
@@ -114,6 +115,7 @@ public sealed class AgyApp(AgyProfiles profiles, IAgySystem system, ProfileGuard
     public string Shortcut(AgyProfile profile, string directory, LauncherCommand launcher)
     {
         if (profile.Kind == "ide") throw new AgyException("Antigravity IDE keeps its own shortcut.");
+        if (profile.Kind == "cli") throw new AgyException("Antigravity CLI runs in a terminal.");
         var (target, arguments, show) = profile.IsDefault ? (profile.Exe, "", 1) : launcher.Link($"-Launch \"antigravity:{profile.Id}\"");
         Directory.CreateDirectory(directory);
         var path = ShortcutPath(profile, directory);

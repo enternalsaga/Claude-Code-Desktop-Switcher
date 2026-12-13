@@ -9,6 +9,7 @@ import { AgyAddDialog, agyAdding } from '../pages/chats/harness/AgyAccount';
 import { CodexAddDialog, codexAdding } from '../pages/chats/harness/CodexAccount';
 import { launchHarness } from '../pages/chats/harness/profiles';
 import { drive, needsAction } from '../pages/drive/store';
+import { canLaunch } from '../pages/chats/harness/agyMenu';
 import { busy, launch } from '../pages/profile/actions';
 import { profileMenu } from '../pages/profile/ProfileHeader';
 import { harnesses, page, profiles, rail, reading, selected, type Page, type ShellProfile } from './store';
@@ -66,7 +67,9 @@ function ProfileMenu() {
     onSelect: () => void (p.harness === 'claude' ? launch(p) : launchHarness(p)),
   };
   const more = profileMenu(p);
-  return <PointerMenu key={p.key} x={at.x} y={at.y} label={`Actions of ${p.name}`} entries={more.length ? [start, 'separator', ...more] : [start]} onClose={() => (menuAt.value = null)} />;
+  const entries: MenuEntry[] = !canLaunch(p) ? more : more.length ? [start, 'separator', ...more] : [start];
+  // the agy CLI has nothing to offer: no empty menu
+  return entries.length === 0 ? null : <PointerMenu key={p.key} x={at.x} y={at.y} label={`Actions of ${p.name}`} entries={entries} onClose={() => (menuAt.value = null)} />;
 }
 
 function Bar({ window, value }: { window: '5h' | 'wk'; value: number | null }) {

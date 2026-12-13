@@ -63,7 +63,8 @@ public sealed record HandoffServices(Action<string> Copy, Action<string> Open, F
             var agy = AgyServices.Windows();
             var app = agy.Profiles.Get().FirstOrDefault(p => Same(p.Id))
                 ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
-            return new ProfileRunResult(agy.App.Start(app));
+            // the agy CLI has no window to open: the prompt on the clipboard is the whole step
+            return new ProfileRunResult(app.Kind == "cli" ? "copied" : agy.App.Start(app));
         });
 }
 

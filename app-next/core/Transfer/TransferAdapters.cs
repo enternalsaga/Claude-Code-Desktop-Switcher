@@ -109,7 +109,7 @@ public sealed class AgyTransferHarness(AgyProfiles profiles, ProfileGuard guard,
     public bool Installed() => profiles.Get().Count > 0;
     public IReadOnlyList<TransferProfile> Profiles() => profiles.Get().Select(p => new TransferProfile(Name, p.Id, p.Name)).ToList();
     public bool NeedsClose(string profileId) =>
-        Profile(profileId) is var profile && !guard.TestAntigravity(profile.Exe, profile.UserDataDir).Idle;
+        !guard.TestAntigravity(Profile(profileId)).Idle;
 
     private AgyProfile Profile(string id) => profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
         ?? throw new IOException($"There is no Antigravity app '{id}'.");

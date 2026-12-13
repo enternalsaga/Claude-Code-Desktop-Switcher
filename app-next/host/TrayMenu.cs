@@ -41,7 +41,7 @@ public static class TrayMenu
     {
         if (h.Profiles is not { } accounts) return new($"{h.Label} (error)") { Enabled = false };
         TrayItem Row(HarnessProfile a, TrayCommand command) => new(a.Name, command) { Harness = h.Id, Account = a };
-        var rows = accounts.Select(a => Row(a, TrayCommand.HarnessLaunch)).ToList();
+        var rows = accounts.Where(a => a.Can?.Launch != false).Select(a => Row(a, TrayCommand.HarnessLaunch)).ToList();
         var shortcuts = h.Id == "codex" ? accounts : accounts.Where(a => a.Can?.Shortcuts == true).ToList();
         if (h.Id == "codex" || shortcuts.Count > 0)
         {

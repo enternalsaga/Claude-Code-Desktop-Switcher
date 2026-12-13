@@ -4,20 +4,21 @@ using System.Text;
 namespace Switcher.Core;
 
 /// <summary>
-/// One account of Antigravity. <c>Kind</c> is "app" or "ide". The default of each app shares the computer's sign-in; an
-/// isolated one of the app has its own user folder (IsolatedHome) and Electron folder (UserDataDir).
+/// One account of Antigravity. <c>Kind</c> is "app", "ide" or "cli" (the agy CLI). The default of each shares the computer's
+/// sign-in; an isolated one of the app has its own user folder (IsolatedHome) and Electron folder (UserDataDir).
 /// </summary>
 public sealed record AgyProfile(string Id, string Name, string Exe, string? Version, string DataDir, int? Pid, string Kind,
     bool IsDefault = true, string? IsolatedHome = null, string? UserDataDir = null);
 
 /// <summary>
-/// Antigravity and Antigravity IDE (Harness.Antigravity.Profiles.ps1), and the isolated profiles under .agy-profiles of the
-/// user folder. Labels are kept in settings.json under Harnesses.antigravity.Labels. Nothing here reads or writes
+/// Antigravity and Antigravity IDE (Harness.Antigravity.Profiles.ps1), the agy CLI where its folder is, and the isolated
+/// profiles under .agy-profiles of the user folder. Labels are kept in settings.json under Harnesses.antigravity.Labels.
+/// Nothing here reads or writes
 /// credentials.
 /// </summary>
 public sealed class AgyProfiles
 {
-    private const string App = "app", Ide = "ide";
+    private const string App = "app", Ide = "ide", Cli = "cli", CliName = "Antigravity CLI";
     // the language server of an install that can keep its sign-in in a file under the user folder names this
     private const string FileTokenFlag = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE";
     private static readonly StringComparer Same = StringComparer.OrdinalIgnoreCase;
@@ -33,18 +34,24 @@ public sealed class AgyProfiles
     private readonly Func<string, int?> main;
     private readonly Func<string, AgyRunning>? running;
     private readonly Func<string, string?> version;
+    private readonly Func<string?> findCli;
 
-    /// <summary>The two apps only. <paramref name="running"/> gives the main process of an exe (<see cref="RunningMap.Antigravity"/>).</summary>
-    public AgyProfiles(string programsDir, string userProfile, Func<string, int?> running, Func<string, string?>? version = null)
+    /// <summary>
+    /// The two apps and the agy CLI only. <paramref name="running"/> gives the main process of an exe (<see cref="RunningMap.Antigravity"/>);
+    /// <paramref name="cli"/> finds agy.exe (<see cref="AgyUsage.FindCli"/>): without it the CLI has no exe and never counts as running.
+    /// </summary>
+    public AgyProfiles(string programsDir, string userProfile, Func<string, int?> running, Func<string, string?>? version = null,
+        Func<string?>? cli = null)
     {
+        findCli = cli ?? (() => null);
         (this.programsDir, this.userProfile, main) = (programsDir, userProfile, running);
         this.version = version ?? (exe => File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).ProductVersion : null);
     }
 
     /// <summary>With the isolated profiles. <paramref name="running"/> is <see cref="RunningMap.AntigravityProfiles"/>.</summary>
     public AgyProfiles(string programsDir, string userProfile, SettingsStore settings, Func<string, AgyRunning> running,
-        Func<string, string?>? version = null)
-        : this(programsDir, userProfile, exe => running(exe).Default, version)
+        Func<string, string?>? version = null, Func<string?>? cli = null)
+        : this(programsDir, userProfile, exe => running(exe).Default, version, cli)
     {
         (this.settings, this.running) = (settings, running);
     }
@@ -65,6 +72,12 @@ public sealed class AgyProfiles
             .Select(x => new AgyProfile(x.a.Id, Name(x.a.Id, x.a.Name), x.Exe, version(x.Exe),
                 Path.Combine(userProfile, x.a.Data), main(x.Exe), x.a.Id))
             .ToList();
+        var cliData = Path.Combine(userProfile, @".gemini\antigravity-cli");
+        if (Directory.Exists(cliData))
+        {
+            var agy = findCli() ?? "";
+            list.Add(new AgyProfile(Cli, CliName, agy, version(agy), cliData, agy.Length == 0 ? null : main(agy), Cli));
+        }
         if (running is null || !Directory.Exists(Root)) return list;
 
         var exe = AppExe;
@@ -87,9 +100,9 @@ public sealed class AgyProfiles
     /// <summary>Why a name cannot be used, or null. <paramref name="exceptId"/> is the profile being renamed.</summary>
     public string? NameProblem(string name, string? exceptId = null)
     {
-        // the two apps hold their names whether they are installed or not
-        if (Apps.Any(a => Same.Equals(a.Id, name))) return $"'{name}' is a reserved name.";
-        return ProfileNames.Problem(name, () => Apps.Select(a => (a.Id, a.Name))
+        // the two apps and the CLI hold their names whether they are installed or not
+        if (Apps.Any(a => Same.Equals(a.Id, name)) || Same.Equals(Cli, name)) return $"'{name}' is a reserved name.";
+        return ProfileNames.Problem(name, () => Apps.Select(a => (a.Id, a.Name)).Append((Id: Cli, Name: CliName))
             .Concat(Get(includeTest: true).Select(p => (p.Id, p.Name)))
             .Where(p => !Same.Equals(p.Id, exceptId)));
     }
@@ -148,7 +161,7 @@ public sealed class AgyProfiles
     public void Rename(AgyProfile profile, string newName)
     {
         Required();
-        if (profile.Kind == Ide) throw new AgyException("Antigravity IDE cannot be renamed.");
+        if (profile.Kind is Ide or Cli) throw new AgyException($"{profile.Name} cannot be renamed.");
         if (NameProblem(newName, profile.Id) is { } problem) throw new AgyException(problem);
         ProfileLabels.Set(settings!, "antigravity", profile.Id, newName);
     }

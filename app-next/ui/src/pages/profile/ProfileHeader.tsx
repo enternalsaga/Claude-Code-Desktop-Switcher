@@ -7,7 +7,7 @@ import { addAccount, addShortcuts, deleteProfile, renameProfile } from '../../di
 import { startUpdatePoll, stopStuck, stuck } from '../../shell/notices/profileNotices';
 import { harnesses, reading, refreshQuota, type ShellProfile } from '../../shell/store';
 import { addAgyShortcuts, agyAdding } from '../chats/harness/AgyAccount';
-import { agyMenu, type AgyEntry } from '../chats/harness/agyMenu';
+import { agyMenu, canLaunch, type AgyEntry } from '../chats/harness/agyMenu';
 import { addCodexShortcuts, codexAdding } from '../chats/harness/CodexAccount';
 import { launchHarness } from '../chats/harness/profiles';
 import { busy, launch, openFolder, quit, restart } from './actions';
@@ -72,16 +72,18 @@ export function ProfileHeader({ profile }: { profile: ShellProfile }) {
         <h1>{profile.name}</h1>
         <div class="meta" role="status">{doing ? `${meta} · ${doing}` : meta}</div>
       </div>
-      <button
-        type="button"
-        class="btn"
-        aria-disabled={doing ? true : undefined}
-        title={doing}
-        onClick={() => !doing && void (claude ? launch(profile) : launchHarness(profile))}
-      >
-        <Icon name={profile.running ? 'swap' : 'play'} />
-        {profile.running ? 'Switch to' : 'Launch'}
-      </button>
+      {canLaunch(profile) && (
+        <button
+          type="button"
+          class="btn"
+          aria-disabled={doing ? true : undefined}
+          title={doing}
+          onClick={() => !doing && void (claude ? launch(profile) : launchHarness(profile))}
+        >
+          <Icon name={profile.running ? 'swap' : 'play'} />
+          {profile.running ? 'Switch to' : 'Launch'}
+        </button>
+      )}
       {menu.length > 0 && (
         <MenuButton key={profile.key} label="Profile actions" entries={menu}>
           <Icon name="dots" />

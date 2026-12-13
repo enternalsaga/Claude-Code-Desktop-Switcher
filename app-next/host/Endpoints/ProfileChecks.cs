@@ -31,7 +31,7 @@ public static class ProfileChecks
                     var agy = AgyServices.Windows();
                     var guard = new ProfileGuard(new RunningMap(new WmiProcessSource()));
                     return agy.Profiles.Get().FirstOrDefault(p => Same(p.Id)) is { } app
-                        ? guard.TestAntigravity(app.Exe, app.UserDataDir) : Unknown;
+                        ? guard.TestAntigravity(app) : Unknown;
                 default:
                     return Unknown;
             }

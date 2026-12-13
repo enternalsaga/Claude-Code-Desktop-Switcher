@@ -186,7 +186,7 @@ public sealed class MainForm : Form
     }
 }
 
-/// <summary>Show the Storage page; Filter is '', chat, gemini, archive or compact.</summary>
+/// <summary>Show the Storage page; Filter is '', chat, archive or compact.</summary>
 [BridgeEvent("storage.open")] public sealed record OpenStorageEvent(string Filter);
 
 public static class AppPaths

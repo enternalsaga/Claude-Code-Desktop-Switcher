@@ -144,8 +144,6 @@ public static partial class StorageWriteEndpoints
                 if (clearer.CacheOnly(s)) return "Only Codex's cache holds this chat; it cannot be archived. Use Clear or Delete.";
             }
             catch (IOException ex) { return ex.Message; }
-        if (s.Harness == "gemini" && action != "delete")
-            return action == "archive" ? "archive-unsupported: Gemini CLI chats cannot be archived." : "Gemini CLI chats can only be deleted.";
         if (action == "trim")
         {
             if (s.Harness == "antigravity" || !s.Is.Trimmable || s.Is.HasZst) return "This session cannot be trimmed.";
@@ -195,7 +193,7 @@ public static partial class StorageWriteEndpoints
             if (why.Length == 0 && action == "delete")
                 try { if (clearer.CacheOnly(s)) cacheOnly++; }
                 catch (IOException ex) { why = ex.Message; }
-            if (why.Length == 0 && action == "delete" && s.Harness is "claude" or "antigravity" or "gemini" && machine.Quarantine is { } quarantine
+            if (why.Length == 0 && action == "delete" && s.Harness is "claude" or "antigravity" && machine.Quarantine is { } quarantine
                 && StorageGuard.HasLongPath(s))
             {
                 why = StorageGuard.VolumeRefusal(s, machine.Volume);
@@ -448,28 +446,25 @@ public static partial class StorageWriteEndpoints
             var guard = new ProfileGuard(map);
             var agy = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user, settings,
                     e => map.AntigravityProfiles(e, fresh: true), _ => null)
-                .Get().Where(p => !guard.TestAntigravity(p.Exe, p.UserDataDir).Idle).Select(p => p.Id).ToList();
+                .Get().Where(p => !guard.TestAntigravity(p).Idle).Select(p => p.Id).ToList();
             IReadOnlyList<string> cli;
             try { cli = ClaudeCliFolders.Find(processes, exe); }
             // not knowing blocks: '*' stands for a CLI whose folder could not be read
             catch (Exception ex) when (ex is System.Management.ManagementException or InvalidOperationException or System.Runtime.InteropServices.COMException) { cli = ["*"]; }
             var instances = roots.ClaudeProfiles.Select(p => (p.Id, Dir: p.DataDir)).Where(p => CockpitInstances.IsCockpit(p.Id)).ToList();
             var codexInstances = roots.CodexHomes.Select(p => (p.Id, Dir: p.Home)).Where(p => CockpitInstances.IsCockpit(p.Id)).ToList();
-            IReadOnlyList<string> gemini;
             try
             {
-                gemini = GeminiCli.Find(processes);
                 claude.AddRange(CockpitInstances.Running(instances, processes));
                 codex.AddRange(CockpitInstances.Running(codexInstances, processes));
             }
             catch (Exception ex) when (ex is System.Management.ManagementException or InvalidOperationException or System.Runtime.InteropServices.COMException)
             {
                 // not knowing blocks
-                gemini = ["*"];
                 claude.AddRange(instances.Select(i => i.Id));
                 codex.AddRange(codexInstances.Select(i => i.Id));
             }
-            return new(claude, agy, codex, cli) { GeminiCwds = gemini };
+            return new(claude, agy, codex, cli);
         }
 
         string? CodexExe() => new CodexApp(new CodexProfiles(user, settings, () => new Dictionary<string, int>(),

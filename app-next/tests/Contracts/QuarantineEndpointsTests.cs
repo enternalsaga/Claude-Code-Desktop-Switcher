@@ -12,6 +12,7 @@ public sealed class QuarantineEndpointsTests : IDisposable
     private readonly TempFolder temp = new();
     private readonly BlockingCollection<JsonElement> posted = [];
     private readonly Dispatcher calls;
+    private readonly QuarantineStore store;
     private readonly string transcript, deep;
     private StorageRunning running = new();
     private readonly HeldScan held = new(), chats = new();
@@ -28,7 +29,7 @@ public sealed class QuarantineEndpointsTests : IDisposable
         foreach (var file in new[] { transcript, record, deep }) File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
 
         var root = Path.Combine(temp.Path, "q", QuarantineStore.FolderName);
-        var store = new QuarantineStore(new(_ => root, () => [root], QuarantineStore.VolumeSerialOf, () => [], () => now, _ => { }));
+        store = new QuarantineStore(new(_ => root, () => [root], QuarantineStore.VolumeSerialOf, () => [], () => now, _ => { }));
         calls = new Dispatcher(new WriteGate(() => false), json => posted.Add(JsonDocument.Parse(json).RootElement.Clone()));
         StorageWriteEndpoints.Register(calls, () => new StorageWriteContext(
             () => new(Path.Combine(temp.Path, "projects"), [new("Work", "Work", Path.Combine(temp.Path, "work"), false)], [], []),
@@ -62,6 +63,23 @@ public sealed class QuarantineEndpointsTests : IDisposable
     }
 
     private static readonly object Mine = new { harness = "claude", profileId = "Work", chatId = "local_1", title = "watch" };
+
+    // held by a version that still read Gemini CLI: listed and purged as before, never put back
+    [Fact]
+    public async Task WhatWasHeldOfGeminiCliCanBePurgedButNotRestored()
+    {
+        var old = temp.Write(@".gemini\tmp\project\chats\session-1.json", "{}");
+        store.Move(store.NewBatch(), "old", "an old chat", [old]);
+
+        var refused = await calls.DispatchAsync(JsonSerializer.Serialize(new { id = 1, method = "storage.quarantine.restore", @params = new { id = "old" } }));
+
+        Assert.Contains("Gemini CLI is no longer supported", refused);
+        Assert.False(File.Exists(old));
+        var held = Assert.Single((await Call("storage.quarantine.list", new { })).GetProperty("rows").EnumerateArray());
+        Assert.Equal("an old chat", held.GetProperty("title").GetString());
+        var done = await Job("storage.quarantine.purge", new { confirm = "PURGE" });
+        Assert.StartsWith("1 item deleted for good.", done.GetProperty("message").GetString());
+    }
 
     [Fact]
     public async Task DeleteSaysQuarantineThenListsRestoresAndPurges()

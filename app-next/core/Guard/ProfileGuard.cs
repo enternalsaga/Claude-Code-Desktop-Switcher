@@ -20,6 +20,13 @@ public sealed class ProfileGuard(RunningMap running)
     public IdleResult TestCodex(bool isDefault, string? userDataDir) => Check(() =>
         Find(running.Codex(fresh: true), isDefault || string.IsNullOrEmpty(userDataDir) ? "" : userDataDir.TrimEnd('\\')));
 
+    /// <summary>
+    /// May a chat of this profile be written, as far as its app goes? The agy CLI always may: its user keeps it open all day,
+    /// so each of its chats is guarded by its own presence lock and database, not by a running agy.exe.
+    /// </summary>
+    public IdleResult TestAntigravity(AgyProfile profile) =>
+        profile.Kind == "cli" ? new IdleResult(true, [], "") : TestAntigravity(profile.Exe, profile.UserDataDir);
+
     /// <summary>The profile with that --user-data-dir, Default for null.</summary>
     public IdleResult TestAntigravity(string exe, string? userDataDir = null) => Check(() =>
     {

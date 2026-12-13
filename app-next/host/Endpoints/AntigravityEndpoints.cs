@@ -50,20 +50,19 @@ public sealed record AgyServices(
     {
         var folders = InstallFolders.Current();
         var root = Path.Combine(folders.LocalAppData, "ClaudeProfiles");
-        var profiles = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"),
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), new SettingsStore(Path.Combine(root, "settings.json")),
-            running);
+        var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string? Cli() => AgyUsage.FindCli(Environment.GetEnvironmentVariable("PATH"), folders.LocalAppData, user);
+        var profiles = new AgyProfiles(Path.Combine(folders.LocalAppData, "Programs"), user,
+            new SettingsStore(Path.Combine(root, "settings.json")), running, cli: Cli);
         var app = new AgyApp(profiles, new WindowsAgySystem(new WindowsClaudeShell().ShowWindow), guard);
         return new AgyServices(profiles, app, guard, ProfileMachine.HostCommand(Path.Combine(root, ".switcher")),
-            ProfileShortcuts.UserDirectories(), new AgyUsage(
-                () => AgyUsage.FindCli(Environment.GetEnvironmentVariable("PATH"), folders.LocalAppData,
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
-                AgyUsage.Run, Path.Combine(root, ".switcher", "agy-quota")), folders.AppData);
+            ProfileShortcuts.UserDirectories(), new AgyUsage(Cli, AgyUsage.Run, Path.Combine(root, ".switcher", "agy-quota")),
+            folders.AppData);
     }
 }
 
 /// <summary>
-/// The Antigravity page: the apps and added accounts with their run state, their chats and launch, add, rename, remove and
+/// The Antigravity page: the apps, the agy CLI and added accounts with their run state, their chats and launch, add, rename, remove and
 /// shortcuts, and the quota last read. No account switch. Whatever writes or launches is refused while the old switcher runs.
 /// </summary>
 public static class AntigravityEndpoints
@@ -78,7 +77,8 @@ public static class AntigravityEndpoints
         {
             var s = get();
             var apps = s.Profiles.Get().Select(p => Row(s, p)).ToList();
-            return new HarnessProfilesResult(apps, apps.Count > 0);
+            // the tray leaves the harness out where nothing of it can be launched: the CLI runs in a terminal
+            return new HarnessProfilesResult(apps, apps.Any(a => a.Can!.Launch));
         }));
         calls.Handle<AgyLaunchRequest, ProfileRunResult>(r => Task.Run(() => Launch(get(), r.ProfileId)));
         calls.Handle<AgyAddAccountRequest, ProfileRunResult>(r => Task.Run(() => AddAccount(get(), r.Name)));
@@ -102,14 +102,14 @@ public static class AntigravityEndpoints
         s.Profiles.Get().FirstOrDefault(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
         ?? throw new BridgeException(BridgeError.Invalid, $"no Antigravity app '{id}'");
 
-    // the IDE has launch only; the app of the computer cannot be removed
+    // the IDE has launch only, the CLI not even that; the app of the computer cannot be removed
     private static HarnessProfile Row(AgyServices s, AgyProfile p) => new(p.Id, p.Name, p.IsDefault, p.Pid is not null,
-        Quotas.Read("antigravity", s.Usage.Quota(p), DateTime.UtcNow), new(p.Kind == "app", p.Kind == "app", !p.IsDefault),
+        Quotas.Read("antigravity", s.Usage.Quota(p), DateTime.UtcNow), new(p.Kind == "app", p.Kind == "app", !p.IsDefault, p.Kind != "cli"),
         AgyApp.SignedIn(p), ProfileAccounts.Antigravity(DataDir(p, s.AppData)));
 
-    // an added account runs on its own folder; the two apps keep theirs under %APPDATA%
-    private static string? DataDir(AgyProfile p, string appData) =>
-        p.UserDataDir ?? (appData.Length == 0 ? null : Path.Combine(appData, p.Id == "ide" ? "Antigravity IDE" : "Antigravity"));
+    // an added account runs on its own folder; the two apps keep theirs under %APPDATA%; the CLI has none to read
+    private static string? DataDir(AgyProfile p, string appData) => p.UserDataDir ?? (appData.Length == 0 || p.Kind == "cli"
+        ? null : Path.Combine(appData, p.Kind == "ide" ? "Antigravity IDE" : "Antigravity"));
 
     private static ProfileRunResult AddAccount(AgyServices s, string name)
     {

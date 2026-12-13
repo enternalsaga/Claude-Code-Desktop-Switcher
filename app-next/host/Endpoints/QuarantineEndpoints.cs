@@ -51,7 +51,9 @@ public static partial class StorageWriteEndpoints
             .ToList();
         Store(c).Restore(id, path =>
         {
-            if (!StorageGuard.PathAllowed(path, [roots.ClaudeProjects, roots.GeminiTmp, .. folders.Select(f => f.Item1)])) return $"{path} is not inside a known chat folder";
+            // held by a version that still read Gemini CLI: it can be purged, never put back
+            if (path.Contains(@"\.gemini\tmp\", StringComparison.OrdinalIgnoreCase)) return "Gemini CLI is no longer supported";
+            if (!StorageGuard.PathAllowed(path, [roots.ClaudeProjects, .. folders.Select(f => f.Item1)])) return $"{path} is not inside a known chat folder";
             try { AgyPaths.CheckIsolated(path); }
             catch (AgyException ex) { return ex.Message; }
             var open = folders.FirstOrDefault(f => f.Open && StorageGuard.PathAllowed(path, [f.Item1]));

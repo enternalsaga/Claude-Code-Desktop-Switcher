@@ -124,14 +124,21 @@ public static class AgyTransfer
             var manifest = HarnessBundle.Read(bundlePath, work, ct: cancel);
             var source = manifest.Source;
             if (source["harness"]?.ToString() != "antigravity") return new("failed", $"Not an Antigravity bundle: {source["harness"]}");
-            if (source["antigravity"]?["kind"]?.ToString() != profile.Kind) return new("kind-mismatch");
+            // the CLI keeps its chats in the same form as both apps; the app and the IDE do not go into each other
+            var kind = source["antigravity"]?["kind"]?.ToString();
+            var fits = kind == profile.Kind || kind == "cli" && profile.Kind is "app" or "ide" || profile.Kind == "cli" && kind is "app" or "ide";
+            if (!fits) return new("kind-mismatch");
             var id = source["chatId"]?.ToString() ?? "";
             // a bundle may come from another machine: its chat id builds the paths that are written to
             if (!Regex.IsMatch(id, CodexImport.Uuid)) return new("failed", "Invalid conversation id in bundle");
             var name = $"native/conversations/{id}.db";
             if (!manifest.Files.Any(f => f.Path.Equals(name, StringComparison.OrdinalIgnoreCase))) return new("no-native");
-            if (!guard.TestAntigravity(profile.Exe, profile.UserDataDir).Idle) return new("close-first", $"Close {profile.Name} first");
+            if (!guard.TestAntigravity(profile).Idle) return new("close-first", $"Close {profile.Name} first");
             var target = Path.Combine(profile.DataDir, "conversations", id + ".db");
+            // only a chat that is there can be open in agy; a new one is written while it runs
+            if (profile.Kind == "cli" && File.Exists(target) && new[] { target, target + "-wal", target + "-shm",
+                    Path.Combine(profile.DataDir, "presence", id + ".lock") }.Any(StorageGuard.IsLocked))
+                return new("close-first", "Close this conversation in agy first");
             var status = "copied";
             if (File.Exists(target))
             {

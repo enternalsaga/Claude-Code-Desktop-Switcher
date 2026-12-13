@@ -30,7 +30,7 @@ public static partial class StorageInventory
             foreach (var (id, files) in picked)
             {
                 if (scan.Ct.IsCancellationRequested) break;
-                var b = new Builder("antigravity", id, folder.Id) { Flags = new StorageFlags(DbUnreadable: unreadable), Source = folder.Kind == "ide" ? "IDE" : "App" };
+                var b = new Builder("antigravity", id, folder.Id) { Flags = new StorageFlags(DbUnreadable: unreadable), Source = folder.Kind switch { "ide" => "IDE", "cli" => "CLI", _ => "App" } };
                 b.Profile(folder.Id, folder.Name);
                 foreach (var (file, role) in files)
                     b.Parts.Add(new StoragePart(role, file.FullName, "file", file.Length, file.LastWriteTimeUtc.Ticks));

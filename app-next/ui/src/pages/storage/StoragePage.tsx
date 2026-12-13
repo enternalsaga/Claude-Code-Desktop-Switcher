@@ -24,7 +24,7 @@ import { type Filter, matches, noFilter, ofHarness, orcaProfileRow, profileOptio
 import { notice, planLive, rowId, selected } from './actions/store';
 import './storage.css';
 
-const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', gemini: 'Gemini CLI' };
+const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
 
 const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -184,7 +184,7 @@ export function StoragePage() {
     storageAsked.value = null;
     show(asked === 'archive' ? 'archived' : 'live');
     // 'compact': the chats idle long enough, which "Compact idle chats…" then takes
-    setFilter({ ...noFilter, harness: asked === 'gemini' ? 'gemini' : '', idleDays: asked === 'compact' ? 30 : 0 });
+    setFilter({ ...noFilter, idleDays: asked === 'compact' ? 30 : 0 });
   }, [asked]);
 
   const view = scan.value;

@@ -245,6 +245,20 @@ public sealed class HarnessEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheAgyCliRowOffersNothingAndAloneLeavesAntigravityOutOfTheTray()
+    {
+        Directory.CreateDirectory(f.At(@"user\.gemini\antigravity-cli"));
+        AntigravityEndpoints.Register(calls, () => Antigravity([]));
+
+        var result = (await Send("agy.profiles", new { })).GetProperty("result");
+
+        var row = Assert.Single(result.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(("cli", "Antigravity CLI"), (row.GetProperty("id").GetString(), row.GetProperty("name").GetString()));
+        Assert.All(["rename", "shortcuts", "remove", "launch"], can => Assert.False(row.GetProperty("can").GetProperty(can).GetBoolean()));
+        Assert.False(result.GetProperty("installed").GetBoolean());
+    }
+
+    [Fact]
     public async Task AntigravityQuotaIsAskedOnRefreshAndThenReadFromWhatWasKept()
     {
         f.Temp.Write(@"programs\Antigravity\Antigravity.exe", "");

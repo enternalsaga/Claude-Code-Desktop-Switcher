@@ -43,7 +43,6 @@ public static partial class StorageInventory
                     "claude" when session.Profiles.Any(p => CockpitInstances.IsCockpit(p.Id)) => CockpitNow(session, roots, scan),
                     "claude" => ClaudeNow(ref now, records, slugs, held),
                     "codex" => CodexNow(ref now, roots, scan),
-                    "gemini" => GeminiNow(session, roots, scan),
                     _ => AgyNow(ref now, roots, scan, list),
                 };
             if (why.Length > 0) refused.Add(new(session, why));
@@ -107,13 +106,6 @@ public static partial class StorageInventory
     {
         var profile = roots.ClaudeProfiles.Where(p => Same.Equals(p.Id, session.Profiles[0].Id)).ToList();
         return SameParts(session, CockpitClaude(profile, scan));
-    }
-
-    private static string GeminiNow(StorageSession session, StorageRoots roots, Scan scan)
-    {
-        if (session.Parts.Count == 0 || !GeminiShape(session, roots.GeminiTmp)) return ChangedSinceScan;
-        var project = Path.GetFileName(GeminiProject(session.Parts[0]));
-        return SameParts(session, Gemini(roots.GeminiTmp, scan, new HashSet<string>([project], Same)));
     }
 
     private static string SameParts(StorageSession session, List<StorageSession> built)

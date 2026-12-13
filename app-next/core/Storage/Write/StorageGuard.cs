@@ -67,14 +67,10 @@ public static partial class StorageGuard
     {
         if (session.Is.DbUnreadable) return new(false, "idle", "The database of this profile could not be read, so what belongs to this session is not known.");
         if (session.Parts.Any(p => p.Kind == "file" && machine.Locked(p.Path))) return new(false, "live", "A file of this session is open in another program.");
+        if (session.Harness == "antigravity" && PresenceHeld(session, machine))
+            return new(false, "live", "The conversation is open in Antigravity");
         var running = options.Running ?? new StorageRunning();
         if (session.Harness == "claude" && CliBlockReason(session.Cwd, running.CliCwds ?? []) is { Length: > 0 } why) return new(false, "live", why);
-        if (session.Harness == "gemini" && session.Parts.Count > 0)
-        {
-            if (StorageInventory.GeminiRefusal(session, machine.Locked) is { Length: > 0 } no) return new(false, "live", no);
-            var project = Path.GetFileName(StorageInventory.GeminiProject(session.Parts[0]));
-            if (GeminiCli.BlockReason(project, session.Cwd, running.GeminiCwds ?? []) is { Length: > 0 } busy) return new(false, "live", busy);
-        }
         // a Codex instance of Cockpit is told apart from a running Codex by its command line, so it is checked here too
         if (session.Harness != "codex" || session.Profiles.Any(p => CockpitInstances.IsCockpit(p.Id)))
         {
@@ -97,6 +93,13 @@ public static partial class StorageGuard
             ? new(true, "recent", "Included anyway although it was used in the last minutes.")
             : new(false, "recent", $"Used in the last {options.RecentMinutes} minutes.");
     }
+
+    // whoever has a conversation loaded holds presence\<id>.lock of the data folder, beside conversations. For a chat of
+    // the agy CLI this is the only sign between two turns: no app runs that could be told to close
+    private static bool PresenceHeld(StorageSession session, StorageMachine machine) => session.Parts
+        .Where(p => p.Role.StartsWith("conversation-", StringComparison.Ordinal))
+        .Select(p => Path.GetDirectoryName(Path.GetDirectoryName(p.Path)))
+        .Any(home => home is not null && machine.Locked(Path.Combine(home, "presence", session.Id + ".lock")));
 
     [GeneratedRegex(@"\A(?:[A-Za-z]:\\|\\\\)")]
     private static partial Regex Absolute();

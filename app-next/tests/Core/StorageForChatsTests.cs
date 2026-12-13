@@ -111,5 +111,5 @@ public sealed class StorageForChatsTests : IDisposable
 
     [Fact]
     public void An_unknown_harness_is_refused() =>
-        Assert.Throws<StorageException>(() => For(new StorageChatPick("gemini", "x", "y")));
+        Assert.Throws<StorageException>(() => For(new StorageChatPick("unknown", "x", "y")));
 }

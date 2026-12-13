@@ -26,7 +26,8 @@ public sealed record McpServices(
             McpRegister.ServerPath(Path.GetFullPath(Path.Combine(AppPaths.AppRoot(), ".."))), McpCli.Resolve("node"),
             () => codex.Profiles.Known(),
             McpAgyConfig.DefaultPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
-            () => agy.Profiles.Get().Any(p => p.Pid is not null));
+            // the config is the apps' own: a running agy CLI does not hold it
+            () => agy.Profiles.Get().Any(p => p.Kind != "cli" && p.Pid is not null));
     }
 }
 
