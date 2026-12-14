@@ -76,6 +76,22 @@ public class ChatPipelineTests
         Assert.Equal((over, null), (written.FirstValue("displayParentSessionId"), written.SpawnedFrom));
     }
 
+    [Fact]
+    public async Task AMoveSaysWhetherTheCopyThereIsTheSameOrNewer()
+    {
+        using var f = new ChatPipelineFixture();
+        var same = f.Chat("A", "same", 10);
+        var older = f.Chat("A", "older", 10);
+        var newer = f.Chat("A", "newer", 30);
+        foreach (var (id, activity) in new[] { (same, 10), (older, 20), (newer, 20) })
+            File.WriteAllText(f.Record("B", id), File.ReadAllText(f.Record("A", id)).Replace("\"lastActivityAt\":10", $"\"lastActivityAt\":{activity}")
+                .Replace("\"lastActivityAt\":30", $"\"lastActivityAt\":{activity}"));
+
+        var plan = await f.Pipeline.BatchPlanAsync([Move("1", "B", [same, older, newer])]);
+
+        Assert.Equal([("same-there", null), ("newer-there", null), ("", "updated")], plan.Rows.Select(r => (r.Reason, r.Result)));
+    }
+
     [Fact(DisplayName = "running profile is closed and reopened")]
     public async Task RunningProfileRestarts()
     {
@@ -221,7 +237,7 @@ public class ChatPipelineTests
 
         var result = await f.Pipeline.BatchApplyAsync(plan);
 
-        Assert.Equal(["already-listed", "row-gone"], result.Rows.Select(r => r.Reason));
+        Assert.Equal(["same-there", "row-gone"], result.Rows.Select(r => r.Reason));
         Assert.All(result.Rows, r => Assert.Equal("skipped", r.Status));
     }
 

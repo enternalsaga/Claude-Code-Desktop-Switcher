@@ -9,6 +9,7 @@ import { dragChat } from './actions/gestures';
 import { askRename, cliMenu, editing, useRenameKey } from './actions/renaming';
 import { NameInput } from './actions/NameInput';
 import { size } from '../../shell/format';
+import { compareOf, fromWords, markTip } from './transfer/compare';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
@@ -25,7 +26,7 @@ import { hideNotice, showNotice } from '../../shell/store';
 import { storageBlock } from './all';
 import { sortGroups, type Values } from './sort';
 import { loadSorts, sorts, toggleSort } from './sorts';
-import { toggle, update, type ProfileChats } from './store';
+import { stateOf, toggle, update, type ProfileChats } from './store';
 import type { Group, View } from './view';
 
 const cols = '30px minmax(200px,1fr) 84px 72px 150px 190px';
@@ -36,7 +37,7 @@ const head = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Move to'];
 const mirrorCols = '30px minmax(200px,1fr) 84px 72px 130px 160px 110px';
 const mirrorHead = ['', 'Title', 'Last active', sizeHead, 'Drive', 'Mirror', 'Move to'];
 // the From pane of the Transfer view: half a window, so its Title asks for less
-const fromCols = '30px minmax(160px,1fr) 78px 96px';
+const fromCols = '30px minmax(160px,1fr) 78px 112px';
 const fromHead = ['', 'Title', 'Last active', 'To'];
 
 // the merged list says whose each chat is and where it was made
@@ -109,6 +110,11 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
   const live = mirror?.get(at.id);
   const on = ticked.has(chat.id);
   const mark = at.profile ? markOf(staged.value, copied.value, at.list, at.id, !!to) : '';
+  // UI-58: where nothing is staged, the From pane says how the chat stands there. Claude to Claude only, and only once
+  // the target's list is read
+  const there = to && !`${profileId}${to.profile}`.includes('|') ? stateOf(to.profile).data : undefined;
+  const twin = there?.chats.find((c) => c.id === chat.id);
+  const stands = !mark && there ? compareOf(chat, twin) : undefined;
   const name = editing.value;
   const typing = name?.list === (to ? 'from' : 'chats') && name.row === chat.id ? name : undefined;
   return (
@@ -135,7 +141,7 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),
         ...(mirror ? [<span class="mt" title={live}>{live}</span>] : []),
-        <span class="mt" title={mark}>{mark}</span>,
+        stands ? <span class="tm" title={markTip(chat, twin)}>{fromWords[stands]}</span> : <span class="mt" title={mark}>{mark}</span>,
       ]}
     />
   );

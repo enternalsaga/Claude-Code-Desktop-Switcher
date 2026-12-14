@@ -4,6 +4,8 @@ const reasons: Record<string, string> = {
   'no-chat-folder': 'That profile has no chat folder yet: open it once',
   'row-gone': 'The chat is not there any more',
   'already-listed': 'Already listed there',
+  'same-there': 'The same copy is already there',
+  'newer-there': 'A newer copy is already there',
   merged: 'Merged by an earlier step',
   archived: 'Archived by an earlier step',
   'parent-gone': 'The chosen parent is not there any more',

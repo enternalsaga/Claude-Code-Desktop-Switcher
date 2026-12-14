@@ -18,6 +18,7 @@ import { loadSorts, sorts, toggleSort } from '../sorts';
 import { chatsId, openChats, stateOf, toggle, update, type ProfileChats } from '../store';
 import { ProjectFilter } from '../Toolbar';
 import { viewOf, type View } from '../view';
+import { compareOf, markTip, toWords } from './compare';
 import { sameProject, toPane, type ToPane } from './toTree';
 
 /** The To pane's own project filter per target, remembered while the app runs. */
@@ -33,22 +34,25 @@ function chosenOf(target: string, from: ProfileChats, to: ToPane) {
   return picked.flatMap((p) => sameProject(to.data.projects, p)?.key ?? []);
 }
 
-function ToLine({ profileId, chat, open, onFold }: { profileId: string; chat: ToPane['data']['chats'][number]; open: boolean; onFold: () => void }) {
+function ToLine({ profileId, from, chat, open, onFold }: { profileId: string; from: string; chat: ToPane['data']['chats'][number]; open: boolean; onFold: () => void }) {
   const s = staged.value;
   const coming = s.moves.some((m) => m.to === profileId && m.id === chat.id) || s.transfers.some((t) => t.to === profileOf(profileId)?.key && t.id === chat.id);
   const done = Object.entries(copied.value).some(([key, to]) => to === profileId && key.endsWith(`|${chat.id}`));
   const mark = coming ? 'staged' : done ? 'copied' : markOf(s, {}, profileId, chat.id);
   const onDisk = stateOf(profileId).data!.chats.some((c) => c.id === chat.id);
+  // UI-58: the From chat of the same id; Claude to Claude only, whose lists are kept by plain ids
+  const twin = `${from}${profileId}`.includes('|') ? undefined : stateOf(from).data?.chats.find((c) => c.id === chat.id);
+  const stands = !mark && twin ? compareOf(twin, chat) : 'new';
   return (
     <Row
       class={done && !coming ? 'cp' : mark ? `sg${onDisk ? '' : ' gs'}` : undefined}
       data-chat={chat.id}
-      cells={[<TreeTitle node={chat} open={open} onToggle={onFold}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, <span class="mt" title={mark}>{mark}</span>]}
+      cells={[<TreeTitle node={chat} open={open} onToggle={onFold}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, stands === 'new' ? <span class="mt" title={mark}>{mark}</span> : <span class="tm" title={markTip(twin!, chat)}>{toWords[stands]}</span>]}
     />
   );
 }
 
-function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: string[] }) {
+function ToList({ pane, from, name, chosen }: { pane?: ToPane; from: string; name: string; chosen: string[] }) {
   const state = pane && stateOf(pane.profile);
   const view = pane && viewOf(pane.data, chosen, '', new Set());
   useEffect(() => void loadSorts(), []);
@@ -65,7 +69,7 @@ function ToList({ pane, name, chosen }: { pane?: ToPane; name: string; chosen: s
           open={!state!.collapsed.has(project.key)}
           onToggle={() => update(pane!.profile, { collapsed: toggle(state!.collapsed, project.key) })}
         >
-          {unfold(rows, state!.collapsed).map((chat) => <ToLine key={chat.id} profileId={pane!.profile} chat={chat}
+          {unfold(rows, state!.collapsed).map((chat) => <ToLine key={chat.id} profileId={pane!.profile} from={from} chat={chat}
             open={!state!.collapsed.has(chat.id)} onFold={() => update(pane!.profile, { collapsed: toggle(state!.collapsed, chat.id) })} />)}
         </TreeGroup>
       ))}
@@ -90,8 +94,8 @@ export function Transfer({ profile, state, view }: { profile: ShellProfile; stat
   const refs = (state.data?.chats ?? []).filter((c) => state.ticked.has(c.id)).map((c) => ({ id: c.id, title: c.title }));
   const why = whyNot(profile, target, refs.length);
   const move = () => {
-    stageTo(own, target, refs);
-    update(own, { ticked: new Set() });
+    // what was skipped stays ticked, so that it is seen
+    update(own, { ticked: new Set(stageTo(own, target, refs)) });
   };
 
   return (
@@ -121,7 +125,7 @@ export function Transfer({ profile, state, view }: { profile: ShellProfile; stat
           <ProjectFilter all={pane?.data.projects ?? []} chosen={chosen} choose={(projects) => (toProjects.value = { ...toProjects.value, [to]: projects })} />
           <span class="meta">{data ? `${data.chats.length} chats` : ''}</span>
         </div>
-        <ToList pane={pane} name={label(target)} chosen={chosen} />
+        <ToList pane={pane} from={own} name={label(target)} chosen={chosen} />
       </div>
     </div>
   );

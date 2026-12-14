@@ -86,7 +86,8 @@ public sealed partial class ChatPipeline
                 if (Same.Equals(parent, id) || world.Above(there, parent).Contains(id, Same)) return row with { Reason = Loop };
             }
             var attach = parent.Length > 0 && !Same.Equals(present?.Parent, parent);
-            if (what.Length == 0 && !attach) return row with { Reason = "already-listed" };
+            // nothing would be written only when a copy is there: the same one, or one used since
+            if (what.Length == 0 && !attach) return row with { Reason = chat.Activity < present!.Activity ? "newer-there" : "same-there" };
 
             var after = what is "copied" or "updated" ? chat.Copy() : present!;
             if (what == "renamed") after.Title = chat.Title;

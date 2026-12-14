@@ -79,8 +79,9 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
 
   const move = () => {
     if (!canMove) return;
-    stageTo(chatsId(profile), target!, refs);
-    clear();
+    const skipped = stageTo(chatsId(profile), target!, refs);
+    if (skipped.length) update(chatsId(profile), { ticked: new Set(skipped) });
+    else clear();
   };
   const archive = () => {
     stageArchive(profile.id, refs);

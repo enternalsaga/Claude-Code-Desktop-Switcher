@@ -53,8 +53,10 @@ export function dragChat(e: MouseEvent, profileId: string, chatId: string, data:
       return;
     }
     const parent = drop.mode === 'attach' ? drop.over : drop.mode === 'line' ? drop.parent : '';
-    stageMove(profileId, pane.profile, refs(ids), parent ? { id: parent, title: title(parent) } : undefined);
-    clear();
+    // UI-58: what a move cannot change is left out and stays ticked
+    const skipped = stageTo(profileId, profileOf(pane.profile)!, refs(ids), parent ? { id: parent, title: title(parent) } : undefined);
+    if (skipped.length) update(profileId, { ticked: new Set(skipped) });
+    else clear();
   };
 
   const onDrop = (drop: Drop) => {

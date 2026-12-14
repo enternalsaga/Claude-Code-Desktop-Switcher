@@ -2,8 +2,9 @@
 import { signal } from '@preact/signals';
 import type { ChatsListResult, ChatStep } from '../../../bridge';
 import { arrange } from '../../../components/treeDrag/tree';
-import type { ShellProfile } from '../../../shell/store';
+import { hideNotice, type ShellProfile, showNotice } from '../../../shell/store';
 import { stateOf, toggle, update } from '../store';
+import { skipOf } from '../transfer/compare';
 import { coreName, idsOf, profileName } from './targets';
 
 export { profileName };
@@ -89,11 +90,22 @@ function stageTransfer(from: string, to: string, chats: ChatRef[]) {
   set({ ...rest, transfers: [...rest.transfers, ...chats.map(({ id, title }) => ({ id, title, from, to }))] });
 }
 
-/** Claude to Claude is always a move (it restarts a running profile as before); every other pair is a transfer. */
-export function stageTo(from: string, to: ShellProfile, chats: ChatRef[], under?: ChatRef) {
-  if (!chats.length || from === (to.harness === 'claude' ? to.id : to.key)) return;
-  if (to.harness === 'claude' && idsOf(from).harness === 'claude') stageMove(from, to.id, chats, under);
-  else stageTransfer(from, to.key, chats);
+/**
+ * Claude to Claude is always a move (it restarts a running profile as before); every other pair is a transfer. A move
+ * leaves out what it cannot change and returns those ids, for the caller to keep ticked. An attach changes something.
+ */
+export function stageTo(from: string, to: ShellProfile, chats: ChatRef[], under?: ChatRef): string[] {
+  if (!chats.length || from === (to.harness === 'claude' ? to.id : to.key)) return [];
+  if (to.harness !== 'claude' || idsOf(from).harness !== 'claude') {
+    stageTransfer(from, to.key, chats);
+    return [];
+  }
+  const there = stateOf(to.id).data;
+  const skipped = under || !there ? [] : skipOf(chats, stateOf(from).data?.chats ?? [], there.chats);
+  stageMove(from, to.id, chats.filter((c) => !skipped.includes(c.id)), under);
+  hideNotice('move-skipped');
+  if (skipped.length) showNotice({ id: 'move-skipped', kind: 'info', text: `${skipped.length} skipped: same or newer in ${to.name}`, dismiss: () => hideNotice('move-skipped') });
+  return skipped;
 }
 
 export function unstageParent(profileId: string, ids: string[]) {
