@@ -16,3 +16,4 @@ desktop.ini
 .vscode/
 *.swp
 *~
+/docs
