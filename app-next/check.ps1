@@ -10,7 +10,8 @@ try {
         # also when the lock file is newer than what was installed from it: a stale node_modules breaks the type check
         $installed = Get-Item node_modules\.package-lock.json -ErrorAction SilentlyContinue
         if (-not $installed -or (Get-Item package-lock.json).LastWriteTimeUtc -gt $installed.LastWriteTimeUtc) { npm install; if ($LASTEXITCODE) { throw 'npm install failed' } }
-        npm run build; if ($LASTEXITCODE) { throw 'npm run build failed' }
+        # into a git-ignored folder that is not ui\dist: a check must not put a new page under the host that is built
+        npm run build -- --outDir ../host/bin/check-page --emptyOutDir; if ($LASTEXITCODE) { throw 'npm run build failed' }
         npm test; if ($LASTEXITCODE) { throw 'npm test failed' }
     } finally { Pop-Location }
 } finally { Pop-Location }

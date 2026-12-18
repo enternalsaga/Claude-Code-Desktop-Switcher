@@ -35,6 +35,10 @@ public sealed class MainForm : Form
         // the card lies over the web view; it is not docked, because two docked controls would share the space
         splash.Bounds = new Rectangle(Point.Empty, ClientSize);
         Controls.Add(splash);
+        // a click or a key closes the card; before the page has loaded it is remembered (closing then would show an empty window)
+        splash.Dismissed += (_, _) => { splashClicked = true; HoldSplash(); };
+        holdTimer.Tick += (_, _) => HoldSplash();
+        Disposed += (_, _) => holdTimer.Dispose();
         Controls.Add(web);
         ActiveControl = web; // otherwise the form tabs into the page on show, which rings its first button
         ResumeLayout(false);
@@ -132,6 +136,37 @@ public sealed class MainForm : Form
         if (m.Msg == 0x001A && System.Runtime.InteropServices.Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet") ApplyTheme();
     }
 
+    private readonly SplashHold hold = new();
+    private readonly Stopwatch pageClock = new();
+    private readonly System.Windows.Forms.Timer holdTimer = new();
+    private BuildCheck check = BuildCheck.Current;
+    private bool splashClicked;
+
+    /// <summary>
+    /// The page has loaded or the check has answered: close the card by SplashHold's rules, or ask again when it says. The card
+    /// takes the keyboard while it is held, without activating or raising the window.
+    /// </summary>
+    private void HoldSplash()
+    {
+        if (hold.Closed) return;
+        holdTimer.Stop();
+        var answer = hold.Decide(pageShown, Visible && WindowState != FormWindowState.Minimized, splashClicked, check,
+            pageClock.Elapsed, splash.SincePainted);
+        if (answer.Close)
+        {
+            splash.Visible = false;
+            ActiveControl = web;
+            if (ContainsFocus) web.Focus();
+            return;
+        }
+        if (pageShown && ActiveControl != splash) ActiveControl = splash;
+        if (answer.AskAgainMs is { } ms)
+        {
+            holdTimer.Interval = Math.Max(1, ms);
+            holdTimer.Start();
+        }
+    }
+
     private async Task StartAsync()
     {
         if (starting) return;
@@ -139,6 +174,24 @@ public sealed class MainForm : Form
         try
         {
             var root = AppPaths.AppRoot();
+            // not with the dev server, and a build without a stamp says nothing; it never holds up the window or the page
+            if (options.DevUrl is null)
+            {
+                check = BuildCheck.Running;
+                // an error or a fault counts as current
+                _ = Task.Run(() => BuildFreshness.IsStale(root, BuildFreshness.StampPath(AppContext.BaseDirectory)))
+                    .ContinueWith(stale =>
+                    {
+                        if (IsDisposed) return;
+                        var unbuilt = stale.IsCompletedSuccessfully && stale.Result;
+                        BeginInvoke(() =>
+                        {
+                            check = unbuilt ? BuildCheck.Unbuilt : BuildCheck.Current;
+                            if (!hold.Closed && unbuilt) splash.Unbuilt = true;
+                            HoldSplash();
+                        });
+                    });
+            }
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(root, ".webview2"),
                 new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = options.CdpPort > 0 ? $"--remote-debugging-port={options.CdpPort}" : "" });
             await web.EnsureCoreWebView2Async(env);
@@ -168,7 +221,8 @@ public sealed class MainForm : Form
             {
                 if (pageShown) return; // also after a failed load, so that the browser's error page can be read
                 pageShown = true;
-                splash.Visible = false;
+                pageClock.Restart();
+                HoldSplash();
                 if (openStorage is { } filter) calls.Emit(new OpenStorageEvent(filter)); // the page's script has run by now
                 openStorage = null;
                 Console.WriteLine($"host: page shown after {started.ElapsedMilliseconds} ms");
