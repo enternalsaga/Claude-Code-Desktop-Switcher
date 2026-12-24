@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Switcher.Core;
@@ -108,29 +107,6 @@ public sealed class SyncCryptoTests : IDisposable
         Assert.Null(SyncKeyCache.Get(Kdf with { KeyCheck = new string('0', 64) }, path));
         File.WriteAllBytes(path, [1, 2, 3]);
         Assert.Null(SyncKeyCache.Get(Kdf, path));
-    }
-
-    // both ways: PowerShell reads what Core wrote, and Core reads what PowerShell wrote (the golden file)
-    [Fact]
-    public void Core_files_strings_and_key_cache_are_read_by_PowerShell()
-    {
-        File.WriteAllText(At("in"), "from core");
-        SyncCrypto.EncryptFile(At("in"), At("core.enc"), Key);
-        SyncKeyCache.Save(Key, Kdf, At("sync-key.bin"));
-        var script = $". '{Path.Combine(TempFolder.AppFolder(), "..", "src", "Harness.Sync.Crypto.ps1")}'; " +
-            $"$kdf = @{{ salt = '{Salt}'; iterations = 1000; keyCheck = '{Check}' }}; " +
-            $"$key = Get-SyncKeyCache -Kdf $kdf -Path '{At("sync-key.bin")}'; " +
-            $"Unprotect-SyncFile -In '{At("core.enc")}' -Out '{At("ps.txt")}' -Key $key; " +
-            $"Unprotect-SyncString -Text '{SyncCrypto.EncryptString("title from core", Key)}' -Key $key";
-        using var ps = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-            { CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-        var output = ps.StandardOutput.ReadToEnd().Trim();
-        var error = ps.StandardError.ReadToEnd();
-        ps.WaitForExit();
-
-        Assert.Equal("", error);
-        Assert.Equal("title from core", output);
-        Assert.Equal("from core", File.ReadAllText(At("ps.txt")));
     }
 
     [Fact]

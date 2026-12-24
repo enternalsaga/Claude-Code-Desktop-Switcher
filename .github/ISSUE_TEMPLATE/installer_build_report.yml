@@ -18,8 +18,8 @@ body:
     attributes:
       label: Did the tool find your Claude install?
       options:
-        - "Yes, it worked with no extra arguments"
-        - "Only after I passed -ClaudePath"
+        - "Yes, it worked with no extra setting"
+        - "Only after I set ClaudePath in settings.json"
         - "No, it could not find Claude at all"
     validations:
       required: true
@@ -28,12 +28,11 @@ body:
     id: probe
     attributes:
       label: Probe output
-      description: Please paste the output of all four commands.
+      description: Please paste the output of all three commands.
       value: |
         Get-AppxPackage -Name Claude | Select-Object PackageFamilyName, InstallLocation
         Test-Path "$env:LOCALAPPDATA\AnthropicClaude"
         Test-Path "$env:APPDATA\Claude"
-        .\ClaudeSwitcher.ps1 -List
       render: text
     validations:
       required: true

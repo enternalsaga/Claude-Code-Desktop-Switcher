@@ -27,7 +27,7 @@ public sealed class ProfileLauncher(
     InstallDetection detection, SettingsStore settings, string localAppData, IClaudeShell shell, IProcessSource processes,
     GracefulQuit quit, string logPath, LaunchHooks? hooks = null, TimeSpan? quitWait = null, string? claudePath = null) : IProfileLauncher
 {
-    private const string NotFound = "Could not find the Claude desktop app on this computer.\r\n\r\nIf it is installed somewhere unusual, point at it once and the choice is remembered:\r\n    .\\ClaudeSwitcher.ps1 -ClaudePath \"C:\\path\\to\\Claude.exe\"";
+    private const string NotFound = "Could not find the Claude desktop app on this computer.\r\n\r\nIf it is installed somewhere unusual, set \"ClaudePath\" to the full path of Claude.exe in:\r\n    %LOCALAPPDATA%\\ClaudeProfiles\\settings.json";
 
     private readonly RunningMap _running = new(processes);
     private InstallInfo? _install;

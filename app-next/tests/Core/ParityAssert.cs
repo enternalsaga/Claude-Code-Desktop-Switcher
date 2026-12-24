@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace Switcher.Tests.Core;
 
 /// <summary>
-/// Compares a Core result with what the PowerShell functions produced: tests\Golden\&lt;Area&gt;\&lt;name&gt;.json, written by
-/// tools\parity\Export-Golden.ps1. Objects need the same keys, arrays the same order, numbers the same value.
+/// Compares a Core result with what the functions of the earlier PowerShell app produced: tests\Golden\&lt;Area&gt;\&lt;name&gt;.json.
+/// Objects need the same keys, arrays the same order, numbers the same value.
 /// </summary>
 public static class ParityAssert
 {
