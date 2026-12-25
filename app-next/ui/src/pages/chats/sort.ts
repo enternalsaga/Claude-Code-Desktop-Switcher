@@ -9,7 +9,7 @@ export interface Sort {
 }
 
 export function parseSort(choice: string | null | undefined): Sort | undefined {
-  const [, key, way] = /^(title|active|drive|mirror|size|profile|source):(asc|desc)$/.exec(choice ?? '') ?? [];
+  const [, key, way] = /^(title|active|there|drive|mirror|size|profile|source):(asc|desc)$/.exec(choice ?? '') ?? [];
   return key ? { key, desc: way === 'desc' } : undefined;
 }
 
@@ -85,7 +85,8 @@ export function sortGroups<T extends TreeRow, G extends { project: { name: strin
     };
     walk('');
     const newest = group.rows.reduce((max, r) => Math.max(max, r.activity ?? 0), 0);
-    const key = sort.key === 'title' ? group.project.name : sort.key === 'active' ? newest : value(rows[0]);
+    // a group whose rows have no time on this side (UI-63: only chats of the target) sorts last either way
+    const key = sort.key === 'title' ? group.project.name : sort.key !== 'active' ? value(rows[0]) : rows.some((r) => value(r) !== undefined) ? newest : undefined;
     return { group: { ...group, rows }, key, newest };
   });
   return sorted.sort((a, b) => ranked(a.key, b.key, way) || b.newest - a.newest).map((s) => s.group);

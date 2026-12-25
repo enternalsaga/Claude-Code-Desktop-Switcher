@@ -18,6 +18,9 @@
 /* Transfer: only the workspace splits into From and To */
 .tv{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);margin:0 14px}
 .tv .lv{margin:0}
+/* UI-63: two Claude profiles share one table under one header line */
+.tvp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);margin:0 14px}
+.tvp .lv{margin:0}
 /* both panes share the header row, so a header that wraps leaves the two lists level */
 .pane{display:grid;grid-row:span 2;grid-template-columns:minmax(0,1fr);grid-template-rows:subgrid;min-width:0;min-height:0}
 .pnh{display:flex;flex-wrap:wrap;align-content:flex-end;align-items:center;gap:4px 6px;min-height:32px;padding:3px 0;white-space:nowrap}

@@ -17,6 +17,7 @@ import { marksOf } from './driveStatus';
 import { ProfileHeader } from '../profile/ProfileHeader';
 import { AgyQuota } from './harness/AgyQuota';
 import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './store';
+import { claudePair, pairData, pairView, type Pair, type PairRow } from './transfer/pair';
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
 import { ActionDialogs } from '../storage/actions/Actions';
@@ -65,18 +66,27 @@ function ProfileChatsPage() {
   const transfer = moves && transferView.value;
   // UI-62: "Show: Needs move" compares with the target's list; Claude to Claude only (another app's ids carry a '|')
   const target = transfer ? targetOf(profile, state.target) : undefined;
-  const twins = target && !`${id}${chatsId(target)}`.includes('|') ? stateOf(chatsId(target)).data?.chats : undefined;
+  const to = target && claudePair(id, chatsId(target)) ? chatsId(target) : undefined;
+  const there = to ? stateOf(to).data ?? undefined : undefined;
+  const twins = there?.chats;
   const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(id), needsMoveIn(state.show, twins));
+  // UI-63: the merged table of the pair; the command bar and the status go on working on the source's own view
+  let pair: Pair | undefined;
+  if (to) {
+    const data = pairData(state.data ?? { chats: [], projects: [], loadedAt: null, fromCache: false }, state.data ? there : undefined);
+    pair = { id: to, name: target!.name, there, data, view: state.data ? pairView(data, there, state.projects, state.search, state.ticked, state.show, marksOf(id)) : undefined };
+  }
+  const only = pair?.view?.groups.flatMap((g) => g.rows).filter((c) => (c as PairRow).only).length;
   return (
     <>
       <ProfileHeader profile={profile} />
       {profile.harness === 'agy' && profile.can?.rename && <AgyQuota profile={profile} />}
       <Toolbar profileId={id} state={state} claude={claude} moves={moves} />
       <Strip />
-      {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
+      {transfer ? <Transfer profile={profile} state={state} view={view} pair={pair} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
       <CommandBar profile={profile} state={state} transfer={transfer} hidden={view?.hiddenTicks ?? 0} shown={view?.groups.flatMap((g) => g.rows)} />
       <div class="ss" role="status">
-        <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}` : status(state, view)} />
+        <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}${only ? ` · ${only} only in ${pair!.name}` : ''}` : status(state, view)} />
       </div>
       <PreviewDialog />
       <ParentDialog />

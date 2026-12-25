@@ -50,7 +50,8 @@ export function hitDrop(x: number, y: number, alt: boolean, source: Source): Dro
   if (header) return { mode: 'top', el: header, other };
   if (node.closest('.lh')) return { mode: 'top', el: list, other };
   const el = node.closest<HTMLElement>('.lr[data-chat]');
-  if (!el) return { mode: 'top', el: list, other };
+  // UI-63: a row without data-chat is a chat only the target has, and takes nothing
+  if (!el) return node.closest('.lr') ? { mode: 'none' } : { mode: 'top', el: list, other };
   const over = el.dataset.chat!;
   const chain = chainOf(pane.rows, over);
   if (chain.some((r) => source.ids.includes(r.id))) return { mode: 'no' };
