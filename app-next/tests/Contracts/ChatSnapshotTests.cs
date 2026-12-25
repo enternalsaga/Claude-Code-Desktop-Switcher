@@ -30,6 +30,27 @@ public class ChatSnapshotTests
         Assert.True(page.FromCache);
     }
 
+    // UI-62: what Transfer compares, from the records themselves
+    [Fact]
+    public void ARowSaysTheTranscriptItOpensTheRowItIsDrawnUnderAndWhetherItIsArchived()
+    {
+        using var tmp = new TempFolder();
+        var org = Directory.CreateDirectory(Path.Combine(tmp.Path, "acc", "org")).FullName;
+        void Record(string id, int activity, string extra) => File.WriteAllText(Path.Combine(org, id + ".json"),
+            $$"""{"sessionId":"{{id}}","title":"{{id}}","cwd":"C:\\work","lastActivityAt":{{activity}}{{extra}}}""");
+        Record("local_top", 900, ""","cliSessionId":"11111111-aaaa","isArchived":true""");
+        Record("local_child", 800, ""","cliSessionId":"22222222-bbbb","isArchived":false,"spawnedFrom":{"sessionId":"local_top"}""");
+        // its parent is not in this profile: it is drawn at the top
+        Record("local_orphan", 700, ""","spawnedFrom":{"sessionId":"local_gone"}""");
+
+        var page = ChatSnapshot.Of(ClaudeChats.List(tmp.Path), Now.ToUniversalTime()).Result(Now, fromCache: true);
+        var rows = page.Chats.ToDictionary(c => c.Id, c => (c.Cli, c.ParentId, c.Archived));
+
+        Assert.Equal(("11111111-aaaa", "", true), rows["local_top"]);
+        Assert.Equal(("22222222-bbbb", "local_top", false), rows["local_child"]);
+        Assert.Equal(((string?)null, "", false), rows["local_orphan"]);
+    }
+
     [Fact]
     public void ProjectsFollowTheGroupsWithOneKeyForAnyCasingAndNoFolderForNone()
     {

@@ -25,7 +25,7 @@ export const rowKey = (profileId: string, chatId: string) => `${profileId}/${cha
 
 export const mergedData = (result: AllChatsResult): MergedData => ({
   ...result,
-  chats: result.chats.map((c) => ({ ...c, chatId: c.id, id: rowKey(c.profileId, c.id) })),
+  chats: result.chats.map((c) => ({ ...c, chatId: c.id, id: rowKey(c.profileId, c.id), cli: null, parentId: '', archived: false })),
 });
 
 export const sourcesOf = (rows: MergedRow[]) => [...new Set(rows.map((r) => r.source))].sort((a, b) => a.localeCompare(b));

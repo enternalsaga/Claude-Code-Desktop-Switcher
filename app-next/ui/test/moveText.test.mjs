@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copiedText, copyTo, tickNewerTip } from '../src/pages/chats/actions/moveText.ts';
+import { copiedText, copyTo, tickNeededTip } from '../src/pages/chats/actions/moveText.ts';
 
 const size = (n) => `${n / 1000} KB`;
 
@@ -18,7 +18,7 @@ test('the result says the records and that the transcripts stay shared', () => {
   assert.equal(copiedText(2, 0, size), '2 copied');
 });
 
-test('"Tick newer" says chat for one and chats for more', () => {
-  assert.equal(tickNewerTip(1, 'XMAI'), 'Tick the 1 chat that is newer here than in XMAI');
-  assert.equal(tickNewerTip(4, 'XMAI'), 'Tick the 4 chats that are newer here than in XMAI');
+test('"Tick needed" says chat for one and chats for more', () => {
+  assert.equal(tickNeededTip(1, 'XMAI'), 'Tick the 1 chat a move would change in XMAI');
+  assert.equal(tickNeededTip(4, 'XMAI'), 'Tick the 4 chats a move would change in XMAI');
 });

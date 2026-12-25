@@ -8,7 +8,7 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy, repairHidden } from './actions/apply';
 import { archiveFor } from './actions/CodexArchive';
-import { tickNewerTip } from './actions/moveText';
+import { tickNeededTip } from './actions/moveText';
 import { blockOf, startRelocate } from './actions/Relocate';
 import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
@@ -19,7 +19,7 @@ import { hintOf, movable, profileName, whyNot } from './actions/targets';
 import type { Harness } from './all';
 import { renameBlock } from './rename';
 import type { ChatRow } from '../../bridge';
-import { newerOf } from './transfer/compare';
+import { neededOf } from './transfer/compare';
 import { chatsId, stateOf, update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
@@ -64,15 +64,15 @@ function Act({ label, icon, why, tip, onClick }: { label: string; icon: IconName
   );
 }
 
-/** UI-60: the ticks "Tick newer" would add, or why it cannot (the same test as ChatList's twin: Claude to Claude only). */
-function newerTicks(profile: ShellProfile, target: ShellProfile, state: ProfileChats, shown: ChatRow[]): { add: string[]; why?: string } {
+/** UI-60, UI-62: the ticks "Tick needed" would add, or why it cannot. */
+function neededTicks(profile: ShellProfile, target: ShellProfile, state: ProfileChats, shown: ChatRow[]): { add: string[]; why?: string } {
   const there = stateOf(chatsId(target)).data;
   if (!there) return { add: [], why: `Reading ${target.name}…` };
-  // a row with any mark (a staged move, merge, archive, a copy just made) does not read "▲ newer here"
+  // a row with any mark (a staged move, merge, archive, a copy just made) shows that and not what a move would change
   const marked = new Set(shown.filter((c) => markOf(staged.value, copied.value, chatsId(profile), c.id, true)).map((c) => c.id));
-  const newer = newerOf(shown, there.chats, marked);
-  const add = newer.filter((id) => !state.ticked.has(id));
-  return { add, why: !newer.length ? `No chat here is newer than in ${target.name}` : !add.length ? 'Every newer chat is ticked' : undefined };
+  const needed = neededOf(shown, there.chats, marked);
+  const add = needed.filter((id) => !state.ticked.has(id));
+  return { add, why: !needed.length ? `No chat here needs a move to ${target.name}` : !add.length ? 'Every chat that needs a move is ticked' : undefined };
 }
 
 export function CommandBar({ profile, state, transfer, hidden, untick, shown = [] }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number; untick?: () => void; shown?: ChatRow[] }) {
@@ -87,7 +87,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick, shown = [
   const why = !from ? later : !n ? 'Tick a chat first' : target ? whyNot(profile, target, n) : 'Add another profile first';
   const canMove = !why && !busy();
   // only in the Transfer view, Claude to Claude: another app has other ids and no compare (UI-58)
-  const tickNewer = transfer && target && !`${chatsId(profile)}${chatsId(target)}`.includes('|') ? newerTicks(profile, target, state, shown) : undefined;
+  const tickNeeded = transfer && target && !`${chatsId(profile)}${chatsId(target)}`.includes('|') ? neededTicks(profile, target, state, shown) : undefined;
 
   // Drive sync takes Claude chats for now; the preview writes nothing
   const drive = !claude ? later : n ? undefined : 'Tick a chat first';
@@ -134,13 +134,13 @@ export function CommandBar({ profile, state, transfer, hidden, untick, shown = [
 
   return (
     <div class="bar">
-      {tickNewer && (
+      {tickNeeded && (
         <Act
-          label="Tick newer"
+          label="Tick needed"
           icon="ticks"
-          why={tickNewer.why}
-          tip={tickNewerTip(tickNewer.add.length, target!.name)}
-          onClick={() => update(chatsId(profile), { ticked: new Set([...state.ticked, ...tickNewer.add]) })}
+          why={tickNeeded.why}
+          tip={tickNeededTip(tickNeeded.add.length, target!.name)}
+          onClick={() => update(chatsId(profile), { ticked: new Set([...state.ticked, ...tickNeeded.add]) })}
         />
       )}
       {n > 0 && <span class="cnt">{tickedText(n, hidden)}</span>}

@@ -101,10 +101,12 @@ export function stageTo(from: string, to: ShellProfile, chats: ChatRef[], under?
     return [];
   }
   const there = stateOf(to.id).data;
-  const skipped = under || !there ? [] : skipOf(chats, stateOf(from).data?.chats ?? [], there.chats);
+  const { shared, newer } = under || !there ? { shared: [], newer: [] } : skipOf(chats, stateOf(from).data?.chats ?? [], there.chats);
+  const skipped = chats.map((c) => c.id).filter((id) => shared.includes(id) || newer.includes(id));
   stageMove(from, to.id, chats.filter((c) => !skipped.includes(c.id)), under);
   hideNotice('move-skipped');
-  if (skipped.length) showNotice({ id: 'move-skipped', kind: 'info', text: `${skipped.length} skipped: same or newer in ${to.name}`, dismiss: () => hideNotice('move-skipped') });
+  const why = [shared.length && `${shared.length} already shared`, newer.length && `${newer.length} newer in ${to.name}`].filter(Boolean).join(', ');
+  if (skipped.length) showNotice({ id: 'move-skipped', kind: 'info', text: `${skipped.length} skipped: ${why}`, dismiss: () => hideNotice('move-skipped') });
   return skipped;
 }
 

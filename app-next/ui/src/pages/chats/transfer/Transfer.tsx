@@ -18,7 +18,7 @@ import { loadSorts, sorts, toggleSort } from '../sorts';
 import { chatsId, openChats, stateOf, toggle, update, type ProfileChats } from '../store';
 import { ProjectFilter } from '../Toolbar';
 import { viewOf, type View } from '../view';
-import { compareOf, markTip, toWords } from './compare';
+import { diffOf, markClass, markTip, markWords } from './compare';
 import { sameProject, toPane, type ToPane } from './toTree';
 
 /** The To pane's own project filter per target, remembered while the app runs. */
@@ -41,13 +41,15 @@ function ToLine({ profileId, from, chat, open, onFold }: { profileId: string; fr
   const mark = coming ? 'staged' : done ? 'copied' : markOf(s, {}, profileId, chat.id);
   const onDisk = stateOf(profileId).data!.chats.some((c) => c.id === chat.id);
   // UI-58: the From chat of the same id; Claude to Claude only, whose lists are kept by plain ids
-  const twin = `${from}${profileId}`.includes('|') ? undefined : stateOf(from).data?.chats.find((c) => c.id === chat.id);
-  const stands = !mark && twin ? compareOf(twin, chat) : 'new';
+  const there = `${from}${profileId}`.includes('|') ? undefined : stateOf(from).data?.chats;
+  const twin = there?.find((c) => c.id === chat.id);
+  // UI-62: the same words as the From pane; only the tooltip has a direction
+  const diff = !mark && twin ? diffOf(twin, chat) : undefined;
   return (
     <Row
       class={done && !coming ? 'cp' : mark ? `sg${onDisk ? '' : ' gs'}` : undefined}
       data-chat={chat.id}
-      cells={[<TreeTitle node={chat} open={open} onToggle={onFold}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, stands === 'new' ? <span class="mt" title={mark}>{mark}</span> : <span class="tm" title={markTip(twin!, chat)}>{toWords[stands]}</span>]}
+      cells={[<TreeTitle node={chat} open={open} onToggle={onFold}>{chat.title}</TreeTitle>, <span class="tm">{chat.when}</span>, diff ? <span class={markClass(diff)} title={markTip(twin!, chat, there, stateOf(profileId).data!.chats)}>{markWords(diff)}</span> : <span class="mt" title={mark}>{mark}</span>]}
     />
   );
 }
@@ -58,7 +60,7 @@ function ToList({ pane, from, name, chosen }: { pane?: ToPane; from: string; nam
   useEffect(() => void loadSorts(), []);
   const groups = view && sortGroups(view.groups, sorts.value.to, { title: (c: ChatRow) => c.title, active: (c: ChatRow) => c.activity ?? 0 }, pane.data.chats);
   return (
-    <ListView id="to" label={`To ${name}`} cols="minmax(200px,1fr) 78px 76px" head={['Title', 'Last active', 'State']}
+    <ListView id="to" label={`To ${name}`} cols="minmax(160px,1fr) 78px 112px" head={['Title', 'Last active', 'State']}
       sort={{ keys: ['title', 'active', undefined], choice: sorts.value.to, onSort: (key) => toggleSort('to', key) }}>
       {groups?.map(({ project, rows }) => (
         <TreeGroup

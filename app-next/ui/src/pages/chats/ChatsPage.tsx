@@ -20,7 +20,7 @@ import { chatsId, openChats, stateOf, transferView, type ProfileChats } from './
 import { Transfer } from './transfer/Transfer';
 import { Toolbar } from './Toolbar';
 import { ActionDialogs } from '../storage/actions/Actions';
-import { viewOf } from './view';
+import { needsMoveIn, viewOf } from './view';
 import './chats.css';
 
 const toCount = (profile: ShellProfile, state: ProfileChats) => {
@@ -60,10 +60,13 @@ function ProfileChatsPage() {
   const read = stateOf(id);
   // the list, the command bar and the dialogs all work on the tree as it is drawn
   const state = read.data ? { ...read, data: shown(id, read.data) } : read;
-  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(id));
   const claude = profile.harness === 'claude';
   const moves = movable(profile.harness);
   const transfer = moves && transferView.value;
+  // UI-62: "Show: Needs move" compares with the target's list; Claude to Claude only (another app's ids carry a '|')
+  const target = transfer ? targetOf(profile, state.target) : undefined;
+  const twins = target && !`${id}${chatsId(target)}`.includes('|') ? stateOf(chatsId(target)).data?.chats : undefined;
+  const view = state.data && viewOf(state.data, state.projects, state.search, state.ticked, state.show, marksOf(id), needsMoveIn(state.show, twins));
   return (
     <>
       <ProfileHeader profile={profile} />

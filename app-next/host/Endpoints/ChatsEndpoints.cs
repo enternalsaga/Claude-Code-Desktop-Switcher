@@ -11,7 +11,9 @@ namespace Switcher;
 public sealed record ChatSizesResult(IReadOnlyDictionary<string, long> Bytes);
 
 /// <summary>A row of the tree, in the order to draw it. <paramref name="Project"/> is the key of the group it is drawn in.</summary>
-public sealed record ChatRow(string Id, string Title, string When, int Depth, bool HasChildren, string Project, double? Activity, bool HiddenInDesktop = false);
+/// <summary><paramref name="Cli"/> names the transcript it opens, <paramref name="ParentId"/> the row it is drawn under ("" at the top).</summary>
+public sealed record ChatRow(string Id, string Title, string When, int Depth, bool HasChildren, string Project, double? Activity, bool HiddenInDesktop = false,
+    string? Cli = null, string ParentId = "", bool Archived = false);
 /// <summary>A group of the tree and an entry of the project menu. The key is the working folder, "" for none.</summary>
 public sealed record ChatProject(string Key, string Name, int Count, bool Missing);
 /// <summary><paramref name="LoadedAt"/> is null while the profile has not been read yet.</summary>
@@ -54,7 +56,8 @@ public sealed class ChatSnapshot
     {
         var keys = projects.ToDictionary(p => p.Key, p => p.Key, StringComparer.OrdinalIgnoreCase);
         var chats = rows.Select(r => new ChatRow(
-            r.Chat.ChatId, r.Chat.Title, ChatStatuses.FormatWhen(r.Chat.Activity, now), r.Depth, r.HasChildren, keys[r.Group], r.Chat.Activity, r.Chat.HiddenInDesktop)).ToList();
+            r.Chat.ChatId, r.Chat.Title, ChatStatuses.FormatWhen(r.Chat.Activity, now), r.Depth, r.HasChildren, keys[r.Group], r.Chat.Activity, r.Chat.HiddenInDesktop,
+            r.Chat.Cli, r.ParentId, r.Chat.Archived)).ToList();
         return new ChatsListResult(chats, projects, loadedAt, fromCache);
     }
 }

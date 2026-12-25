@@ -1,6 +1,7 @@
 // What the list shows of what was read: the Show filter AND the project filter AND the search.
 import type { ChatProject, ChatRow, ChatsListResult } from '../../bridge';
 import { showsChat, type MarkOf, type Show } from './driveStatus';
+import { needsMove } from './transfer/compare';
 
 export interface Group {
   project: ChatProject;
@@ -13,6 +14,13 @@ export interface View {
   total: number;
   /** Ticked chats the filter keeps out of the list. */
   hiddenTicks: number;
+}
+
+/** UI-62: the `also` of "Show: Needs move". `there` is the target's list in the Transfer view; without it the filter says nothing. */
+export function needsMoveIn(show: Show, there?: ChatRow[]): ((c: ChatRow) => boolean) | undefined {
+  if (show !== 'move' || !there) return undefined;
+  const twins = new Map(there.map((c) => [c.id, c]));
+  return (c) => needsMove(c, twins.get(c.id));
 }
 
 export function viewOf(data: ChatsListResult, projects: string[], search: string, ticked: Set<string>, show: Show = 'all', markOf?: MarkOf, also: (c: ChatRow) => boolean = () => true): View {

@@ -6,7 +6,8 @@ import { drive } from '../drive/store';
 import { harnessOfAll, type MergedRow } from './all';
 
 export type Tone = 'ok' | 'push' | 'pull' | 'both' | 'off';
-export type Show = 'all' | 'need' | 'off' | 'on';
+/** `move`: the Transfer view's "Needs move", which view.ts filters by the target's list, not by Drive. */
+export type Show = 'all' | 'need' | 'off' | 'on' | 'move';
 
 export interface Mark {
   tone: Tone;
@@ -65,5 +66,5 @@ export function marksFor(list: string, rows: ChatRow[]): MarkOf | undefined {
 export function showsChat(show: Show, mark: Mark): boolean {
   if (show === 'need') return mark.tone === 'pull' || mark.tone === 'both';
   if (show === 'off') return mark.tone === 'off';
-  return show === 'all' || mark.tone !== 'off';
+  return show === 'all' || show === 'move' || mark.tone !== 'off';
 }

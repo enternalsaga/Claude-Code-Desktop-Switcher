@@ -1,6 +1,7 @@
 namespace Switcher.Core;
 
-public sealed record ChatTreeRow(ListedChat Chat, int Depth, bool HasChildren, bool Collapsed, string Group);
+/// <summary><paramref name="ParentId"/> is the chat the row is drawn under, "" at the top.</summary>
+public sealed record ChatTreeRow(ListedChat Chat, int Depth, bool HasChildren, bool Collapsed, string Group, string ParentId = "");
 
 /// <summary>
 /// The chat list as a tree (src\Ui.ChatTree.ps1): project (working folder), then the session that started or forked a chat, then
@@ -52,20 +53,20 @@ public static class ChatTree
         void Emit(ListedChat top)
         {
             var group = ProjectFolder(top);
-            var stack = new Stack<(ListedChat Chat, int Depth)>([(top, 0)]);
+            var stack = new Stack<(ListedChat Chat, int Depth, string Above)>([(top, 0, "")]);
             while (stack.Count > 0)
             {
-                var (chat, depth) = stack.Pop();
+                var (chat, depth, above) = stack.Pop();
                 if (!seen.Add(chat.ChatId)) continue;
                 var under = children.GetValueOrDefault(chat.ChatId) ?? [];
                 var closed = collapsed?.Contains(chat.ChatId) == true;
-                rows.Add(new ChatTreeRow(chat, depth, under.Count > 0, closed, group));
+                rows.Add(new ChatTreeRow(chat, depth, under.Count > 0, closed, group, above));
                 if (closed)
                 {
                     foreach (var child in under) Walk(seen, children, child.ChatId);
                     continue;
                 }
-                for (var i = under.Count - 1; i >= 0; i--) stack.Push((under[i], depth + 1));
+                for (var i = under.Count - 1; i >= 0; i--) stack.Push((under[i], depth + 1, chat.ChatId));
             }
         }
 

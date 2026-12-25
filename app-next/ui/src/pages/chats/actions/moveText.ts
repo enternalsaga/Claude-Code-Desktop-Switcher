@@ -15,5 +15,5 @@ export function copiedText(moves: number, bytes: number, size: Size) {
     : `${moves} copied`;
 }
 
-/** The title of the "Tick newer" button when it can act. */
-export const tickNewerTip = (k: number, target: string) => `Tick the ${k} ${k === 1 ? 'chat' : 'chats'} that ${k === 1 ? 'is' : 'are'} newer here than in ${target}`;
+/** The title of the "Tick needed" button when it can act. */
+export const tickNeededTip = (k: number, target: string) => `Tick the ${k} ${k === 1 ? 'chat' : 'chats'} a move would change in ${target}`;

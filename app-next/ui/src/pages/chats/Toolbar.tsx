@@ -2,10 +2,11 @@
 import type { ChatProject } from '../../bridge';
 import { Icon } from '../../components/Icon';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
-import { refreshByUser } from '../../shell/store';
+import { profiles, refreshByUser } from '../../shell/store';
 import { clock } from '../../shell/time';
+import { targetOf } from './CommandBar';
 import { marksFor, shows, type Show } from './driveStatus';
-import { transferView, update, type ProfileChats, type Refresh } from './store';
+import { chatsId, transferView, update, type ProfileChats, type Refresh } from './store';
 
 const driveUnread = 'Drive has not been read: set up Drive sync or refresh it on the Drive page';
 
@@ -93,6 +94,13 @@ function Loaded({ at }: { at?: string | null }) {
 export function Toolbar({ profileId, state, claude, moves, noMove = 'Available in a later version', sources }: { profileId: string; state: ProfileChats; claude: boolean; moves: boolean; noMove?: string; sources?: { all: string[]; chosen: string[] } }) {
   const transfer = moves && transferView.value;
   const read = claude && !!marksFor(profileId, state.data?.chats ?? []);
+  // UI-62: "Needs move" compares with the target's list: the Transfer view, Claude to Claude only
+  const profile = transfer ? profiles.value.find((p) => chatsId(p) === profileId) : undefined;
+  const target = profile && targetOf(profile, state.target);
+  const pair = !!target && !`${profileId}${chatsId(target)}`.includes('|');
+  const options: [Show, string][] = pair ? [...shows, ['move', 'Needs move']] : shows;
+  const show = state.show === 'move' ? (pair ? 'move' : 'all') : read ? state.show : 'all';
+  const unread = (value: Show) => value !== 'all' && value !== 'move' && !read;
   return (
     <div class="tool chtool">
       <div class="seg" role="group" aria-label="View">
@@ -103,9 +111,9 @@ export function Toolbar({ profileId, state, claude, moves, noMove = 'Available i
           Transfer
         </button>
       </div>
-      <select class="cmb" aria-label="Show" value={read ? state.show : 'all'} onChange={(e) => update(profileId, { show: e.currentTarget.value as Show })}>
-        {shows.map(([value, label]) => (
-          <option value={value} disabled={value !== 'all' && !read} title={value === 'all' || read ? undefined : driveUnread}>
+      <select class="cmb" aria-label="Show" value={show} onChange={(e) => update(profileId, { show: e.currentTarget.value as Show })}>
+        {options.map(([value, label]) => (
+          <option value={value} disabled={unread(value)} title={unread(value) ? driveUnread : undefined}>
             Show: {label}
           </option>
         ))}

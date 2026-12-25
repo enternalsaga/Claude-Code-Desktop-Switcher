@@ -182,6 +182,9 @@ export interface ChatRow {
   project: string;
   activity: number | null;
   hiddenInDesktop: boolean;
+  cli: string | null;
+  parentId: string;
+  archived: boolean;
 }
 
 export interface ChatSizesResult {

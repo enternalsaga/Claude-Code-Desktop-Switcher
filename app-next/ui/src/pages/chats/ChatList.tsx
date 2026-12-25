@@ -9,7 +9,7 @@ import { dragChat } from './actions/gestures';
 import { askRename, cliMenu, editing, useRenameKey } from './actions/renaming';
 import { NameInput } from './actions/NameInput';
 import { size } from '../../shell/format';
-import { compareOf, fromWords, markTip } from './transfer/compare';
+import { diffOf, markClass, markTip, markWords } from './transfer/compare';
 import type { ToPane } from './transfer/toTree';
 import { copied, markOf, staged } from './actions/staging';
 import { driveWords, marksFor, type Mark, type Tone } from './driveStatus';
@@ -110,11 +110,11 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
   const live = mirror?.get(at.id);
   const on = ticked.has(chat.id);
   const mark = at.profile ? markOf(staged.value, copied.value, at.list, at.id, !!to) : '';
-  // UI-58: where nothing is staged, the From pane says how the chat stands there. Claude to Claude only, and only once
-  // the target's list is read
+  // UI-58, UI-62: where nothing is staged, the From pane says what a move would change there. Claude to Claude only, and
+  // only once the target's list is read
   const there = to && !`${profileId}${to.profile}`.includes('|') ? stateOf(to.profile).data : undefined;
   const twin = there?.chats.find((c) => c.id === chat.id);
-  const stands = !mark && there ? compareOf(chat, twin) : undefined;
+  const diff = !mark && there ? diffOf(chat, twin) : undefined;
   const name = editing.value;
   const typing = name?.list === (to ? 'from' : 'chats') && name.row === chat.id ? name : undefined;
   return (
@@ -141,7 +141,7 @@ function ChatLine({ profileId, chat, ticked, data, bytes, to, mirror, mark: driv
         <span class="tm">{chat.when}</span>,
         ...(to ? [] : [<span class="tm num">{bytes === undefined ? '—' : size(bytes)}</span>, <DriveCell mark={drive} />]),
         ...(mirror ? [<span class="mt" title={live}>{live}</span>] : []),
-        stands ? <span class="tm" title={markTip(chat, twin)}>{fromWords[stands]}</span> : <span class="mt" title={mark}>{mark}</span>,
+        diff ? <span class={markClass(diff)} title={markTip(chat, twin, data.chats, there!.chats)}>{markWords(diff)}</span> : <span class="mt" title={mark}>{mark}</span>,
       ]}
     />
   );
@@ -214,7 +214,7 @@ export function ChatList({ profileId, name, state, view, to }: { profileId: stri
     <ListView id={to ? 'from' : 'chats'} label={to ? `From ${name}` : `Chats of ${name}`} cols={to ? fromCols : all ? (mirrored ? allMirrorCols : allCols) : mirrored ? mirrorCols : cols}
       head={to ? fromHead : all ? (mirrored ? allMirrorHead : allHead) : mirrored ? mirrorHead : head}
       sort={{ keys, choice: sorts.value[kind], onSort: (key) => toggleSort(kind, key) }}>
-      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show !== 'all' && !!marks) || state.sources.length > 0} to={to} mirror={mirror} marks={marks} harness={harness} />)}
+      {groups?.map((group) => <ProjectGroup key={group.project.key} profileId={profileId} group={group} state={state} narrowed={!!state.search.trim() || (state.show === 'move' ? !!to : state.show !== 'all' && !!marks) || state.sources.length > 0} to={to} mirror={mirror} marks={marks} harness={harness} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>
     {!to && <RowMenu />}

@@ -4,7 +4,7 @@ namespace Switcher.Core;
 
 public sealed record CodeSession(string File, string Account, string Org, string Title, string Folder, DateTime UpdatedUtc,
     string Id, string? Parent, string? SpawnedFrom, double Activity, string? Cwd = null, string? Cli = null, string? DisplayParent = null,
-    bool OldLink = false);
+    bool OldLink = false, bool Archived = false);
 
 /// <summary>The chat records of one profile (Get-CodeSessions): root\account\org\local_*.json.</summary>
 public static class CodeSessions
@@ -69,6 +69,7 @@ public static class CodeSessions
         var spawned = detached ? null : head?.SpawnedFrom?.FirstValue("sessionId");
         return new CodeSession(path, account, org, title, leaf, writtenUtc, id, forked,
             spawned, ChatHead.Activity(head, writtenUtc), head?.FirstValue(CwdNames),
-            head?.FirstValue("cliSessionId"), head?.FirstValue("displayParentSessionId"), HiddenChats.OldLink(head));
+            head?.FirstValue("cliSessionId"), head?.FirstValue("displayParentSessionId"), HiddenChats.OldLink(head),
+            head?.Values.GetValueOrDefault("isArchived") is true);
     }
 }
