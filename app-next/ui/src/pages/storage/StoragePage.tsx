@@ -20,16 +20,11 @@ import { OrcaMark, useOrcaLabels, useOrcaSize } from './Orca';
 import { CompactMark, loadCompacted, planCompact } from './Compact';
 import { ActionDialogs, ArchivedActions, ChangeTarget, LiveActions } from './actions/Actions';
 import { storageMenu, StorageMore, StorageRowMenu } from './actions/RowMenu';
-import { type Filter, matches, noFilter, ofHarness, orcaProfileRow, profileOptions, sortValues, sourceOptions } from './filter';
+import { type Filter, harnessName, matches, noFilter, ofHarness, orcaProfileRow, profileOptions, sortValues, sourceOptions, stateText } from './filter';
 import { notice, planLive, rowId, selected } from './actions/store';
 import './storage.css';
 
-const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
-
 const day = (iso: string) => (iso ? new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '');
-
-const stateText = (r: StorageRow) =>
-  r.state === 'unreadable' ? 'Unreadable' : r.state !== 'recent' ? 'Idle' : includeRecent.value ? 'Recent (included)' : 'Recent';
 
 const picks = (): Picks => ({ list: 'storage', set: ticked.value, save: (next) => (ticked.value = next) });
 
@@ -62,7 +57,7 @@ function Session({ row }: { row: StorageRow }) {
         <span class="tm">{size(row.bytes)}<CompactMark id={row.key} /></span>,
         <span class="tm">{row.when}</span>,
         row.folder || 'no folder',
-        row.archived ? `${stateText(row)} · archived` : stateText(row),
+        row.archived ? `${stateText(row, includeRecent.value)} · archived` : stateText(row, includeRecent.value),
       ]}
     />
   );
@@ -127,7 +122,7 @@ function Live({ filter, orca }: { filter: Filter; orca: Set<string> }) {
   return (
     <ListView id="storage" label="Sessions" cols="30px minmax(160px,1fr) 84px 76px 120px 70px 80px minmax(0,176px) 76px"
       head={['', 'Title', 'Harness', 'Source', 'Profiles', <span class="num">{choice ? 'Size' : 'Size ▼'}</span>, 'Last active', 'Folder', 'State']}
-      sort={{ keys: [undefined, 'title', undefined, 'source', undefined, undefined, 'active'], choice, onSort: (key) => toggleSort('storage', key) }}>
+      sort={{ keys: [undefined, 'title', 'harness', 'source', 'profiles', 'size', 'active', 'folder', 'state'], choice, onSort: (key) => toggleSort('storage', key) }}>
       {rows.map((row) => <Session key={row.key} row={row} />)}
       {empty && <div class="emp">{empty}</div>}
     </ListView>

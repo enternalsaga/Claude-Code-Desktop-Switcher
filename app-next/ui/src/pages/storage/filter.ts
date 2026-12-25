@@ -28,7 +28,24 @@ export const profileOptions = (rows: StorageRow[]) =>
 
 export const sourceOptions = (rows: StorageRow[]) => [...new Set(rows.map((r) => r.source))].sort((a, b) => a.localeCompare(b));
 
-export const sortValues = { title: (r: StorageRow) => r.title, source: (r: StorageRow) => r.source, active: (r: StorageRow) => r.lastActivity ?? 0 };
+export const harnessName: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
+
+/** The State cell, without "archived". `included`: "Include anyway" is on. */
+export const stateText = (r: StorageRow, included: boolean) =>
+  r.state === 'unreadable' ? 'Unreadable' : r.state !== 'recent' ? 'Idle' : included ? 'Recent (included)' : 'Recent';
+
+/** What each column sorts by: the text of its cell, the number behind it for size and last active. */
+export const sortValues = {
+  title: (r: StorageRow) => r.title,
+  harness: (r: StorageRow) => harnessName[r.harness] ?? r.harness,
+  source: (r: StorageRow) => r.source,
+  profiles: (r: StorageRow) => r.profiles.join(', ') || CLI_ONLY,
+  size: (r: StorageRow) => r.bytes,
+  active: (r: StorageRow) => r.lastActivity ?? 0,
+  folder: (r: StorageRow) => r.folder || 'no folder',
+  // the leading digit puts the archived ones after the others
+  state: (r: StorageRow) => `${r.archived ? 1 : 0} ${stateText(r, false)}`,
+};
 
 /** The chat id of a storage key (harness:id.tag); a plain chat id is its own. */
 export const chatId = (id: string) => (id.includes(':') ? id.slice(id.indexOf(':') + 1).split('.')[0] : id);
