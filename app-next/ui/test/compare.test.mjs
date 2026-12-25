@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { compareOf, fromWords, markTip, skipOf, toWords } from '../src/pages/chats/transfer/compare.ts';
+import { compareOf, fromWords, markTip, newerOf, skipOf, toWords } from '../src/pages/chats/transfer/compare.ts';
 
 const row = (id, activity, title = id) => ({ id, title, activity, when: `at ${activity}` });
 
@@ -27,6 +27,26 @@ const there = [row('newer', 4), row('same', 5), row('older', 6), row('renamed', 
 
 test('only chats a move cannot change are skipped: the same or a newer copy there under the same title', () => {
   assert.deepEqual(skipOf(here, here, there), ['same', 'older']);
+});
+
+test('Tick newer takes only the chats that are newer here than there', () => {
+  assert.deepEqual(newerOf(here, there, new Set()), ['newer']);
+  // "new" (not there), "same", "older" and "unknown" (dateless) are not newer
+  assert.deepEqual(newerOf([row('n', 9), row('s', 4), row('o', 3), row('u', null)], [row('s', 4), row('o', 5), row('u', 1)], new Set()), []);
+});
+
+test('Tick newer leaves out a chat whose move is staged, and takes nothing when the target list is empty', () => {
+  const more = [row('x', 9), row('y', 9), row('z', 9)];
+  const old = [row('x', 1), row('y', 1), row('z', 1)];
+  assert.deepEqual(newerOf(more, old, new Set(['y'])), ['x', 'z']);
+  assert.deepEqual(newerOf(more, [], new Set()), []);
+});
+
+test('Tick newer only adds: the ticks that were there stay', () => {
+  const ticks = new Set(['older', 'x']);
+  const next = new Set([...ticks, ...newerOf(here, there, new Set())]);
+  assert.deepEqual([...next], ['older', 'x', 'newer']);
+  assert.ok([...ticks].every((id) => next.has(id)));
 });
 
 let server;

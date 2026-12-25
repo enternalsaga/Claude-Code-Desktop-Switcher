@@ -19,6 +19,12 @@ export const toWords: Record<Exclude<Compare, 'new'>, string> = { newer: '▼ ol
 export const markTip = (here: Pick<ChatRow, 'when'>, there?: Pick<ChatRow, 'when'>) =>
   there ? `Last active: ${here.when} here, ${there.when} there` : `Last active: ${here.when} here; not there yet`;
 
+/** UI-60: the ids of the shown chats that are newer here than the copy there, leaving out `staged` (they show a mark, not "▲ newer here"). */
+export function newerOf(shown: ChatRow[], there: ChatRow[], staged: Set<string>): string[] {
+  const twins = new Map(there.map((c) => [c.id, c]));
+  return shown.filter((c) => !staged.has(c.id) && twins.has(c.id) && compareOf(c, twins.get(c.id)) === 'newer').map((c) => c.id);
+}
+
 /** The chats a move cannot change: the copy there is the same or newer, under the same title (else it may be renamed). */
 export function skipOf(chats: { id: string; title: string }[], here: ChatRow[], there: ChatRow[]): string[] {
   return chats.filter(({ id, title }) => {

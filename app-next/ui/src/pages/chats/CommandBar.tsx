@@ -13,11 +13,13 @@ import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
 import { startRename } from './actions/renaming';
 import { storageEntries } from './actions/storage';
-import { stageArchive, stageParent, stageTo, type MergeMode } from './actions/staging';
+import { copied, markOf, stageArchive, stageParent, stageTo, staged, type MergeMode } from './actions/staging';
 import { hintOf, movable, profileName, whyNot } from './actions/targets';
 import type { Harness } from './all';
 import { renameBlock } from './rename';
-import { chatsId, update, type ProfileChats } from './store';
+import type { ChatRow } from '../../bridge';
+import { newerOf } from './transfer/compare';
+import { chatsId, stateOf, update, type ProfileChats } from './store';
 
 const later = 'Available in a later version';
 
@@ -52,16 +54,27 @@ const off = (label: string, icon: IconName): MenuEntry => ({ label, icon, disabl
 const needs = (label: string, icon: IconName, on: boolean, onSelect: () => void): MenuEntry =>
   ({ label, icon, disabled: on ? undefined : 'Tick a chat first', onSelect });
 
-function Act({ label, icon, why, onClick }: { label: string; icon: IconName; why?: string; onClick: () => void }) {
+function Act({ label, icon, why, tip, onClick }: { label: string; icon: IconName; why?: string; tip?: string; onClick: () => void }) {
   return (
-    <button type="button" class="btn" aria-disabled={!!why} title={why} onClick={() => !why && onClick()}>
+    <button type="button" class="btn" aria-disabled={!!why} title={why ?? tip} onClick={() => !why && onClick()}>
       <Icon name={icon} />
       {label}
     </button>
   );
 }
 
-export function CommandBar({ profile, state, transfer, hidden, untick }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number; untick?: () => void }) {
+/** UI-60: the ticks "Tick newer" would add, or why it cannot (the same test as ChatList's twin: Claude to Claude only). */
+function newerTicks(profile: ShellProfile, target: ShellProfile, state: ProfileChats, shown: ChatRow[]): { add: string[]; why?: string } {
+  const there = stateOf(chatsId(target)).data;
+  if (!there) return { add: [], why: `Reading ${target.name}…` };
+  // a row with any mark (a staged move, merge, archive, a copy just made) does not read "▲ newer here"
+  const marked = new Set(shown.filter((c) => markOf(staged.value, copied.value, chatsId(profile), c.id, true)).map((c) => c.id));
+  const newer = newerOf(shown, there.chats, marked);
+  const add = newer.filter((id) => !state.ticked.has(id));
+  return { add, why: !newer.length ? `No chat here is newer than in ${target.name}` : !add.length ? 'Every newer chat is ticked' : undefined };
+}
+
+export function CommandBar({ profile, state, transfer, hidden, untick, shown = [] }: { profile: ShellProfile; state: ProfileChats; transfer: boolean; hidden: number; untick?: () => void; shown?: ChatRow[] }) {
   const n = state.ticked.size;
   const target = targetOf(profile, state.target);
   const claude = profile.harness === 'claude';
@@ -72,6 +85,8 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
   const from = movable(profile.harness);
   const why = !from ? later : !n ? 'Tick a chat first' : target ? whyNot(profile, target, n) : 'Add another profile first';
   const canMove = !why && !busy();
+  // only in the Transfer view, Claude to Claude: another app has other ids and no compare (UI-58)
+  const tickNewer = transfer && target && !`${chatsId(profile)}${chatsId(target)}`.includes('|') ? newerTicks(profile, target, state, shown) : undefined;
 
   // Drive sync takes Claude chats for now; the preview writes nothing
   const drive = !claude ? later : n ? undefined : 'Tick a chat first';
@@ -118,6 +133,15 @@ export function CommandBar({ profile, state, transfer, hidden, untick }: { profi
 
   return (
     <div class="bar">
+      {tickNewer && (
+        <Act
+          label="Tick newer"
+          icon="ticks"
+          why={tickNewer.why}
+          tip={tickNewer.why ?? `Tick the ${tickNewer.add.length} chats that are newer here than in ${target!.name}`}
+          onClick={() => update(chatsId(profile), { ticked: new Set([...state.ticked, ...tickNewer.add]) })}
+        />
+      )}
       {n > 0 && <span class="cnt">{tickedText(n, hidden)}</span>}
       {!transfer && (
         <span class="split">

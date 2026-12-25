@@ -71,7 +71,7 @@ function ProfileChatsPage() {
       <Toolbar profileId={id} state={state} claude={claude} moves={moves} />
       <Strip />
       {transfer ? <Transfer profile={profile} state={state} view={view} /> : <ChatList profileId={id} name={profile.name} state={state} view={view} />}
-      <CommandBar profile={profile} state={state} transfer={transfer} hidden={view?.hiddenTicks ?? 0} />
+      <CommandBar profile={profile} state={state} transfer={transfer} hidden={view?.hiddenTicks ?? 0} shown={view?.groups.flatMap((g) => g.rows)} />
       <div class="ss" role="status">
         <StatusText text={transfer ? `From ${status(state, view)}${toCount(profile, state)}` : status(state, view)} />
       </div>
