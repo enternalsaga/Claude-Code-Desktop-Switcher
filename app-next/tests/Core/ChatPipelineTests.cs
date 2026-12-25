@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Switcher.Core;
 
 namespace Switcher.Tests.Core;
@@ -330,28 +329,5 @@ public class ChatPipelineTests
         {
             foreach (var link in links) Directory.Delete(link);
         }
-    }
-
-    [Fact(DisplayName = "what a merge archives is a Storage archive the PowerShell app can restore")]
-    public async Task ArchiveIsReadByPowerShell()
-    {
-        using var f = new ChatPipelineFixture();
-        var one = f.Chat("A", "one", 10);
-        var two = f.Chat("A", "two", 20);
-        await Run(f, Merge("1", "A", one, two));
-        var zip = Directory.GetFiles(f.Archive, "*.harchive.zip", SearchOption.AllDirectories).Order().First();
-
-        var src = Path.Combine(TempFolder.AppFolder(), "..", "src");
-        var script = $". '{Path.Combine(src, "Storage.Guard.ps1")}'; . '{Path.Combine(src, "Storage.Archive.ps1")}'; $r = Read-StorageArchive -ZipPath '{zip}'; " +
-                     "$p = Get-StorageRestorePlan -Manifest $r.Manifest -Roots @{ ClaudeProjects = 'C:\\nowhere\\projects'; ClaudeProfiles = @(@{ Id = 'A'; Name = 'A'; SessionRoot = 'C:\\nowhere\\s'; IsDefault = $false }) }; " +
-                     "\"$($r.Verified) $($r.Reason) $(@($p.Items).Count)\"";
-        using var ps = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-            { CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-        var output = ps.StandardOutput.ReadToEnd().Trim();
-        var error = ps.StandardError.ReadToEnd();
-        ps.WaitForExit();
-
-        Assert.Equal("", error);
-        Assert.Equal("True  2", output);
     }
 }

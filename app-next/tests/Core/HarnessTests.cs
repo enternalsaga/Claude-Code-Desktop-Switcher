@@ -5,7 +5,7 @@ namespace Switcher.Tests.Core;
 
 public class HarnessTests
 {
-    // what tests\Golden\Harness\export.ps1 produces with PowerShell, built here by hand
+    // what tests\Golden\Harness holds, built here by hand
     private static object Sample(int count) => new
     {
         text = "Đề án \"A\" <b> & 'c' \\ d",

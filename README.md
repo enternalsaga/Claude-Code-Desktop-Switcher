@@ -1,146 +1,49 @@
-<div align="center">
+# SessionJanus (Session Manager)
 
-# Claude Profile Switcher
+**Run several Claude desktop accounts on one Windows PC, side by side, and manage their chats.**
 
-**Run several Claude desktop accounts on one Windows PC, side by side, without ever signing out.**
-
-[![Stars](https://img.shields.io/github/stars/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher?style=flat-square&color=cb7b5d)](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/stargazers)
-[![Downloads](https://img.shields.io/github/downloads/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/total?style=flat-square&color=cb7b5d)](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/releases)
-[![Views](https://visitor-badge.laobi.icu/badge?page_id=PriyanshuGeTRekT.Claude-Code-Desktop-Switcher&left_text=views)](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher)
-[![Lint](https://img.shields.io/github/actions/workflow/status/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/lint.yml?branch=main&style=flat-square&label=lint)](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/actions/workflows/lint.yml)
-[![License](https://img.shields.io/github/license/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher?style=flat-square)](LICENSE)
-<br>
-![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows)
-![PowerShell 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE?style=flat-square&logo=powershell&logoColor=white)
-![No dependencies](https://img.shields.io/badge/dependencies-none-2e7d4a?style=flat-square)
-
-<img src="docs/images/switcher.png" alt="The Claude Profile Switcher window listing four accounts" width="720">
-
-</div>
-
-## Highlights
-
-|  |  |
-| --- | --- |
-| **Add an account in one click** | **Add account** opens a fresh Claude window at the sign-in screen. Sign in and you're done. |
-| **Concurrent accounts** | Every account runs in its own window. Open as many as you like at the same time. |
-| **One click to switch** | Launch a profile, or bring it to the front if it is already open. Also from the tray. |
-| **Move Claude Code chats** | Copy chats from one account to another and carry on where you left off. |
-| **Sign-ins land in the right account** | Optional: a browser sign-in comes back to the account that asked for it, not to your original one. |
-| **Icons you can tell apart** | Each profile gets a coloured badge for its shortcuts and its own taskbar button. |
-| **Nothing to install** | One PowerShell script. No patching, no proxy, no credential juggling. |
-| **Your original stays put** | The account you already have is never touched and keeps auto update and `claude://` links. |
+It also lists Codex and Antigravity profiles, moves chats between accounts, syncs them through
+Google Drive, and shows what they take in storage. The app lives in [`app-next`](app-next). It
+replaced the PowerShell window (`ClaudeSwitcher.ps1`), which is still in the git history.
 
 ## Quick start
 
-**One line**, from the latest release:
+You need Windows 10 or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and [Node.js](https://nodejs.org). An SDK installed without admin rights in
+`%USERPROFILE%\.dotnet` works too.
 
 ```powershell
-irm https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/releases/latest/download/ClaudeSwitcher.ps1 -OutFile "$env:TEMP\ClaudeSwitcher.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\ClaudeSwitcher.ps1" -Install
+git clone https://github.com/enternalsaga/Claude-Code-Desktop-Switcher.git
+.\Claude-Code-Desktop-Switcher\app-next\SessionManager.bat
 ```
 
-**Or from a clone:**
+The first start builds the app. Later starts open the last build. After a `git pull`, quit the
+app and build again:
 
 ```powershell
-git clone https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher.git
-powershell -ExecutionPolicy Bypass -File .\Claude-Code-Desktop-Switcher\ClaudeSwitcher.ps1 -Install
+.\app-next\SessionManager.bat -Build
 ```
 
-`-Install` copies the switcher to `%LOCALAPPDATA%\ClaudeProfiles\.switcher`, adds
-**Claude Profile Switcher** to the desktop and Start menu, adds **Claude - Add account** to the
-Start menu, and opens the switcher. The downloaded copy is no longer needed afterwards, so
-moving or deleting it breaks nothing.
+The app runs from this folder, so its shortcuts stop working when the folder is moved.
 
-> [!TIP]
-> Downloaded a ZIP instead? Run `Get-ChildItem -Recurse | Unblock-File` in the folder first.
+## Command line
 
-## Using it
+| Command | Does |
+| --- | --- |
+| `SessionManager.bat` | Open the window |
+| `SessionManager.bat -Build` | Build the app, without starting it |
+| `SessionManager.bat -Launch Work` | Open a profile, or bring it forward if it is open |
+| `SessionManager.bat -AddAccount` | Add a Claude account |
+| `SessionManager.bat -Tray` | Start in the tray without the window |
 
-<img src="docs/images/first-run.png" alt="The switcher on first run, with only the original account and a prompt to click Add account" width="600">
+If Claude is not found, set `"ClaudePath"` in `%LOCALAPPDATA%\ClaudeProfiles\settings.json` to
+the full path of `Claude.exe`. Errors are written to `switcher-error.log` in the same folder.
 
-1. Click **Add account**. A new Claude window opens at the sign-in screen.
-2. Sign in with your other account. That's it: both accounts stay signed in from now on.
-3. Optionally press <kbd>F2</kbd> to rename it from `Account 2` to something like `Work`.
-
-You can also add an account without opening the switcher: search Start for
-**Claude - Add account**, pick **Add account** from the tray icon, or run
-`.\ClaudeSwitcher.ps1 -AddAccount`.
-
-| Action | Button | Keyboard |
-| --- | --- | --- |
-| Open a profile, or switch to it if it is open | **Launch** / **Switch to**, or double-click | <kbd>Enter</kbd> |
-| Add an account, opens straight to sign-in | **Add account** | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
-| Rename (only the label, sign-in is unaffected) | **Rename** | <kbd>F2</kbd> |
-| Desktop and Start menu shortcuts | **Add shortcuts** | |
-| Copy Claude Code chats to another account | **Transfer chats** | |
-| Delete a profile and its shortcuts | **Delete** | <kbd>Del</kbd> |
-| Open the profile folder | right-click, **Open folder** | |
-
-Right-click any profile for the same actions.
-
-### Tray
-
-Closing the window keeps the switcher in the notification area. Right-click the tray icon to
-jump to any account (open ones are ticked), add an account, or turn on **Start with Windows**. Untick
-**Keep running in the tray** in the window if you would rather it quit on close.
-
-### Signing in from the browser
-
-Signing in to Claude in the browser finishes with a `claude://` link, and Windows sends every
-one of those to your original account. The first time you add an account, the switcher offers
-to handle those links instead and pass each sign-in to the account that asked for it. You can
-turn this on or off later from the tray icon (**Send sign-ins to the right account**), or with
-`-RouteSignIns` and `-Revert`.
-
-A sign-in goes to the first of these that applies: the account you launched while it was
-signed out, the only open account that is signed out, the open account whose window you used
-last, and otherwise `Default`.
-
-Every other `claude://` link, such as a link to a Claude Code session, still opens in
-`Default` unless you say otherwise. `-OpenLinksIn Work` sends all of them to `Work` from then
-on (`-OpenLinksIn Default` undoes it), and `-OpenLink <url> -Account Work` opens one link
-there, whether routing is on or not. `-Status` shows where other links go.
-
-> [!NOTE]
-> On the Store build, Windows keeps sending `claude://` links to Claude until you choose
-> otherwise, and only you can make that choice. Turning this on opens Settings at the right
-> page: set **CLAUDE** to **Claude Profile Router**. `-Status` shows whether that step is
-> still to do.
-
-### Shortcuts
-
-<img src="docs/images/icons.png" alt="Shortcut icons: plain Claude for Default, then coloured W, P and C badges" width="600">
-
-**Add shortcuts** puts a `Claude - <name>` shortcut on the desktop and in the Start menu, so
-you can search for an account or pin it and skip the switcher entirely. Each profile keeps its
-colour, and clicking a shortcut for an account that is already open simply brings it forward.
-
-Each extra account's window also gets its own taskbar button with the same badge, instead of
-piling onto Claude's. A pinned profile shortcut shares that button with the window it opens.
-`Default` keeps Claude's own button, so an existing pinned Claude icon still matches it.
-Windows takes that button's icon from the account's Start menu shortcut, so launching an
-account that has none creates it.
-
-### Moving Claude Code chats between accounts
-
-<img src="docs/images/transfer.png" alt="The transfer dialog with three chats ticked" width="600">
-
-Select a profile, click **Transfer chats**, tick the chats and pick where they go. The chat
-stays in the original account as well. Both copies continue the same history, so finish in
-one account before picking it up in the other.
-
-> [!NOTE]
-> The target account needs to have opened the Code tab once, so it has somewhere to put
-> the chats. If it is running, quit and reopen it to see them. This feature is new; please
-> [open an issue](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher/issues)
-> if a transferred chat does not show up or resume.
-
-### Environment variables and launch flags per account
+## Environment variables and launch flags per account
 
 To give one account's Claude its own environment variables (for example for an MCP
 server it runs), add `ProfileEnv` to `%LOCALAPPDATA%\ClaudeProfiles\settings.json`,
-keyed by the profile's folder name (the one `-List` shows in brackets, or its name when
-there are no brackets):
+keyed by the profile's folder name without `ClaudeProfile-`:
 
 ```json
 "ProfileEnv": { "Work": { "MY_VAR": "value" } }
@@ -165,27 +68,6 @@ They go on every launch of that account, from the window, the tray, its shortcut
 `-Launch` and links, so existing shortcuts pick them up without being made again. The
 same two limits apply: a copy that is already open keeps the flags it started with, and
 `Default` on the Store build starts through the shell, which takes none.
-
-## Command line
-
-| Command | Does |
-| --- | --- |
-| `.\ClaudeSwitcher.ps1` | Open the window |
-| `.\ClaudeSwitcher.ps1 -AddAccount` | Add an account and open Claude at its sign-in screen |
-| `.\ClaudeSwitcher.ps1 -Launch Work` | Open a profile, or bring it forward if it is open |
-| `.\ClaudeSwitcher.ps1 -List` | Print profiles and which are running |
-| `.\ClaudeSwitcher.ps1 -Shortcut Work` | Desktop and Start menu shortcuts for one profile |
-| `.\ClaudeSwitcher.ps1 -Shortcut Work -To <dir>` | A shortcut in a folder of your choice |
-| `.\ClaudeSwitcher.ps1 -Tray` | Start in the tray without the window |
-| `.\ClaudeSwitcher.ps1 -Install` | Install (or refresh an install and its shortcuts), then open the switcher |
-| `.\ClaudeSwitcher.ps1 -ClaudePath <exe>` | Point at `Claude.exe` if detection fails (remembered) |
-| `.\ClaudeSwitcher.ps1 -RouteSignIns` | Send browser sign-ins to the account that asked for them |
-| `.\ClaudeSwitcher.ps1 -Status` | Show whether sign-in routing is working, and which open accounts are signed in |
-| `.\ClaudeSwitcher.ps1 -Revert` | Turn sign-in routing off and put the original `claude://` handler back |
-| `.\ClaudeSwitcher.ps1 -OpenLink <url> -Account Work` | Open a `claude://` link in a chosen account |
-| `.\ClaudeSwitcher.ps1 -OpenLinksIn Work` | Send `claude://` links that are not sign-ins to that account from now on; `Default` undoes it |
-
-`-Launch` and `-Shortcut` accept either a profile's name or its folder name.
 
 ## How it works
 
@@ -233,7 +115,7 @@ Claude ships in two shapes on Windows, and the switcher detects whichever you ha
   `HKCU\Software\Classes\claude`, a `ClaudeProfileRouter.claude` entry beside it, and an entry
   under `HKCU\Software\ClaudeProfileSwitcher` and `HKCU\Software\RegisteredApplications` so
   that Settings can offer it as an app for `claude://` links. Claude's own handler is saved to
-  `.switcher\claude-handler-backup.json` first and put back by `-Revert`. Claude rewrites its
+  `.switcher\claude-handler-backup.json` first and put back when routing is turned off. Claude rewrites its
   handler every time it starts, so the switcher takes it back whenever it notices.
 - **The router never logs a link**, because a sign-in link carries a one-time code. It
   refuses any link that is not `claude://` followed by ordinary URL characters, and decides
@@ -258,87 +140,9 @@ Claude ships in two shapes on Windows, and the switcher detects whichever you ha
 
 </details>
 
-## What has been verified
-
-Tested on Windows 11 against the **Store (MSIX) build**, Claude `2.16120.0.0`: `-Install`
-and its shortcuts, **Add account** opening a real Claude window at the sign-in screen,
-switching to (and restoring) an open account, running detection alongside Claude Code
-sessions, shortcut icons, every tray menu item, and <kbd>Ctrl</kbd>+<kbd>N</kbd>. Rename,
-delete, single instance behaviour and chat transfer (on sample data) were exercised end to
-end against a stand-in `Claude.exe`.
-
-**Sign-in routing** was tested on Windows 11 (build 26200) with the Store build 2.26454:
-turning it on and the one-time Default apps pick, each routing rule with test sign-in links,
-links that are not sign-ins, the `-HandleLink` guard (including a link carrying a quote and
-`-Revert`), and `-Revert` with and without the Default apps pick, which leaves the registry
-exactly as it was.
-
-**Per-account taskbar buttons** were tested on Windows 11 (build 26200) with the Store build
-2.26454: separate buttons with their badges for accounts opened from the window, the Start
-menu, a shortcut with or without the tray running, and **Add account**.
-
-**Not yet verified:** the **installer build** (no such install was available) and **chat
-transfer between two real signed-in accounts**. If you can try either, `-List` is a harmless
-way to check detection, and there is an
-[issue template](.github/ISSUE_TEMPLATE/installer_build_report.yml) for reporting back. That
-is the most useful contribution anyone can make right now.
-
-## Troubleshooting
-
-<details>
-<summary><b>"Could not find the Claude desktop app"</b></summary>
-
-Pass `-ClaudePath` once, pointing at your `Claude.exe`. The choice is saved.
-</details>
-
-<details>
-<summary><b>The script will not run</b></summary>
-
-Use `-ExecutionPolicy Bypass` as shown above, and `Unblock-File` if you downloaded a ZIP. The
-generated shortcuts already handle this.
-</details>
-
-<details>
-<summary><b>A shortcut does nothing</b></summary>
-
-Anything fatal is shown in a message box and written to
-`%LOCALAPPDATA%\ClaudeProfiles\switcher-error.log`. If you deleted or renamed a profile
-outside the switcher, its old shortcut will report that the profile no longer exists.
-</details>
-
-<details>
-<summary><b>Known limitations</b></summary>
-
-- Renaming a profile so that its badge letter changes gives its window a new taskbar
-  identity. A copy of its shortcut pinned before the rename stops matching the window until
-  you unpin it and pin the renamed shortcut. Desktop and Start menu shortcuts are updated
-  automatically; pinned ones cannot be.
-- `claude://` links open in the `Default` account, except sign-ins once
-  [sign-in routing](#signing-in-from-the-browser) is on, and other links once you have
-  chosen an account for them with `-OpenLinksIn`.
-- Each running account is a full copy of the app, so budget roughly one Claude's worth of
-  memory per account. A profile grows to a few hundred MB, mostly caches.
-- Each account that runs Cowork tasks locally starts its own Linux VM, which takes 4 GB of
-  memory while it runs and over 10 GB of disk in that profile's folder. Tasks run in the
-  cloud need neither.
-- This is about the desktop app only. The `claude` CLI uses its own `CLAUDE_CONFIG_DIR`
-  environment variable for the same purpose.
-</details>
-
-## Star history
-
-<a href="https://star-history.com/#PriyanshuGeTRekT/Claude-Code-Desktop-Switcher&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=priyanshugetrekt/claude-code-desktop-switcher&type=Date&theme=dark">
-    <img alt="Star history chart" src="https://api.star-history.com/svg?repos=priyanshugetrekt/claude-code-desktop-switcher&type=Date" width="600">
-  </picture>
-</a>
-
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, what to
-test before opening a PR, and the Windows specific traps that have already caused bugs here.
-Please also read the [Code of Conduct](CODE_OF_CONDUCT.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Disclaimer
 

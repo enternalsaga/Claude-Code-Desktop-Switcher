@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Switcher.Core;
 
@@ -52,24 +51,6 @@ public sealed class MirrorTests : IDisposable
         Assert.Equal(("claude", "local_1", "abc", "Work", "A \"b\" <c>"), (pin.Harness, pin.Id, pin.McpId, pin.ProfileId, pin.Title));
         Assert.Equal((true, "p1", "imported", 5_000_000_000L, 638000000000000000L), (pin.CodexSync, pin.CodexProfileId, pin.CodexSyncStatus, pin.LastSize, pin.LastTicks));
         Assert.StartsWith("2026-12-10T04:22:24", pin.CodexSyncAt);
-    }
-
-    [Fact]
-    public void PinsWrittenByCoreAreReadByPowerShell()
-    {
-        MirrorPins.Add(Dir, Chat());
-        var src = Path.Combine(Path.GetDirectoryName(TempFolder.AppFolder())!, "src", "Harness.Mirror.ps1");
-        var script = tmp.Write("cross.ps1", $"$ErrorActionPreference = 'Stop'\r\n. '{src}'\r\n$p = @(Read-MirrorPins -Dir '{Dir}')\r\n" +
-            "'{0}|{1}|{2}|{3}|{4}' -f $p.Count, $p[0].id, $p[0].mcpId, $p[0].codexSync, $p[0].state\r\n");
-        var start = new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\"")
-        {
-            RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
-        };
-        start.Environment.Remove("PSModulePath");
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEnd().Trim();
-        process.WaitForExit();
-        Assert.Equal("1|local_1|cli-1|False|ok", output);
     }
 
     [Fact]

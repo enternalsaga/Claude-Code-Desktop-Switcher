@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Switcher.Core;
 
@@ -225,41 +224,5 @@ public sealed class SyncStoreTests : IDisposable, IDriveFsSource
             .SetState("claude:d", new("b", "d", "claude", "p", null));
         release.Join();
         Assert.Equal(2, store.State().Count);
-    }
-
-    // both ways: each app pushes a chat into the same folder, and each reads the other's row, title and state
-    [Fact]
-    public void The_folder_is_shared_with_PowerShell()
-    {
-        var src = Path.Combine(TempFolder.AppFolder(), "..", "src");
-        var home = Path.Combine(tmp.Path, "switcher");
-        var fromCore = Push("local_core", 1000, title: "Made by Core");
-        var bundle = Bundle("local_ps", "Made by PowerShell", 2000);
-        var script = $$"""
-            $ErrorActionPreference = 'Stop'
-            . '{{Path.Combine(src, "..", "tests", "_TestHelper.ps1")}}'
-            . (Import-TestFunctions -Files @('{{Path.Combine(src, "..", "ClaudeSwitcher.ps1")}}') -Names @('Get-Setting', 'Set-Setting'))
-            foreach ($f in 'Core', 'Sync.Crypto', 'Sync.Config', 'Sync.Store', 'Sync.Plan') { . "{{src}}\Harness.$f.ps1" }
-            $script:ProfileRoot = '{{tmp.Path}}'; $script:SettingsPath = '{{settings.Path}}'; $script:SwitcherHome = '{{home}}'
-            Set-Setting 'Sync.MachineId' '{{IdB}}'
-            $key = [byte[]](0..63)
-            $row = @(Get-SyncCatalog -Root '{{drive}}' -Key $key | Where-Object chatKey -eq 'claude:local_core')[0]
-            $state = (Get-SyncState)['claude:local_core']
-            "$($row.Title)|$($row.bundleId)|$($state.lastBundleId)|$($state.localActivityAtSync)"
-            [void](Push-SyncBundle -Root '{{drive}}' -BundlePath '{{bundle}}' -Key $key -Chat ([pscustomobject]@{ ChatId = 'local_ps'; Title = 'x'; Activity = 2000; Profile = [pscustomobject]@{ Id = 'Default' } }))
-            """;
-        using var ps = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-            { CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-        var output = ps.StandardOutput.ReadToEnd().Trim();
-        var error = ps.StandardError.ReadToEnd();
-        ps.WaitForExit();
-
-        Assert.Equal("", error);
-        Assert.Equal($"Made by Core|{fromCore.BundleId}|{fromCore.BundleId}|1000", output);
-        var theirs = store.Catalog(Key)[0];
-        Assert.Equal(("claude:local_ps", "Made by PowerShell", IdB), (theirs.Row.ChatKey, theirs.Title, theirs.Row.MachineId));
-        Assert.Equal(theirs.Row.BundleId, store.State()["claude:local_ps"].LastBundleId);
-        Assert.Equal(1000, store.State()["claude:local_core"].LocalActivityAtSync);
-        SyncStore.RemoveReceived(store.Receive(theirs.Row, Key));
     }
 }

@@ -9,14 +9,12 @@
 
 ## How it was tested
 
-Please tick what you actually ran. Chat-transfer regression tests cover session stores; most other behavior
-here touches real processes, windows and profile directories.
+Please tick what you actually ran. Most behavior here touches real processes, windows and profile directories.
 
 - [ ] The window opens and lists profiles with the correct running state
 - [ ] Created a profile, launched it, and deleted it
-- [ ] `-List`, `-Shortcut` and `-Install` still behave
 - [ ] A profile launched **from a desktop shortcut** opens a visible Claude window
-- [ ] Ran `Invoke-ScriptAnalyzer -Path .\ClaudeSwitcher.ps1`
+- [ ] Ran `app-next\check.ps1`
 
 Environment:
 

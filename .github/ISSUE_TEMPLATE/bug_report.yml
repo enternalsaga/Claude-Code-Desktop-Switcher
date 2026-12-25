@@ -49,15 +49,6 @@ body:
       required: true
 
   - type: textarea
-    id: list-output
-    attributes:
-      label: Output of -List
-      description: |
-        Run: `.\ClaudeSwitcher.ps1 -List`
-        Replace your Windows username with `USERNAME` before pasting.
-      render: text
-
-  - type: textarea
     id: error-log
     attributes:
       label: Error log

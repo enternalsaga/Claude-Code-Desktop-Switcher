@@ -6,7 +6,7 @@
 *.lnk
 settings.json
 
-# Output of tools/Build-SingleFile.ps1
+# Build output
 dist/
 
 # Windows / editor noise

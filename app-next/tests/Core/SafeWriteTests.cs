@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Switcher.Core;
@@ -172,51 +171,5 @@ public sealed class SafeWriteTests : IDisposable
         line = Regex.Replace(line, @"\d{8}(?=\\\\golden-)", "<day>");
         line = Regex.Replace(line, @"(?<=golden-)\d{9}", "<time>");
         ParityAssert.Golden("Foundations", "index", new[] { line });
-    }
-
-    // ---- both apps work on the same backups folder --------------------------------------------------------------------------
-
-    private void PowerShell(string script)
-    {
-        var module = Path.Combine(TempFolder.AppFolder(), "..", "src", "Harness.SafeWrite.ps1");
-        var file = _temp.Write("cross.ps1", "$ErrorActionPreference = 'Stop'\n. $env:SW_MODULE\n$script:SwitcherHome = $env:SW_HOME\n" + script);
-        var start = new ProcessStartInfo("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", file])
-        {
-            RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
-        };
-        start.Environment["SW_MODULE"] = Path.GetFullPath(module);
-        start.Environment["SW_HOME"] = _home;
-        start.Environment["SW_FILE"] = Work("Đề án.txt");
-        // inherited from a PowerShell 7 parent it would hide Windows PowerShell's own modules
-        start.Environment.Remove("PSModulePath");
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, error + output.Result);
-    }
-
-    [Fact]
-    public void CoreRunsRetentionOnAnIndexPowerShellWrote()
-    {
-        PowerShell("1..4 | ForEach-Object { [void](Write-FileSafe -Path $env:SW_FILE -Text \"v$_\" -Op 'cross'); Start-Sleep -Milliseconds 20 }");
-        Assert.Equal(3, Lines().Count);
-        _writer.Retain(maxPerPath: 1);
-        var line = Assert.Single(Lines());
-        Assert.Equal(Work("Đề án.txt"), line.Original);
-        Assert.Equal("v3", File.ReadAllText(line.Backup));
-        Assert.Single(Backups());
-    }
-
-    [Fact]
-    public void PowerShellRunsRetentionOnAnIndexCoreWrote()
-    {
-        for (var i = 1; i <= 4; i++) { _writer.WriteText(Work("Đề án.txt"), $"v{i}", op: "cross"); Thread.Sleep(20); }
-        Assert.Equal(3, Lines().Count);
-        PowerShell("Invoke-SafeWriteRetention -MaxPerPath 1");
-        var line = Assert.Single(Lines());
-        Assert.Equal(Work("Đề án.txt"), line.Original);
-        Assert.Equal("v3", File.ReadAllText(line.Backup));
-        Assert.Single(Backups());
     }
 }
