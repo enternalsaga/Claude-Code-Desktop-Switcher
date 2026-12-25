@@ -36,6 +36,8 @@ public sealed partial class ChatPipeline
         /// <summary>Claude Desktop does not show it, by the link an older SessionJanus wrote (<see cref="HiddenChats.OldLink"/>).</summary>
         public bool OldLink { get; set; }
         public double Activity { get; set; }
+        /// <summary>The size of the record file as the list found it (UI-61).</summary>
+        public long Bytes { get; set; }
         public string Cli { get; set; } = "";
         public IReadOnlyList<string> PreviousTitles { get; set; } = [];
         public bool Consumed { get; set; }
@@ -65,13 +67,20 @@ public sealed partial class ChatPipeline
                 var head = ChatHead.Read(s.File);
                 chats[s.Id] = new SimChat
                 {
-                    Id = s.Id, Title = s.Title, Activity = s.Activity, Updated = s.UpdatedUtc,
+                    Id = s.Id, Title = s.Title, Activity = s.Activity, Updated = s.UpdatedUtc, Bytes = SizeOf(s.File),
                     OldLink = s.OldLink,
                     Parent = ChatTree.Under(s.Id, s.DisplayParent, s.Parent, s.SpawnedFrom, listed),
                     Cli = head?.FirstValue("cliSessionId") ?? "", PreviousTitles = head?.PreviousTitles ?? [],
                 };
             }
             return _chats[profile.Id] = chats;
+        }
+
+        // the length from the directory entry: the record is not read again
+        private static long SizeOf(string file)
+        {
+            try { return new FileInfo(file).Length; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
         }
 
         /// <summary>The ids above a chat, nearest first; records that already form a loop end it.</summary>

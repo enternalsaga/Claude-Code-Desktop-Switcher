@@ -106,6 +106,7 @@ export interface BatchRow {
   reason: string;
   result: string | null;
   transfer: TransferResult | null;
+  bytes: number;
 }
 
 export interface BridgeError {

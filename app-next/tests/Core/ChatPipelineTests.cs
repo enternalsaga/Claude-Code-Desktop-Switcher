@@ -92,6 +92,30 @@ public class ChatPipelineTests
         Assert.Equal([("same-there", null), ("newer-there", null), ("", "updated")], plan.Rows.Select(r => (r.Reason, r.Result)));
     }
 
+    // UI-61: a move writes only the record, so the plan says how big the record it reads is; a rename or an attach copies none
+    [Fact]
+    public async Task AMoveRowSaysHowBigTheRecordIsOnlyWhenItWouldCopyOrUpdateIt()
+    {
+        using var f = new ChatPipelineFixture();
+        var copy = f.Chat("A", "copy", 10);
+        var update = f.Chat("A", "update", 30);
+        var rename = f.Chat("A", "rename", 10);
+        var attach = f.Chat("A", "attach", 10);
+        var over = f.Chat("B", "over", 5);
+        foreach (var (id, activity, title) in new[] { (update, 20, "update"), (rename, 10, "other"), (attach, 10, "attach") })
+            File.WriteAllText(f.Record("B", id), File.ReadAllText(f.Record("A", id)).Replace("\"lastActivityAt\":30", $"\"lastActivityAt\":{activity}")
+                .Replace($"\"title\":\"{id[6..]}\"", $"\"title\":\"{title}\""));
+
+        var plan = await f.Pipeline.BatchPlanAsync([Move("1", "B", [copy, update, rename]), Move("2", "B", [attach], over)]);
+
+        var size = (string id) => new FileInfo(f.Record("A", id)).Length;
+        Assert.Equal([("copied", size(copy)), ("updated", size(update)), ("renamed", 0L), ("exists", 0L)], plan.Rows.Select(r => (r.Result, r.Bytes)));
+        Assert.True(size(copy) > 0 && size(update) > 0);
+        // the apply plans again and keeps the size on the done rows
+        var result = await f.Pipeline.BatchApplyAsync(plan);
+        Assert.Equal([size(copy), size(update), 0L, 0L], result.Rows.Select(r => r.Bytes));
+    }
+
     [Fact(DisplayName = "running profile is closed and reopened")]
     public async Task RunningProfileRestarts()
     {

@@ -8,6 +8,7 @@ import { harnesses, profiles, type ShellProfile } from '../../shell/store';
 import { launch } from '../profile/actions';
 import { busy, repairHidden } from './actions/apply';
 import { archiveFor } from './actions/CodexArchive';
+import { tickNewerTip } from './actions/moveText';
 import { blockOf, startRelocate } from './actions/Relocate';
 import { exportChats } from './actions/files';
 import { parentFor } from './actions/ParentDialog';
@@ -138,7 +139,7 @@ export function CommandBar({ profile, state, transfer, hidden, untick, shown = [
           label="Tick newer"
           icon="ticks"
           why={tickNewer.why}
-          tip={tickNewer.why ?? `Tick the ${tickNewer.add.length} chats that are newer here than in ${target!.name}`}
+          tip={tickNewerTip(tickNewer.add.length, target!.name)}
           onClick={() => update(chatsId(profile), { ticked: new Set([...state.ticked, ...tickNewer.add]) })}
         />
       )}

@@ -3,12 +3,14 @@ import { Dialog } from '../../../components/Dialog';
 import { Icon } from '../../../components/Icon';
 import { ListView, Row } from '../../../components/ListView';
 import type { BatchRow } from '../../../bridge';
+import { size } from '../../../shell/format';
 import { profileName as queueName } from '../../../shell/queue';
 import { offerLabel, pipelineWaits } from '../../../shell/queuePlan';
 import { chats } from '../store';
 import { apply, dismiss, later, phase } from './apply';
 import { reasonText } from './reasons';
 import { profileName, staged } from './staging';
+import { copyTo } from './moveText';
 import { modeWord, uiName, type Mode } from './targets';
 
 function titleOf(row: BatchRow): string {
@@ -25,7 +27,7 @@ function changeOf(row: BatchRow, newer: boolean, targetHarness?: string | null):
     const harness = uiName(targetHarness!);
     return `Move to ${profileName(harness === 'claude' ? row.profileId : `${harness}|${row.profileId}`)}`;
   }
-  if (row.kind === 'move') return `Copy to ${profileName(row.profileId)}`;
+  if (row.kind === 'move') return copyTo(profileName(row.profileId), row.bytes, size);
   if (row.kind === 'merge' && newer && row.result) return row.chatId === row.result ? 'Keep: the newest of the merge' : 'Merge into the newer: archive';
   if (row.kind === 'merge') return `Merge in ${profileName(row.profileId)}`;
   if (row.kind === 'archive') return `Archive from ${profileName(row.profileId)}`;

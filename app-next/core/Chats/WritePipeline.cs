@@ -16,10 +16,12 @@ public sealed record ChatStep(string StepId, string Kind, IReadOnlyList<string> 
 /// <summary>
 /// One step and chat. Kind is the step's, or "reattach" for a child that follows a merge. Status: would-do, done, skipped,
 /// superseded, failed or not-run. Result is the new chat of a merge, or what a move did (copied, updated, renamed). A transfer
-/// row plans its mode in Result and, once applied, carries what happened in <paramref name="Transfer"/>.
+/// row plans its mode in Result and, once applied, carries what happened in <paramref name="Transfer"/>. <paramref name="Bytes"/>:
+/// in a move that copies or updates the record, the size of the record it reads from the source profile (the transcript is shared,
+/// not copied); 0 elsewhere.
 /// </summary>
 public sealed record BatchRow(string StepId, string Kind, string ChatId, string ProfileId, string Status, string Reason = "",
-    string? Result = null, TransferResult? Transfer = null);
+    string? Result = null, TransferResult? Transfer = null, long Bytes = 0);
 
 /// <summary><paramref name="WillRestart"/>: the ids of the profiles Apply closes first and opens again afterwards.</summary>
 public sealed record BatchPlan(IReadOnlyList<ChatStep> Steps, IReadOnlyList<BatchRow> Rows, IReadOnlyList<string> WillRestart);

@@ -93,7 +93,8 @@ public sealed partial class ChatPipeline
             if (what == "renamed") after.Title = chat.Title;
             if (parent.Length > 0) after.Parent = parent;
             there[id] = after;
-            return row with { Status = WouldDo, Result = what.Length > 0 ? what : "exists" };
+            // only a copy or an update writes the source's record; a rename or an attach does not
+            return row with { Status = WouldDo, Result = what.Length > 0 ? what : "exists", Bytes = what is "copied" or "updated" ? chat.Bytes : 0 };
         }).ToList();
     }
 

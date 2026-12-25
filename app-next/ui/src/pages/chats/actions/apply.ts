@@ -6,6 +6,8 @@ import { runWhenClosed } from '../../../shell/queue';
 import { refresh } from '../../../shell/store';
 import { refreshChats, stateOf } from '../store';
 import { allId } from '../all';
+import { size } from '../../../shell/format';
+import { copiedText } from './moveText';
 import { reasonText } from './reasons';
 import { handoffsOf, notesOf, showHandoffs } from './handoffs';
 import { idsOf, profileName, uiName } from './targets';
@@ -85,7 +87,8 @@ function summary(result: BatchResult, closeFirst: string[]): { ok: boolean; text
   const done = Object.entries(verbs)
     .map(([kind, verb]) => [own.filter((r) => r.kind === kind && r.status === 'done' && r.transfer?.mode !== 'handoff').length, verb] as const)
     .filter(([n]) => n)
-    .map(([n, verb]) => `${n} ${verb}`);
+    // a move writes only the records: it says how big they are, and that the transcripts stay shared
+    .map(([n, verb]) => (verb === 'copied' ? copiedText(n, own.filter((r) => r.kind === 'move' && r.status === 'done').reduce((sum, r) => sum + r.bytes, 0), size) : `${n} ${verb}`));
   const handed = own.filter((r) => r.status === 'done' && r.transfer?.mode === 'handoff').length;
   if (handed) done.push(`${handed} handed off`);
   const rest = result.rows.filter((r) => r.status !== 'done' && r.status !== 'superseded');
